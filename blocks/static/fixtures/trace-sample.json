@@ -1,0 +1,101 @@
+{
+ "id": 12,
+ "created": 1795762720.0,
+ "origin": "sql:S6.1",
+ "confirmed": "",
+ "attempt": {
+  "id": 40,
+  "slug": "students-and-examinations",
+  "title": "Students and Examinations",
+  "num": 1280,
+  "verdict": "wrong",
+  "origin": "run_local",
+  "symptoms": [
+   "missing_rows"
+  ],
+  "ts": 1795762720.0
+ },
+ "suspects": [
+  {
+   "block_id": "sql:S3.2",
+   "code": "S3.2",
+   "short": "Keep every entity",
+   "name": "Population-preserving LEFT JOIN: keep every entity, count its matches",
+   "state": "shaky",
+   "score": 0.44,
+   "relation": 0.31,
+   "weakness": 0.38,
+   "symptom": 1.0,
+   "why": "Directly under the failed block, only shaky, and missing rows is the symptom an inner join in place of an outer join gives.",
+   "path": [
+    "sql:S6.1",
+    "sql:S3.2"
+   ]
+  },
+  {
+   "block_id": "sql:S2.2",
+   "code": "S2.2",
+   "short": "What to count",
+   "name": "Count the right noun: rows, values, or distinct values",
+   "state": "solid",
+   "score": 0.27,
+   "relation": 0.17,
+   "weakness": 0.41,
+   "symptom": 1.0,
+   "why": "Two steps down through S3.2: counting rows instead of a right-table column also loses the zero groups.",
+   "path": [
+    "sql:S6.1",
+    "sql:S3.2",
+    "sql:S2.2"
+   ]
+  },
+  {
+   "block_id": "sql:S6.1",
+   "code": "S6.1",
+   "short": "Scaffold keys",
+   "name": "Scaffold every expected key, then LEFT JOIN the facts",
+   "state": "weak",
+   "score": 0.22,
+   "relation": 1.0,
+   "weakness": 0.69,
+   "symptom": 0.0,
+   "why": "The failed block itself: one pass and two fails so far, so the scaffold may simply not be built yet.",
+   "path": [
+    "sql:S6.1"
+   ]
+  },
+  {
+   "block_id": "sql:S7.1",
+   "code": "S7.1",
+   "short": "Stage by grain",
+   "name": "Staged query: one grain per subquery or CTE",
+   "state": "shaky",
+   "score": 0.12,
+   "relation": 0.24,
+   "weakness": 0.35,
+   "symptom": 0.0,
+   "why": "The scaffold is a derived table; staging by grain is shaky, though no symptom points here.",
+   "path": [
+    "sql:S6.1",
+    "sql:S7.1"
+   ]
+  },
+  {
+   "block_id": "sql:S6.4",
+   "code": "S6.4",
+   "short": "Aggregate first",
+   "name": "Aggregate, then join: no fan-out",
+   "state": "weak",
+   "score": 0.05,
+   "relation": 0.08,
+   "weakness": 0.72,
+   "symptom": 0.0,
+   "why": "Only a helper of the failed block, but it is weak.",
+   "path": [
+    "sql:S6.1",
+    "sql:S6.4"
+   ]
+  }
+ ],
+ "ai": null
+}

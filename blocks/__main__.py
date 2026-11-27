@@ -1,0 +1,108 @@
+"""blocks: the command line.
+
+  uv run python -m blocks                 start the app on http://127.0.0.1:8620
+  uv run python -m blocks init            import problems from the lc app's cache, load every curriculum, rebuild
+  uv run python -m blocks load sql        validate and load curricula/sql/curriculum.json, then rebuild relations and mastery
+  uv run python -m blocks validate FILE   check a curriculum file; prints every problem found
+  uv run python -m blocks sync sql        ask LeetCode (your login) for problems of the track that are not stored yet
+  uv run python -m blocks history         import your past attempts and solution files from the lc app (safe to repeat)
+  uv run python -m blocks testbank        load the open DSA test cases from the lc app (--limit N per problem, 0 = all)
+  uv run python -m blocks recredit [sql]  replay your attempts against the current curriculum (load does this too)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from . import config, curriculum, db, importer
+
+
+def _rebuild(con, track=None) -> None:
+    try:
+        from . import engine
+        print("rebuild:", engine.rebuild(con, track))
+        print("history re-credited:", engine.recredit(con, track))
+    except ImportError as e:
+        print(f"(engine not available, skipped rebuild: {e})")
+
+
+def cmd_serve(a) -> int:
+    import uvicorn
+    if a.open:
+        import threading
+        import webbrowser
+        threading.Timer(0.8, lambda: webbrowser.open(f"http://{config.HOST}:{a.port}/")).start()
+    uvicorn.run("blocks.web:app", host=config.HOST, port=a.port, reload=a.reload, log_level="warning")
+    return 0
+
+
+def cmd_init(a) -> int:
+    con = db.connect()
+    print("problems from lc cache:", importer.import_lc_cache(con))
+    for f in sorted(config.CURRICULA.glob("*/curriculum.json")):
+        print("curriculum:", curriculum.load_file(con, f))
+    _rebuild(con)
+    return 0
+
+
+def cmd_load(a) -> int:
+    con = db.connect()
+    print("curriculum:", curriculum.load_file(con, a.file or curriculum.path_for(a.track)))
+    _rebuild(con, a.track)
+    return 0
+
+
+def cmd_validate(a) -> int:
+    errs = curriculum.validate(json.loads(open(a.file).read()))
+    print("\n".join(errs) if errs else "valid")
+    return 1 if errs else 0
+
+
+def cmd_sync(a) -> int:
+    con = db.connect()
+    print("sync:", importer.sync_track(con, a.track, limit=a.limit))      # owner: importer
+    return 0
+
+
+def cmd_history(a) -> int:
+    con = db.connect()
+    print("solutions:", importer.import_solutions(con))
+    print("history:", importer.import_history(con))
+    return 0
+
+
+def cmd_recredit(a) -> int:
+    from . import engine
+    con = db.connect()
+    print("history re-credited:", engine.recredit(con, a.track))
+    return 0
+
+
+def cmd_testbank(a) -> int:
+    con = db.connect()
+    print("testbank:", importer.import_testbank(con, limit_per_problem=a.limit))
+    return 0
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="blocks", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd")
+    s = sub.add_parser("serve"); s.set_defaults(fn=cmd_serve)
+    for q in (p, s):
+        q.add_argument("--port", type=int, default=config.PORT)
+        q.add_argument("--reload", action="store_true")
+        q.add_argument("--open", action="store_true", help="open the browser")
+    sub.add_parser("init").set_defaults(fn=cmd_init)
+    s = sub.add_parser("load"); s.add_argument("track"); s.add_argument("--file"); s.set_defaults(fn=cmd_load)
+    s = sub.add_parser("validate"); s.add_argument("file"); s.set_defaults(fn=cmd_validate)
+    s = sub.add_parser("sync"); s.add_argument("track"); s.add_argument("--limit", type=int, default=0); s.set_defaults(fn=cmd_sync)
+    sub.add_parser("history").set_defaults(fn=cmd_history)
+    s = sub.add_parser("recredit"); s.add_argument("track", nargs="?"); s.set_defaults(fn=cmd_recredit)
+    s = sub.add_parser("testbank"); s.add_argument("--limit", type=int, default=60); s.set_defaults(fn=cmd_testbank)
+    a = p.parse_args(argv)
+    return (getattr(a, "fn", None) or cmd_serve)(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

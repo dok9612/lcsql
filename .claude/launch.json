@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "blocks",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "python", "-m", "blocks"],
+      "port": 8620
+    },
+    {
+      "name": "blocks-dev",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["BLOCKS_DB=data/dev-main.db", "BLOCKS_WORKSPACE=data/dev-workspace", "uv", "run", "python", "-m", "blocks", "--port", "8640"],
+      "port": 8640
+    }
+  ]
+}

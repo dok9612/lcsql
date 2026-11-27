@@ -1,0 +1,38 @@
+[
+ {
+  "id": "sql",
+  "name": "SQL",
+  "goal": "Solve any LeetCode SQL problem in MySQL by deriving the query, and explain its grain, join cardinality, NULL handling and ties.",
+  "blocks": 63,
+  "problems": 323,
+  "labelled": 323,
+  "states": {
+   "solid": 15,
+   "shaky": 2,
+   "weak": 4,
+   "unseen": 42
+  },
+  "milestone": {
+   "reached": "m1",
+   "next": "m2"
+  }
+ },
+ {
+  "id": "dsa",
+  "name": "DSA",
+  "goal": "Solve an unseen LeetCode medium by recognising its technique and deriving the solution.",
+  "blocks": 149,
+  "problems": 3705,
+  "labelled": 3193,
+  "states": {
+   "solid": 36,
+   "shaky": 9,
+   "weak": 5,
+   "unseen": 99
+  },
+  "milestone": {
+   "reached": null,
+   "next": "m1"
+  }
+ }
+]

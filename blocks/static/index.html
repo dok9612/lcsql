@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>blocks</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/js/main.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="#/" title="blocks: the map">blocks</a>
+    <nav class="seg" id="tracks" aria-label="Track"></nav>
+    <div class="progress" id="progress" aria-label="Progress on this track"></div>
+    <div class="ms-strip" id="ms-strip" role="group" aria-label="Milestones: focus the map on one" hidden></div>
+    <div class="bar-spacer"></div>
+    <div class="search" role="search">
+      <input id="search" type="search" placeholder="Find a block: code or name" autocomplete="off" spellcheck="false"
+             role="combobox" aria-label="Find a block by code or name" aria-expanded="false" aria-controls="search-list" aria-autocomplete="list">
+      <kbd aria-hidden="true">/</kbd>
+      <ul class="search-list" id="search-list" role="listbox" aria-label="Matching blocks" hidden></ul>
+    </div>
+    <button class="btn ghost" type="button" popovertarget="legend">Legend</button>
+    <button class="ai-status" id="ai-status" type="button" data-ai="unknown" title="Checking the AI…">
+      <span class="dot" aria-hidden="true"></span><span class="lbl">AI</span>
+    </button>
+    <button class="btn ghost icon" id="panel-toggle" type="button" aria-expanded="true" aria-controls="panel" aria-label="Side panel" title="Show or hide the side panel">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+        <rect x="1.7" y="2.7" width="12.6" height="10.6" rx="2"/><path d="M10 2.7v10.6"/>
+      </svg>
+    </button>
+  </header>
+
+  <div class="shell" id="shell">
+    <main id="main">
+      <section class="map-view" id="map-view" aria-label="Map">
+        <div class="traces-strip" id="traces-strip" hidden></div>
+        <div class="graph-bar" id="graph-bar" role="group" aria-label="Graph display"></div>
+        <div class="map-stage" id="map-stage" data-view="graph">
+        <div class="graph-viewport" id="graph"></div>
+        <div class="map-viewport" id="map" hidden></div>
+        <aside class="trace-card" id="trace-card" aria-label="Trace" hidden></aside>
+        <div class="ms-focusbar" id="ms-focusbar" role="group" aria-label="Milestone focus" hidden></div>
+        <div class="map-msg" id="map-msg" hidden></div>
+        <div class="map-tools" id="map-tools">
+          <div class="group" role="group" aria-label="View">
+            <button class="btn" type="button" id="view-graph" aria-pressed="true" title="Nodes and links, held by physics: drag them">Graph</button>
+            <button class="btn" type="button" id="view-blocks" aria-pressed="false" title="Blocks as rectangles in rows by level">Blocks</button>
+          </div>
+          <div class="group" role="group" aria-label="Zoom">
+            <button class="btn" type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+            <button class="btn zoom-val" type="button" id="zoom-val" aria-label="Zoom to 100%" title="Zoom to 100%">100%</button>
+            <button class="btn" type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+            <button class="btn" type="button" id="zoom-fit" title="Fit the whole map (0)">Fit</button>
+          </div>
+          <label class="toggle" title="Hide the helps and relates links"><input type="checkbox" id="needs-only"> needs only</label>
+          <div class="group" role="group" aria-label="Layout" id="graph-actions"></div>
+        </div>
+        <div class="map-readout" id="map-readout" hidden></div>
+        </div>
+      </section>
+      <section class="work-view" id="work-view" aria-label="Workspace" hidden></section>
+    </main>
+
+    <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0"></div>
+
+    <aside class="panel" id="panel" aria-label="Side panel">
+      <div class="tabs">
+        <div role="tablist" aria-label="Side panel" id="tablist" style="display: contents">
+          <button type="button" role="tab" id="tab-block" aria-selected="true" tabindex="0">Block <span class="mono" id="tab-block-code"></span></button>
+          <button type="button" role="tab" id="tab-ask" aria-selected="false" tabindex="-1">Ask AI</button>
+        </div>
+      </div>
+      <div class="tabpanels">
+        <div role="tabpanel" id="panel-block" aria-labelledby="tab-block"><div class="blockpane" id="blockpane" tabindex="0"></div></div>
+        <div role="tabpanel" id="panel-ask" aria-labelledby="tab-ask" hidden><div id="chat" style="height: 100%"></div></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="legend" id="legend" popover>
+    <h3>Mastery</h3>
+    <dl>
+      <dt><span class="block st-unseen lg-block"></span><span class="lg-dot st-unseen"></span></dt><dd><b>○ Unseen</b>: no evidence yet. Not lit.</dd>
+      <dt><span class="block st-weak lg-block"></span><span class="lg-dot st-weak">✕</span></dt><dd><b>✕ Weak</b>: failures point here.</dd>
+      <dt><span class="block st-shaky lg-block"></span><span class="lg-dot st-shaky">◐</span></dt><dd><b>◐ Shaky</b>: some passes, not proven. Dashed.</dd>
+      <dt><span class="block st-solid lg-block"></span><span class="lg-dot st-solid">✓</span></dt><dd><b>✓ Solid</b>: held.</dd>
+      <dt><span class="block st-unseen open lg-block"></span><span class="lg-dot st-unseen open"></span></dt><dd><b>Open</b>: everything it needs is solid. Your edge: a thin ring (and a tab on top of a block).</dd>
+    </dl>
+    <h3>Graph view</h3>
+    <dl>
+      <dt><span class="lg-dot lg-s"></span><span class="lg-dot lg-m"></span><span class="lg-dot lg-l"></span></dt><dd><b>Size</b>: how much is built on it, directly or further up. The big ones are the generators.</dd>
+      <dt><span class="lg-dot lg-m lit"></span><span class="lg-dot lg-s gray"></span></dt><dd><b>Colour by Generators</b>: the ideas everything else is derived from are lit (level 0 blocks; axioms and definitions), the rest is gray.</dd>
+      <dt><span class="lg-dot lg-m ch" style="--ch-h: 215"></span><span class="lg-dot lg-m ch" style="--ch-h: 352"></span></dt><dd><b>Colour by Chapter</b>: the chapter hues below.</dd>
+      <dt><span class="lg-dot lg-m gray pinned"></span></dt><dd><b>Pinned</b>: a node you dragged stays where you dropped it. Double-click it to release.</dd>
+      <dt><span class="lg-dot lg-s gray trap"></span></dt><dd><b>Trap</b> (propositions): a tempting wrong belief, stated as its correction.</dd>
+    </dl>
+    <h3>Links (used by)</h3>
+    <dl>
+      <dt><svg width="56" height="10" aria-hidden="true"><path class="edge hl" d="M2 5H48"/><path d="M46 1.5 54 5 46 8.5Z" fill="currentColor"/></svg></dt><dd><b>needs</b>: stuck without it. The arrow points at what uses it.</dd>
+      <dt><svg width="56" height="10" aria-hidden="true"><path class="edge hl" stroke-dasharray="5 4" d="M2 5H48"/><path d="M46 1.5 54 5 46 8.5Z" fill="currentColor"/></svg></dt><dd><b>helps</b>: easier with it.</dd>
+      <dt><svg width="56" height="10" aria-hidden="true"><path class="edge hl" stroke-dasharray="1.5 4" stroke-linecap="round" d="M2 5H54"/></svg></dt><dd><b>relates</b>: shared machinery, no order.</dd>
+    </dl>
+    <h3>Chapters</h3>
+    <div class="lg-chapters" id="legend-chapters"></div>
+    <div class="lg-sec" id="legend-ms" hidden>
+      <h3>Milestones</h3>
+      <div class="lg-ms" id="legend-milestones"></div>
+      <dl>
+        <dt><span class="ms-seg lg-seg" data-status="next" aria-hidden="true"><span class="ms-lab"><i style="--ms-c: var(--ms-2)"></i>m2</span><span class="meter"><i style="width: 40%"></i></span></span></dt>
+        <dd><b>Top bar</b>: one segment per milestone, filled by its solid blocks, <b>✓</b> once reached; the tab marks the next one. Click one to focus the map on it: every block outside it steps back. Click it again, or press <kbd>Esc</kbd>, to show every block.</dd>
+        <dt><span class="ms-tag" style="--ms-c: var(--ms-2)"><i></i>m2</span></dt>
+        <dd><b>Blocks view</b>: each block carries its milestone's id (zoomed out, its colour).</dd>
+        <dt><span class="lg-swatches" aria-hidden="true"><i style="--ms-c: var(--ms-1)"></i><i style="--ms-c: var(--ms-2)"></i><i style="--ms-c: var(--ms-3)"></i><i style="--ms-c: var(--ms-4)"></i></span></dt>
+        <dd><b>Graph view</b>: colour by Milestone (lighter to deeper, m1 to m4) or arrange by Milestone (one cluster each, in order).</dd>
+      </dl>
+    </div>
+    <h3>Keys</h3>
+    <div class="keys">
+      <span><kbd>/</kbd></span><span>find a block</span>
+      <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Graph: the nearest linked node that way. Blocks: up and down follow the links, left and right walk the row</span>
+      <span><kbd>Enter</kbd></span><span>open the focused node in the side panel</span>
+      <span><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></span><span>zoom in, zoom out, fit</span>
+      <span><kbd>Esc</kbd></span><span>close the trace, then the selection, then the milestone focus</span>
+    </div>
+    <p class="faint" style="margin-top: 12px">Graph: drag a node to move and pin it, drag the background to pan, scroll or pinch to zoom. Blocks: drag or two-finger scroll to pan, pinch or ctrl + scroll to zoom.</p>
+  </div>
+
+  <p class="sr-only">Announcements</p>
+  <div class="sr-only" id="live" aria-live="polite"></div>
+</body>
+</html>

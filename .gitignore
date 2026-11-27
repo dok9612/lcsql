@@ -1,0 +1,8 @@
+__pycache__/
+*.py[oc]
+.venv/
+.pytest_cache/
+# LeetCode's own content (statements, test cases) and your activity stay local, never in git
+data/
+.DS_Store
+workspace/

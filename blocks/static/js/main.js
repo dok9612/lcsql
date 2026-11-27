@@ -1,0 +1,943 @@
+/* main.js: the page. Hash routes (#/sql, #/sql/b/S3.2, #/sql/t/12, #/p/<slug>), the top bar, and the wiring
+ * between the map (two views of it: the node graph and the blocks in rows), the side panel, the trace card and the
+ * workspace. `map` is whichever view is showing; both answer the same calls.
+ *
+ * Milestones (a track that has them): the top bar's strip has one toggle per milestone. Choosing one focuses the
+ * map on it (every block outside steps back) until the learner leaves the focus: the same toggle, the focus bar on
+ * the map, or Esc. The focus is remembered per track (localStorage `blocks.msFocus.<track>`); nothing is focused
+ * until the learner chooses. A track without milestones shows none of this.
+ */
+import { api } from './api.js';
+import { el, fill, toast, STATE, stateDot, announce, ago, milestoneInfo, milestoneColour, msTag, msBar } from './ui.js';
+import { createMap, chapterHue } from './map.js';
+import { createGraph } from './graph.js';
+import { createGraphControls } from './graph-controls.js';
+import { createTooltip } from './tooltip.js';
+import { renderBlock, renderOverview, renderBlockError } from './panel.js';
+import { createChat } from './chat.js';
+import { renderTraceCard, verdictLabel } from './trace.js';
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem(`blocks.${key}`); return v == null ? fallback : JSON.parse(v); } catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(`blocks.${key}`, JSON.stringify(value)); } catch { /* private mode: not kept */ }
+  },
+};
+
+const S = {
+  tracks: [],
+  track: null,            // the track whose graph is loaded
+  graph: null,
+  props: null,            // the /api/props payload of the track (propositions and their chains)
+  route: { view: 'map', track: null, block: null, trace: null },
+  selected: null,         // global block id shown in the Block tab
+  prop: null,             // a proposition picked in the graph: the Block tab scrolls to it
+  detail: null,
+  trace: null,            // the /api/trace payload while a trace is lit
+  traceBusy: null,
+  traceError: null,
+  ai: null,
+  workspace: null,        // {unmount()} of the mounted workspace
+  workSlug: null,
+  view: null,
+  spot: false,
+  msFocus: null,          // the milestone id the map is focused on, or null
+};
+
+const codeOf = (id) => id.split(':').slice(1).join(':');
+const trackOf = (id) => id.split(':')[0];
+const blockHash = (id) => `#/${trackOf(id)}/b/${encodeURIComponent(codeOf(id))}`;
+const apiId = (id) => encodeURIComponent(id).replace(/%3A/gi, ':');
+
+/* ───────────────────────── routing ───────────────────────── */
+
+function parseRoute() {
+  let parts;
+  try {
+    parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    parts = [];
+  }
+  if (parts[0] === 'p' && parts[1]) return { view: 'problem', slug: parts[1] };
+  const r = { view: 'map', track: parts[0] ?? null, block: null, trace: null };
+  if (parts[1] === 'b' && parts[2]) r.block = parts.slice(2).join('/');
+  if (parts[1] === 't' && /^\d+$/.test(parts[2] ?? '')) r.trace = Number(parts[2]);
+  return r;
+}
+
+function go(hash, { replace = false } = {}) {
+  if (location.hash === hash) return;
+  if (replace) {
+    history.replaceState(null, '', location.pathname + location.search + hash);
+    onRoute();
+  } else {
+    location.hash = hash;
+  }
+}
+
+const defaultTrack = () => {
+  const last = store.get('track', null);
+  return S.tracks.find((t) => t.id === last)?.id ?? S.tracks[0]?.id ?? 'sql';
+};
+
+let routeSeq = 0;
+async function onRoute() {
+  const r = parseRoute();
+  const seq = ++routeSeq;
+  if (r.view === 'map' && (!r.track || (S.tracks.length && !S.tracks.some((t) => t.id === r.track)))) {
+    if (r.track) toast(`There is no track called “${r.track}”.`, { kind: 'error' });
+    go(`#/${defaultTrack()}`, { replace: true });
+    return;
+  }
+  S.route = r;
+  const track = r.view === 'map' ? r.track : (S.track ?? defaultTrack());
+  showView(r.view);
+  renderTracks();
+  if (track !== S.track || !S.graph) await loadTrack(track);
+  if (seq !== routeSeq) return;
+
+  if (r.view === 'problem') {
+    document.title = `${r.slug} · blocks`;
+    await mountWorkspace(r.slug);
+    chat.sync();
+    return;
+  }
+  unmountWorkspace();
+  document.title = `${S.graph?.track.name ?? track} · blocks`;
+  if (!S.graph) return;
+  if (r.trace != null) {
+    await openTrace(r.trace);
+  } else {
+    closeTrace();
+    const id = r.block ? `${track}:${r.block}` : null;
+    if (id && !S.graph.blocks.some((b) => b.id === id)) {
+      toast(`There is no block ${r.block} in ${S.graph.track.name}.`, { kind: 'error' });
+      go(`#/${track}`, { replace: true });
+      return;
+    }
+    select(id, { reveal: true });
+  }
+  renderStrip();
+  renderFocusBar();                        // a trace suspends the focus: its bar steps aside meanwhile
+  chat.sync();
+}
+
+function showView(view) {
+  const apply = () => {
+    $('map-view').hidden = view !== 'map';
+    $('work-view').hidden = view !== 'problem';
+  };
+  const first = S.view == null;
+  const same = S.view === view;
+  S.view = view;
+  if (first || same || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) apply();
+  else document.startViewTransition(apply);
+}
+
+/* ───────────────────────── data ───────────────────────── */
+
+function mapMessage(text, actions = []) {
+  const box = $('map-msg');
+  box.hidden = !text;
+  $('map-tools').hidden = !!text;
+  $('graph-bar').hidden = !!text || mapMode !== 'graph';
+  if (text) fill(box, el('p', text), actions);
+}
+
+async function loadTrack(track) {
+  S.track = track;
+  S.graph = null;
+  S.props = null;
+  S.selected = null;
+  S.prop = null;
+  S.detail = null;
+  S.trace = null;
+  S.msFocus = null;
+  try {
+    [S.graph, S.props] = await Promise.all([
+      api.get(`/api/graph?track=${encodeURIComponent(track)}`),
+      api.get(`/api/props?track=${encodeURIComponent(track)}`).catch(() => null),     // the graph works without them
+    ]);
+  } catch (err) {
+    mapMessage(`The map could not be loaded: ${err.message}`, [
+      el('button.btn', { type: 'button', onclick: () => { routeSeq++; loadTrack(track).then(onRoute); } }, 'Try again'),
+      api.fixtures ? null : el('a.btn.ghost', { href: `${location.pathname}?fixtures=1${location.hash}` }, 'Open with sample data'),
+    ]);
+    renderProgress();
+    renderMilestones();
+    renderFocusBar();
+    renderBlockTab();
+    return;
+  }
+  mapMessage(S.graph.blocks.length ? '' : `${S.graph.track.name} has no blocks yet. Load its curriculum: uv run python -m blocks load ${track}`);
+  store.set('track', track);
+  $('needs-only').checked = store.get(`needsOnly.${track}`, track === 'dsa');
+  S.spot = false;
+  S.msFocus = storedFocus();
+  syncView();
+  chat.setTrack(track);
+}
+
+function applyGraph() {
+  if (S.msFocus && !milestoneInfo(S.graph).byId.has(S.msFocus)) S.msFocus = null;   // the curriculum changed under it
+  map.setMilestoneFocus(S.msFocus);
+  map.setGraph(S.graph, S.props ?? undefined);
+  if (S.selected) map.setSelected(S.selected, { prop: S.prop });
+  renderProgress();
+  renderMilestones();
+  renderFocusBar();
+  renderLegend();
+  renderStrip();
+  renderBlockTab();
+}
+
+/* The legend's lists that depend on the track: its chapters, and its milestones (hidden when it has none). */
+function renderLegend() {
+  $('legend-chapters').replaceChildren(...S.graph.chapters.map((c, i) => el('span', el('i', { style: { '--ch-h': chapterHue(i) } }), c.name)));
+  const info = milestoneInfo(S.graph);
+  $('legend-ms').hidden = !info.has;
+  $('legend-milestones').replaceChildren(...info.list.flatMap((m, i) => [
+    msTag(m.id, i), el('span', el('b', m.name), ` · ${m.solid}/${m.blocks} solid`), el('span.ms-status', MS_STATUS[info.status(m.id)] ?? '')]));
+}
+
+/* Bring the view that is showing up to date with everything the page knows (after a track load or a view switch). */
+function syncView() {
+  if (!S.graph) return;
+  map.setNeedsOnly($('needs-only').checked);
+  applyGraph();
+  map.spotlightOpen(S.spot);
+  if (S.trace && S.route.trace != null) lightTrace();
+  $('zoom-val').textContent = `${Math.round(map.view.k * 100)}%`;
+  controls.sync();
+}
+
+function setMapMode(mode) {
+  mapMode = mode === 'blocks' ? 'blocks' : 'graph';
+  store.set('view', mapMode);
+  map = mapMode === 'graph' ? graphView : blocksView;
+  $('map-stage').dataset.view = mapMode;
+  $('graph').hidden = mapMode !== 'graph';
+  $('map').hidden = mapMode !== 'blocks';
+  $('graph-bar').hidden = mapMode !== 'graph' || !$('map-msg').hidden;
+  $('graph-actions').hidden = mapMode !== 'graph';
+  $('view-graph').setAttribute('aria-pressed', String(mapMode === 'graph'));
+  $('view-blocks').setAttribute('aria-pressed', String(mapMode === 'blocks'));
+  syncView();
+  showReadout(null);
+}
+
+async function refreshGraph() {
+  if (!S.track) return;
+  const track = S.track;
+  try {
+    const [graph, tracks] = await Promise.all([
+      api.get(`/api/graph?track=${encodeURIComponent(track)}`),
+      api.get('/api/tracks').catch(() => S.tracks),
+    ]);
+    if (track !== S.track) return;
+    S.graph = graph;
+    S.tracks = tracks;
+    applyGraph();
+    renderTracks();
+    if (S.trace && S.route.trace != null) map.setTrace(S.trace, { ai: S.trace.ai?.block_id });
+    if (S.selected) loadDetail(S.selected, { quiet: true });
+    chat.sync();
+  } catch (err) {
+    toast(`The map could not be refreshed: ${err.message}`, { kind: 'error' });
+  }
+}
+
+/* ───────────────────────── top bar ───────────────────────── */
+
+function renderTracks() {
+  const current = S.route.view === 'map' ? S.route.track : S.track;
+  const stage = (ms) => (ms?.reached || ms?.next
+    ? `\nMilestones: ${ms.reached ? `${ms.reached} reached` : 'none reached yet'}${ms.next ? `, next ${ms.next}` : ', every one reached'}` : '');
+  $('tracks').replaceChildren(...S.tracks.map((t) => el('a', {
+    href: `#/${t.id}`, 'aria-current': t.id === current ? 'page' : null,
+    title: `${t.name}: ${t.blocks} blocks, ${t.labelled} labelled problems${stage(t.milestone)}\n${t.goal}`,
+  }, t.name)));
+}
+
+function renderProgress() {
+  const box = $('progress');
+  if (!S.graph) { box.replaceChildren(); return; }
+  const n = { solid: 0, shaky: 0, weak: 0, unseen: 0 };
+  for (const b of S.graph.blocks) n[STATE[b.state] ? b.state : 'unseen']++;
+  const total = S.graph.blocks.length || 1;
+  const open = map.open.size;
+  const order = ['solid', 'shaky', 'weak', 'unseen'];
+  box.setAttribute('aria-label', `Progress: ${order.map((s) => `${n[s]} ${s}`).join(', ')}; ${open} open`);
+  box.replaceChildren(
+    el('div.progress-bar', { 'aria-hidden': 'true' }, order.filter((s) => n[s]).map((s) => el('i', { dataset: { state: s }, style: { flex: `${n[s]} 0 0` } }))),
+    el('div.progress-nums',
+      order.map((s) => el('span.pn', { title: `${n[s]} of ${total} blocks ${s}` }, stateDot(s), el('b', n[s]), el('span.lbl', s))),
+      el('button.pn-open', { type: 'button', 'aria-pressed': String(S.spot), title: 'Open blocks: ready to learn. Click to spotlight them on the map.',
+        onclick: () => setSpot(!S.spot) }, el('b', open), 'open')));
+}
+
+function setSpot(on) {
+  S.spot = on;
+  map.spotlightOpen(on);
+  document.querySelector('.pn-open')?.setAttribute('aria-pressed', String(on));
+  if (on && map.open.size) map.fitTo([...map.open], { maxK: 1 });
+}
+
+/* ── milestones: the strip, the focus ── */
+
+const MS_STATUS = { reached: '✓ reached', next: 'next' };
+const focusKey = (track) => `msFocus.${track}`;
+
+/** The focus kept for the loaded track, when the track still has that milestone. */
+function storedFocus() {
+  const id = store.get(focusKey(S.track), null);
+  return milestoneInfo(S.graph).byId.has(id) ? id : null;
+}
+
+/** Focus the map on milestone `id` (null: show every block). Choosing one frames its blocks. */
+function setMsFocus(id) {
+  const info = milestoneInfo(S.graph);
+  const next = info.byId.has(id) ? id : null;
+  if (next === S.msFocus) return;
+  S.msFocus = next;
+  if (S.track) store.set(focusKey(S.track), next);
+  map.setMilestoneFocus(next);
+  renderMilestones();
+  renderFocusBar();
+  const pane = $('blockpane');                         // the panel is drawn again: its focus control keeps the focus
+  const key = pane.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
+  renderBlockTab();
+  if (key) pane.querySelector(`[data-focus-key="${key}"]`)?.focus({ preventScroll: true });
+  const m = next && info.byId.get(next);
+  if (!m) {
+    announce('Every block is shown again.');
+    return;
+  }
+  announce(`The map is focused on ${m.id}, ${m.name}: ${m.solid} of ${m.blocks} blocks solid. The blocks outside it step back.`);
+  if (S.route.view === 'map' && S.route.trace == null) {
+    const ids = S.graph.blocks.filter((b) => b.milestone === next).map((b) => b.id);
+    if (ids.length) map.fitTo(ids, { maxK: 1 });
+  }
+}
+const toggleFocus = (id) => setMsFocus(S.msFocus === id ? null : id);
+
+const msTip = createTooltip(document.body, { id: 'ms-tip', className: 'ms-tip' });
+
+/** The card a strip segment shows on hover or keyboard focus. */
+function msCard(id) {
+  const info = milestoneInfo(S.graph);
+  const m = info.byId.get(id);
+  if (!m) return [];
+  const status = info.status(id);
+  return [
+    el('div.gtip-head', msTag(m.id, info.pos.get(id)), el('b', m.name), MS_STATUS[status] ? el('span.ms-status', MS_STATUS[status]) : null),
+    m.description ? el('p.gtip-def', m.description) : null,
+    el('div.mst-progress', msBar(m), el('span', el('b', m.solid), ` of ${m.blocks} solid`)),
+    el('div.gtip-foot', ['shaky', 'weak', 'unseen'].map((s) => `${m[s]} ${s}`).join(' · ')),
+    el('div.gtip-notes', S.msFocus === id ? 'The map is focused on it. Choose it again, or press Esc, to show every block.'
+      : 'Choose it (click or Enter) to focus the map on it: the blocks outside it step back.'),
+  ];
+}
+
+/** The strip: built once per set of milestones, then updated in place (a keyboard focus on it survives). */
+let stripSig = null;
+function renderMilestones() {
+  const box = $('ms-strip');
+  const info = milestoneInfo(S.graph);
+  box.hidden = !info.has;
+  const sig = info.list.map((m) => `${m.id}:${m.name}`).join('|');
+  if (sig !== stripSig) {
+    stripSig = sig;
+    msTip.hide({ now: true });
+    box.replaceChildren(...info.list.map((m, i) => el('button.ms-seg', {
+      type: 'button', dataset: { id: m.id }, style: { '--ms-c': milestoneColour(i) },
+    },
+    el('span.ms-lab', { 'aria-hidden': 'true' }, el('i'), m.id, el('b.ms-done', '✓')),
+    el('span.meter', { 'aria-hidden': 'true' }, el('i')))));
+  }
+  for (const seg of box.children) {
+    const m = info.byId.get(seg.dataset.id);
+    const status = info.status(m.id);
+    seg.dataset.status = status;
+    seg.setAttribute('aria-pressed', String(S.msFocus === m.id));
+    seg.setAttribute('aria-label', `${m.id} ${m.name}: ${m.solid} of ${m.blocks} blocks solid`
+      + `${status === 'reached' ? ', reached' : status === 'next' ? ', the next milestone' : ''}`);
+    seg.querySelector('.ms-done').hidden = status !== 'reached';
+    seg.querySelector('.meter i').style.width = `${m.blocks ? Math.round((100 * m.solid) / m.blocks) : 0}%`;
+  }
+  if (msTip.key) msTip.refresh();
+}
+
+function setupMilestones() {
+  const box = $('ms-strip');
+  const segOf = (e) => e.target.closest?.('.ms-seg');
+  const show = (seg) => {
+    const r = seg.getBoundingClientRect();
+    msTip.show(seg.dataset.id, () => msCard(seg.dataset.id), { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.height / 2, below: true });
+  };
+  box.addEventListener('click', (e) => {
+    const seg = segOf(e);
+    if (!seg) return;
+    toggleFocus(seg.dataset.id);
+    msTip.refresh();
+  });
+  box.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && segOf(e)) show(segOf(e)); });
+  box.addEventListener('pointerout', (e) => { if (e.pointerType === 'mouse' && !e.relatedTarget?.closest?.('.ms-seg')) msTip.hide(); });
+  box.addEventListener('focusin', (e) => { if (segOf(e)?.matches(':focus-visible')) show(segOf(e)); });
+  box.addEventListener('focusout', () => msTip.hide());
+}
+
+/** On the map while it is focused: which milestone, how far along, and the way back to every block. */
+function renderFocusBar() {
+  const bar = $('ms-focusbar');
+  const info = milestoneInfo(S.graph);
+  const m = S.msFocus ? info.byId.get(S.msFocus) : null;
+  bar.hidden = !m || S.route.trace != null;
+  if (bar.hidden) return;
+  fill(bar, msTag(m.id, info.pos.get(m.id)),
+    el('span.mf-name', el('b', m.name), ' in focus'),
+    el('span.mf-n', { title: `${m.solid} of its ${m.blocks} blocks are solid` }, `${m.solid}/${m.blocks} solid`),
+    el('button.btn.small', {
+      type: 'button', title: 'Leave the focus (Esc)',
+      onclick: (e) => {
+        const keyboard = document.activeElement === e.currentTarget;
+        const id = S.msFocus;
+        setMsFocus(null);                    // this bar goes: a keyboard user lands on the milestone's toggle
+        if (keyboard) [...$('ms-strip').children].find((s) => s.dataset.id === id)?.focus();
+      },
+    }, 'Show every block'));
+}
+
+async function refreshAI() {
+  try {
+    S.ai = await api.get('/api/ai/status');
+  } catch (err) {
+    S.ai = { provider: '', model: '', available: false, why: err.message };
+  }
+  const node = $('ai-status');
+  node.dataset.ai = S.ai.available ? 'on' : 'off';
+  const text = S.ai.available
+    ? `AI available: ${[S.ai.provider, S.ai.model].filter(Boolean).join(' · ')}`
+    : `AI unavailable: ${S.ai.why || 'no provider'}`;
+  node.title = `${text}\nClick to open Ask AI`;
+  node.setAttribute('aria-label', text);
+  chat.setStatus(S.ai);
+  if (S.trace) renderTrace();
+}
+
+/* search: code first, then words in the label and the name */
+function setupSearch() {
+  const input = $('search');
+  const list = $('search-list');
+  let hits = [];
+  let active = 0;
+
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+    graphView.setMatches([]);
+  };
+  const pick = (b) => {
+    close();
+    input.value = '';
+    input.blur();
+    go(blockHash(b.id));
+    if (S.route.view === 'map') map.reveal(b.id, { center: true, minK: 0.85 });
+    openPanel();
+    setTab('block');
+  };
+  const paint = () => {
+    list.replaceChildren(...(hits.length
+      ? hits.map((b, i) => el('li', { role: 'option', id: `hit-${i}`, 'aria-selected': String(i === active), onpointerdown: (e) => { e.preventDefault(); pick(b); } },
+        stateDot(b.state), el('span.mono', b.code), el('span.s-name', b.short ? `${b.short} · ${b.name}` : b.name)))
+      : [el('li.none', { role: 'option', 'aria-disabled': 'true' }, 'No block matches.')]));
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    if (hits.length) input.setAttribute('aria-activedescendant', `hit-${active}`);
+    list.children[active]?.scrollIntoView({ block: 'nearest' });
+  };
+  const run = () => {
+    const q = input.value.trim().toLowerCase();
+    if (!q || !S.graph) { close(); return; }
+    const words = q.split(/\s+/);
+    const scored = [];
+    for (const b of S.graph.blocks) {
+      const code = b.code.toLowerCase();
+      const hay = `${code} ${b.short} ${b.name}`.toLowerCase();
+      if (!words.every((w) => hay.includes(w))) continue;
+      const wordStart = `${b.short} ${b.name}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(words[0]));
+      const rank = code === q ? 0 : code.startsWith(q) ? 1 : wordStart ? 2 : code.includes(q) ? 3 : 4;
+      scored.push([rank, b]);
+    }
+    scored.sort((a, b) => a[0] - b[0] || a[1].level - b[1].level || a[1].code.localeCompare(b[1].code, undefined, { numeric: true }));
+    hits = scored.slice(0, 9).map((x) => x[1]);
+    graphView.setMatches(scored.map((x) => x[1].id));         // the graph labels what matches while you type
+    active = 0;
+    paint();
+  };
+  input.addEventListener('input', run);
+  input.addEventListener('focus', () => { if (input.value.trim()) run(); });
+  input.addEventListener('blur', () => setTimeout(close, 80));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      if (!list.hidden) close(); else { input.value = ''; input.blur(); }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!list.hidden && hits[active]) pick(hits[active]);
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !list.hidden && hits.length) {
+      e.preventDefault();
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
+      paint();
+    }
+  });
+}
+
+/* ───────────────────────── side panel ───────────────────────── */
+
+const memory = new Map();          // which problem tiers are open, kept between blocks
+
+function setTab(name, { focus = false } = {}) {
+  for (const key of ['block', 'ask']) {
+    const on = key === name;
+    const tab = $(`tab-${key}`);
+    tab.setAttribute('aria-selected', String(on));
+    tab.tabIndex = on ? 0 : -1;
+    $(`panel-${key}`).hidden = !on;
+    if (on && focus) tab.focus();
+  }
+  store.set('tab', name);
+  if (name === 'ask' && S.ai == null) refreshAI();
+}
+
+function openPanel(open = true) {
+  $('shell').dataset.panel = open ? 'open' : 'closed';
+  $('panel-toggle').setAttribute('aria-expanded', String(open));
+  store.set('panel', open);
+}
+
+function setupPanel() {
+  $('tablist').addEventListener('click', (e) => {
+    const tab = e.target.closest('[role="tab"]');
+    if (tab) setTab(tab.id.slice(4));
+  });
+  $('tablist').addEventListener('keydown', (e) => {
+    const order = ['block', 'ask'];
+    const at = order.indexOf(document.activeElement?.id?.slice(4));
+    if (at < 0) return;
+    const next = { ArrowRight: (at + 1) % 2, ArrowLeft: (at + 1) % 2, Home: 0, End: 1 }[e.key];
+    if (next == null) return;
+    e.preventDefault();
+    setTab(order[next], { focus: true });          // selection follows focus: showing a tab is instant
+  });
+  $('panel-toggle').addEventListener('click', () => openPanel($('shell').dataset.panel === 'closed'));
+  $('ai-status').addEventListener('click', () => { openPanel(); setTab('ask'); refreshAI(); chat.focus(); });
+
+  const shell = $('shell');
+  const handle = $('resizer');
+  const setWidth = (px, keep = true) => {
+    const w = Math.round(Math.min(Math.max(px, 280), window.innerWidth * 0.62));
+    shell.style.setProperty('--panel-w', `${w}px`);
+    handle.setAttribute('aria-valuenow', w);
+    if (keep) store.set('panelW', w);
+  };
+  handle.setAttribute('aria-valuemin', 280);
+  setWidth(store.get('panelW', 400), false);
+  handle.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    handle.classList.add('dragging');
+    const move = (ev) => setWidth(window.innerWidth - ev.clientX - 3);
+    const up = () => {
+      handle.classList.remove('dragging');
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  });
+  handle.addEventListener('dblclick', () => setWidth(400));
+  handle.addEventListener('keydown', (e) => {
+    const now = $('panel').getBoundingClientRect().width;
+    const next = { ArrowLeft: now + 24, ArrowRight: now - 24, Home: window.innerWidth, End: 280 }[e.key];
+    if (next == null) return;
+    e.preventDefault();
+    setWidth(next);
+  });
+
+  openPanel(store.get('panel', true));
+  setTab(store.get('tab', 'block') === 'ask' ? 'ask' : 'block');
+}
+
+const panelCtx = () => ({ graph: S.graph, open: map.open, memory, focus: S.msFocus, onFocus: toggleFocus });
+
+function renderBlockTab() {
+  const pane = $('blockpane');
+  $('tab-block-code').textContent = S.selected ? codeOf(S.selected) : '';
+  if (!S.selected) renderOverview(pane, panelCtx());
+  else if (S.detail?.id === S.selected) {
+    const top = pane.scrollTop;
+    renderBlock(pane, S.detail, panelCtx());
+    pane.scrollTop = top;
+  }
+}
+
+let detailSeq = 0;
+async function loadDetail(id, { quiet = false } = {}) {
+  const seq = ++detailSeq;
+  const pane = $('blockpane');
+  if (!quiet) pane.firstElementChild?.classList.add('loading');
+  try {
+    const d = await api.get(`/api/block/${apiId(id)}`);
+    if (seq !== detailSeq || S.selected !== id) return;
+    const fresh = S.detail?.id !== id;
+    S.detail = d;
+    renderBlockTab();
+    if (fresh) pane.scrollTop = 0;
+    if (fresh) showProp();
+  } catch (err) {
+    if (seq !== detailSeq || S.selected !== id) return;
+    renderBlockError(pane, `${codeOf(id)} could not be loaded: ${err.message}`, () => loadDetail(id));
+  }
+}
+
+/* A proposition picked in the graph: bring its row into view in the Block tab and mark it for a moment. */
+function showProp() {
+  if (!S.prop || S.detail?.id !== S.selected) return;
+  const row = [...$('blockpane').querySelectorAll('.prop')].find((r) => r.dataset.id === S.prop);
+  if (!row) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  row.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  row.classList.remove('picked');
+  requestAnimationFrame(() => row.classList.add('picked'));
+}
+
+function select(id, { reveal = false } = {}) {
+  const changed = id !== S.selected;
+  if (S.prop && !S.prop.startsWith(`${id}/`)) S.prop = null;
+  S.selected = id;
+  map.setSelected(id, { prop: S.prop });
+  if (id && reveal && changed) map.reveal(id);
+  if (!id) {
+    detailSeq++;
+    S.detail = null;
+    renderBlockTab();
+  } else if (changed || S.detail?.id !== id) {
+    $('tab-block-code').textContent = codeOf(id);
+    loadDetail(id);
+  } else {
+    showProp();
+  }
+  showReadout(null);
+  chat.sync();
+}
+
+/* ───────────────────────── map chrome ───────────────────────── */
+
+function showReadout(block) {
+  const b = block ?? (S.selected ? S.graph?.blocks.find((x) => x.id === S.selected) : null);
+  const box = $('map-readout');
+  box.hidden = !b || mapMode === 'graph';       // the graph labels its selection and has a hover card
+  if (box.hidden) return;
+  const chapter = S.graph.chapters.find((c) => c.id === b.chapter);
+  const ms = milestoneInfo(S.graph);
+  fill(box, stateDot(b.state), el('b', b.code), el('span.r-name', b.name),
+    chapter ? el('span.r-ch', `· ${chapter.name}`) : null,
+    el('span', `· L${b.level} · ${b.n_solved}/${b.n_problems}${map.open.has(b.id) ? ' · open' : ''}`),
+    ms.byId.has(b.milestone) ? [el('span', '·'), msTag(b.milestone, ms.pos.get(b.milestone))] : null);
+}
+
+const dismissed = () => new Set(store.get('tracesDismissed', []));
+const traceInfo = new Map();       // trace id -> attempt (number, title, verdict), fetched once for the strip
+
+function renderStrip() {
+  const strip = $('traces-strip');
+  const gone = dismissed();
+  const open = (S.graph?.open_traces ?? []).filter((t) => !gone.has(t.id));
+  strip.hidden = !open.length;
+  if (!open.length) return;
+  strip.replaceChildren(el('span.ts-label', open.length === 1 ? 'Open trace' : `${open.length} open traces`), ...open.map((t) => {
+    const a = traceInfo.get(t.id);
+    const what = a ? `${verdictLabel(a.verdict)} on ${a.num || a.slug}` : `Failed on ${t.slug}`;
+    return el('span.ts-item', { 'aria-current': S.route.trace === t.id ? 'true' : null },
+      el('a', { href: `#/${trackOf(t.origin)}/t/${t.id}`, title: `${a?.title ?? t.slug} · ${ago(t.ts)}\nShow where this failure most plausibly comes from` },
+        el('b', what), t.top ? `· likely ${codeOf(t.top)}` : null),
+      el('button', { type: 'button', 'aria-label': `Hide trace ${t.id} from this strip`, title: 'Hide from this strip',
+        onclick: () => { store.set('tracesDismissed', [...dismissed(), t.id].slice(-200)); renderStrip(); } }, '×'));
+  }));
+  for (const t of open) {
+    if (traceInfo.has(t.id)) continue;
+    traceInfo.set(t.id, null);
+    api.get(`/api/trace/${t.id}`).then((full) => { traceInfo.set(t.id, full.attempt); renderStrip(); }).catch(() => {});
+  }
+}
+
+function setupMapTools() {
+  $('view-graph').addEventListener('click', () => setMapMode('graph'));
+  $('view-blocks').addEventListener('click', () => setMapMode('blocks'));
+  $('zoom-in').addEventListener('click', () => map.zoomBy(1.25));
+  $('zoom-out').addEventListener('click', () => map.zoomBy(0.8));
+  $('zoom-fit').addEventListener('click', () => map.fit());
+  $('zoom-val').addEventListener('click', () => map.zoomBy(1 / map.view.k));
+  $('needs-only').addEventListener('change', (e) => {
+    map.setNeedsOnly(e.target.checked);
+    if (S.track) store.set(`needsOnly.${S.track}`, e.target.checked);
+  });
+}
+
+/* ───────────────────────── trace ───────────────────────── */
+
+function renderTrace() {
+  const card = $('trace-card');
+  card.hidden = !S.trace || S.route.trace == null;
+  if (card.hidden) return;
+  renderTraceCard(card, S.trace, {
+    busy: S.traceBusy,
+    error: S.traceError,
+    aiOff: S.ai?.available === false,
+    symptoms: S.graph?.track.symptoms,
+    onClose: () => go(S.selected ? blockHash(S.selected) : `#/${S.track}`),
+    onHover: (id) => map.emphasize(id),
+    onPick: (id) => { select(id, { reveal: true }); openPanel(); setTab('block'); },
+    onAsk: () => { openPanel(); setTab('ask'); chat.compose('Explain this trace'); },
+    onExplain: () => traceAction('explain', () => api.post(`/api/trace/${S.trace.id}/explain`)),
+    onConfirm: (blockId) => traceAction(`confirm:${blockId}`, () => api.post(`/api/trace/${S.trace.id}/confirm`, { block_id: blockId }), blockId),
+  });
+}
+
+async function traceAction(kind, call, confirmedId) {
+  if (S.traceBusy || !S.trace) return;
+  const id = S.trace.id;
+  S.traceBusy = kind;
+  S.traceError = null;
+  renderTrace();
+  try {
+    const next = await call();
+    if (S.trace?.id !== id) return;
+    S.trace = next;
+    map.setTrace(next, { ai: next.ai?.block_id });
+    if (confirmedId) {
+      toast(`Recorded: ${codeOf(confirmedId)} was the cause.`);
+      refreshGraph();
+    } else if (next.ai?.block_id) {
+      map.reveal(next.ai.block_id);
+      announce(`The AI points at ${codeOf(next.ai.block_id)}.`);
+    }
+  } catch (err) {
+    if (S.trace?.id === id) S.traceError = err.message;
+    if (kind === 'explain') refreshAI();
+  } finally {
+    S.traceBusy = null;
+    renderTrace();
+  }
+}
+
+async function openTrace(id) {
+  if (S.trace?.id !== id) {
+    S.traceError = null;
+    S.traceBusy = null;
+    try {
+      const t = await api.get(`/api/trace/${id}`);
+      if (S.route.trace !== id) return;
+      S.trace = t;
+      traceInfo.set(id, t.attempt ?? null);
+    } catch (err) {
+      toast(`Trace ${id} could not be opened: ${err.message}`, { kind: 'error' });
+      go(`#/${S.track}`, { replace: true });
+      return;
+    }
+  }
+  const home = trackOf(S.trace.origin);
+  if (home !== S.track) {                  // the link named the wrong track: the trace knows where it lives
+    go(`#/${home}/t/${id}`, { replace: true });
+    return;
+  }
+  lightTrace();
+  renderTrace();
+}
+
+/* Draw the open trace on the view that is showing, framed beside the trace card. */
+function lightTrace() {
+  const wide = $('map-stage').clientWidth > 860;
+  map.setTrace(S.trace, { ai: S.trace.ai?.block_id, frame: true, inset: { left: wide ? 370 : 0 } });
+}
+
+function closeTrace() {
+  if (!S.trace && $('trace-card').hidden) return;
+  S.trace = null;
+  S.traceBusy = null;
+  S.traceError = null;
+  map.setTrace(null);
+  renderTrace();
+}
+
+/* ───────────────────────── workspace (#/p/<slug>) ───────────────────────── */
+
+let importTries = 0;
+
+function workspaceMissing(slug, title, detail) {
+  $('work-view').replaceChildren(el('div.work-missing',
+    el('h2', title),
+    el('p', detail),
+    el('p', el('code', slug)),
+    el('div', { style: 'display: flex; gap: 8px; justify-content: center' },
+      el('a.btn', { href: `#/${S.track ?? defaultTrack()}` }, 'Back to the map'),
+      el('button.btn.ghost', { type: 'button', onclick: () => { S.workSlug = null; mountWorkspace(slug); } }, 'Try again'))));
+}
+
+async function mountWorkspace(slug) {
+  if (S.workSlug === slug && (S.workspace || $('work-view').firstChild)) return;
+  unmountWorkspace();
+  S.workSlug = slug;
+  const view = $('work-view');
+  view.replaceChildren(el('div.work-missing', el('p', 'Opening the workspace…')));
+  let mod;
+  try {
+    // a failed import can be remembered by the browser for that URL, so a retry asks under a new one
+    mod = await import(importTries++ ? `./workspace.js?retry=${importTries}` : './workspace.js');
+    if (typeof mod.mount !== 'function') throw new Error('workspace.js has no mount()');
+  } catch (err) {
+    if (S.workSlug !== slug) return;
+    console.info('workspace.js could not be loaded:', err.message);
+    workspaceMissing(slug, 'Workspace not available yet', 'The problem workspace is still being built. The map, the block details and the chat work without it.');
+    return;
+  }
+  if (S.workSlug !== slug) return;
+  if (!document.querySelector('link[href$="workspace.css"]')) {
+    document.head.append(el('link', { rel: 'stylesheet', href: '/static/workspace.css' }));
+  }
+  const host = el('div.work-host', { style: 'height: 100%' });
+  view.replaceChildren(host);
+  try {
+    const handle = await mod.mount(host, slug, {
+      onAttempt,
+      openTrace: (id) => go(`#/${S.track ?? defaultTrack()}/t/${id}`),
+      openBlock: (globalId) => { go(blockHash(globalId)); openPanel(); setTab('block'); },
+    });
+    if (S.workSlug !== slug) { handle?.unmount?.(); return; }
+    S.workspace = handle ?? null;
+  } catch (err) {
+    if (S.workSlug !== slug) return;
+    console.error(err);
+    workspaceMissing(slug, 'The workspace could not start', err.message);
+  }
+}
+
+function unmountWorkspace() {
+  try { S.workspace?.unmount?.(); } catch (err) { console.error(err); }
+  S.workspace = null;
+  S.workSlug = null;
+  $('work-view').replaceChildren();
+}
+
+function onAttempt(result) {
+  refreshGraph();
+  if (!result) return;
+  const moved = (result.mastery ?? []).filter((m) => m.was && m.was !== m.state);
+  if (result.trace_id) {
+    const track = result.mastery?.[0]?.block_id ? trackOf(result.mastery[0].block_id) : (S.track ?? defaultTrack());
+    toast(`${verdictLabel(result.verdict)}. The failure was traced to the blocks it most plausibly comes from.`, {
+      action: 'Show on map', kind: 'error', onAction: () => go(`#/${track}/t/${result.trace_id}`),
+    });
+  } else if (moved.length) {
+    toast(moved.slice(0, 3).map((m) => `${codeOf(m.block_id)}: ${m.was} → ${m.state}`).join(' · '));
+  }
+}
+
+/* ───────────────────────── boot ───────────────────────── */
+
+const viewHooks = {
+  onSelect(id, { via, activate, prop = null } = {}) {
+    S.prop = id ? prop : null;
+    if (S.route.trace != null) {                 // a trace is lit: look at blocks without leaving it
+      if (id) { select(id); if (via === 'pointer' || activate) openPanel(); }
+      return;
+    }
+    if (!id && !S.selected) { if (S.spot) setSpot(false); return; }
+    const hash = id ? blockHash(id) : `#/${S.track}`;
+    if (location.hash === hash) select(id);      // the same block again: another of its propositions
+    else go(hash, { replace: via === 'key' && !activate });
+    if (id && (via === 'pointer' || activate)) { openPanel(); if (prop) setTab('block'); }
+  },
+  onHover: (block) => showReadout(block),
+  onView: (view) => { $('zoom-val').textContent = `${Math.round(view.k * 100)}%`; },
+};
+const blocksView = createMap($('map'), viewHooks);
+const graphView = createGraph($('graph'), {
+  ...viewHooks,
+  store,
+  onState: () => controls.sync(),
+  definition: (id) => api.get(`/api/block/${apiId(id)}`).then((d) => d.definition),
+});
+const controls = createGraphControls($('graph-bar'), $('graph-actions'), graphView);
+let mapMode = 'graph';
+let map = graphView;
+
+const chat = createChat($('chat'), {
+  focus: () => {
+    const b = S.selected ? S.graph?.blocks.find((x) => x.id === S.selected) : null;
+    return {
+      track: S.track,
+      block: b ? { id: b.id, code: b.code, state: b.state } : null,
+      trace: S.route.trace != null && S.trace ? { id: S.trace.id, label: `trace ${S.trace.id}` } : null,
+      slug: S.route.view === 'problem' ? S.route.slug : null,
+    };
+  },
+  codes: () => new Map((S.graph?.blocks ?? []).map((b) => [b.code, b.id])),
+  recheck: refreshAI,
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented) return;
+  const typing = e.target.matches?.('input:not([type="radio"], [type="checkbox"]), textarea, select, [contenteditable=""], [contenteditable="true"]');
+  if (e.key === 'Escape') {
+    if (document.querySelector(':popover-open:not(.toasts)')) return;      // the popover closes itself
+    if (typing) { e.target.blur(); return; }
+    if (S.route.view !== 'map') return;
+    if (S.route.trace != null) go(S.selected ? blockHash(S.selected) : `#/${S.track}`);
+    else if (S.spot) setSpot(false);
+    else if (S.selected) go(`#/${S.track}`);
+    else if (S.msFocus) setMsFocus(null);
+    return;
+  }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '/') {
+    e.preventDefault();
+    $('search').focus();
+    $('search').select();
+    return;
+  }
+  if (S.route.view !== 'map' || e.target.closest?.('.panel')) return;
+  if (e.key === '+' || e.key === '=') map.zoomBy(1.25);
+  else if (e.key === '-' || e.key === '_') map.zoomBy(0.8);
+  else if (e.key === '0') map.fit();
+});
+
+async function boot() {
+  setMapMode(store.get('view', 'graph'));
+  setupPanel();
+  setupSearch();
+  setupMapTools();
+  setupMilestones();
+  refreshAI();
+  try {
+    S.tracks = await api.get('/api/tracks');
+  } catch (err) {
+    mapMessage(`The server did not list the tracks: ${err.message}`, [
+      el('button.btn', { type: 'button', onclick: () => location.reload() }, 'Reload'),
+      api.fixtures ? null : el('a.btn.ghost', { href: `${location.pathname}?fixtures=1${location.hash}` }, 'Open with sample data'),
+    ]);
+    renderBlockError($('blockpane'), 'No map is loaded.');
+    return;
+  }
+  window.addEventListener('hashchange', onRoute);
+  onRoute();
+}
+
+boot();

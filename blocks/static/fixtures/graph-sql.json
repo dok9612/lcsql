@@ -1,0 +1,2989 @@
+{
+ "track": {
+  "id": "sql",
+  "name": "SQL",
+  "goal": "Solve any LeetCode SQL problem in MySQL by deriving the query, and explain its grain, join cardinality, NULL handling and ties.",
+  "symptoms": {
+   "missing_rows": "fewer rows than expected (entities with no match, or zero-count groups, dropped)",
+   "extra_rows": "more distinct rows than expected (a filter is too loose or missing)",
+   "duplicate_rows": "a correct row repeated (fan-out, or a missing DISTINCT / GROUP BY)",
+   "inflated_aggregate": "right rows, but a count or sum is larger than expected (a join multiplied rows before aggregating)",
+   "wrong_values": "right rows and shape, a value differs for another reason",
+   "null_vs_value": "NULL where a value (often 0) is expected, or the reverse",
+   "rounding": "values differ only in decimals or precision (ROUND, integer division)",
+   "wrong_order": "the right rows in the wrong order, on a problem that fixes the order",
+   "wrong_columns": "column names, count or order differ from the expected header",
+   "empty_result": "no rows where rows (or one NULL row) are expected",
+   "syntax_error": "the query did not parse",
+   "runtime_error": "it parsed but failed: unknown column or function, invalid use of an aggregate or window",
+   "time_limit": "too slow",
+   "tie_handling": "differs only in how ties are kept or ranked",
+   "date_boundary": "off by one at a date or range boundary"
+  }
+ },
+ "chapters": [
+  {
+   "id": "1",
+   "name": "Selecting, filtering, NULL",
+   "pos": 0
+  },
+  {
+   "id": "2",
+   "name": "Grouping and aggregation",
+   "pos": 1
+  },
+  {
+   "id": "3",
+   "name": "Joins and missing matches",
+   "pos": 2
+  },
+  {
+   "id": "4",
+   "name": "Self-joins",
+   "pos": 3
+  },
+  {
+   "id": "5",
+   "name": "Conditional logic and metrics",
+   "pos": 4
+  },
+  {
+   "id": "6",
+   "name": "Joins + aggregates without fan-out",
+   "pos": 5
+  },
+  {
+   "id": "7",
+   "name": "Staged queries: subqueries, CTEs, recursion",
+   "pos": 6
+  },
+  {
+   "id": "8",
+   "name": "Dates and first-event reasoning",
+   "pos": 7
+  },
+  {
+   "id": "9",
+   "name": "Text",
+   "pos": 8
+  },
+  {
+   "id": "10",
+   "name": "Set operations and reshaping",
+   "pos": 9
+  },
+  {
+   "id": "11",
+   "name": "Ranking",
+   "pos": 10
+  },
+  {
+   "id": "12",
+   "name": "Ordered windows",
+   "pos": 11
+  },
+  {
+   "id": "14",
+   "name": "Modifying data and routines",
+   "pos": 12
+  },
+  {
+   "id": "15",
+   "name": "Series, sessions, percentiles, growth",
+   "pos": 13
+  }
+ ],
+ "milestones": [
+  {
+   "id": "m1",
+   "name": "Fundamentals",
+   "description": "The base everything else stands on: what one row of a result stands for, filtering, NULL, grouping and a plain join. Easy problems fall out.",
+   "bar": "Given an unseen LeetCode Database Easy, you get Accepted within 10 minutes and say what one row of your result stands for (its grain) before you run the query.",
+   "pos": 0,
+   "blocks": 9,
+   "solid": 9,
+   "shaky": 0,
+   "weak": 0,
+   "unseen": 0,
+   "share": 0.2871,
+   "reached": true
+  },
+  {
+   "id": "m2",
+   "name": "Screening",
+   "description": "You pass an online assessment or a phone screen: the query patterns asked most often.",
+   "bar": "Given three unseen Mediums of the most-asked kinds, you get at least two Accepted within 20 minutes each, and before running each query you say how each of its joins changes the number of rows.",
+   "pos": 1,
+   "blocks": 9,
+   "solid": 2,
+   "shaky": 2,
+   "weak": 0,
+   "unseen": 5,
+   "share": 0.3092,
+   "reached": false
+  },
+  {
+   "id": "m3",
+   "name": "Fair chance",
+   "description": "A fair chance in an onsite loop at a strong company: almost every common Medium.",
+   "bar": "Across four unseen Mediums drawn from any block of m1 to m3, you get at least three Accepted in 20 minutes each, with NULLs, ties and empty groups handled before the first submit and not after a wrong answer.",
+   "pos": 2,
+   "blocks": 11,
+   "solid": 1,
+   "shaky": 0,
+   "weak": 0,
+   "unseen": 10,
+   "share": 0.2763,
+   "reached": false
+  },
+  {
+   "id": "m4",
+   "name": "Confident",
+   "description": "Confident at FAANG / Anthropic level: the hard and rare patterns too, proven on unseen problems.",
+   "bar": "You pass the cold problems of every block: any unseen Medium Accepted within 15 minutes, and at least one of two unseen Hards within 35 minutes each, explaining grain, join cardinality, NULL handling and ties.",
+   "pos": 3,
+   "blocks": 34,
+   "solid": 3,
+   "shaky": 0,
+   "weak": 4,
+   "unseen": 27,
+   "share": 0.1273,
+   "reached": false
+  }
+ ],
+ "blocks": [
+  {
+   "id": "sql:S1.1",
+   "code": "S1.1",
+   "chapter": "1",
+   "milestone": "m1",
+   "name": "Row filter: keep the rows a condition makes TRUE",
+   "short": "Row filter",
+   "kind": "foundation",
+   "level": 0,
+   "effort": 1,
+   "weight": 0.9278,
+   "state": "solid",
+   "p": 0.85,
+   "n_pass": 6,
+   "n_fail": 1,
+   "last_ts": 1794080488.9,
+   "n_problems": 6,
+   "n_solved": 6,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S9.3",
+   "code": "S9.3",
+   "chapter": "9",
+   "milestone": "m4",
+   "name": "Rebuild a string: case, slice, concatenate",
+   "short": "Rebuild strings",
+   "kind": "foundation",
+   "level": 0,
+   "effort": 1,
+   "weight": 0.0,
+   "state": "weak",
+   "p": 0.2,
+   "n_pass": 1,
+   "n_fail": 2,
+   "last_ts": 1795067932.6,
+   "n_problems": 4,
+   "n_solved": 1,
+   "n_failed": 1
+  },
+  {
+   "id": "sql:S1.2",
+   "code": "S1.2",
+   "chapter": "1",
+   "milestone": "m1",
+   "name": "NULL is unknown: test it with IS NULL",
+   "short": "NULL is unknown",
+   "kind": "derived",
+   "level": 1,
+   "effort": 2,
+   "weight": 0.3799,
+   "state": "solid",
+   "p": 0.82,
+   "n_pass": 3,
+   "n_fail": 0,
+   "last_ts": 1795575369.2,
+   "n_problems": 2,
+   "n_solved": 2,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S1.3",
+   "code": "S1.3",
+   "chapter": "1",
+   "milestone": "m1",
+   "name": "Shape the output: columns, DISTINCT, ORDER BY, LIMIT",
+   "short": "Shape the output",
+   "kind": "derived",
+   "level": 1,
+   "effort": 1,
+   "weight": 0.3748,
+   "state": "solid",
+   "p": 0.95,
+   "n_pass": 7,
+   "n_fail": 0,
+   "last_ts": 1794393206.8,
+   "n_problems": 2,
+   "n_solved": 2,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S2.0",
+   "code": "S2.0",
+   "chapter": "2",
+   "milestone": "m1",
+   "name": "Aggregate: many rows in, one value out",
+   "short": "One value from many",
+   "kind": "derived",
+   "level": 1,
+   "effort": 1,
+   "weight": 0.0,
+   "state": "solid",
+   "p": 0.84,
+   "n_pass": 7,
+   "n_fail": 0,
+   "last_ts": 1794903273.2,
+   "n_problems": 3,
+   "n_solved": 3,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S3.1",
+   "code": "S3.1",
+   "chapter": "3",
+   "milestone": "m1",
+   "name": "Inner join: enrich matched rows",
+   "short": "Inner join",
+   "kind": "derived",
+   "level": 1,
+   "effort": 2,
+   "weight": 0.0805,
+   "state": "solid",
+   "p": 0.84,
+   "n_pass": 6,
+   "n_fail": 1,
+   "last_ts": 1794516568.0,
+   "n_problems": 1,
+   "n_solved": 1,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S8.3",
+   "code": "S8.3",
+   "chapter": "8",
+   "milestone": "m4",
+   "name": "Elapsed time: the difference of two instants in a chosen unit",
+   "short": "Elapsed time",
+   "kind": "derived",
+   "level": 1,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "solid",
+   "p": 0.84,
+   "n_pass": 3,
+   "n_fail": 0,
+   "last_ts": 1795034870.3,
+   "n_problems": 2,
+   "n_solved": 2,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S9.1",
+   "code": "S9.1",
+   "chapter": "9",
+   "milestone": "m4",
+   "name": "Match a word, not a substring",
+   "short": "Whole words",
+   "kind": "derived",
+   "level": 1,
+   "effort": 2,
+   "weight": 0.0498,
+   "state": "solid",
+   "p": 0.82,
+   "n_pass": 3,
+   "n_fail": 1,
+   "last_ts": 1794871465.5,
+   "n_problems": 3,
+   "n_solved": 3,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S9.2",
+   "code": "S9.2",
+   "chapter": "9",
+   "milestone": "m4",
+   "name": "Regex with explicit boundaries: the whole string or a delimited part",
+   "short": "Anchored regex",
+   "kind": "derived",
+   "level": 1,
+   "effort": 2,
+   "weight": 0.0312,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 6,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S9.4",
+   "code": "S9.4",
+   "chapter": "9",
+   "milestone": "m4",
+   "name": "Extract a part whose position varies",
+   "short": "Extract a part",
+   "kind": "derived",
+   "level": 1,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 2,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S2.1",
+   "code": "S2.1",
+   "chapter": "2",
+   "milestone": "m1",
+   "name": "One row per key: GROUP BY the grain",
+   "short": "Group by grain",
+   "kind": "derived",
+   "level": 2,
+   "effort": 2,
+   "weight": 0.0312,
+   "state": "solid",
+   "p": 0.9,
+   "n_pass": 3,
+   "n_fail": 1,
+   "last_ts": 1794234602.6,
+   "n_problems": 9,
+   "n_solved": 3,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S3.4",
+   "code": "S3.4",
+   "chapter": "3",
+   "milestone": "m2",
+   "name": "Semi-join: keep rows that have a match, never multiplied",
+   "short": "Has a match",
+   "kind": "derived",
+   "level": 2,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "solid",
+   "p": 0.9,
+   "n_pass": 3,
+   "n_fail": 0,
+   "last_ts": 1795344611.4,
+   "n_problems": 3,
+   "n_solved": 3,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S3.5",
+   "code": "S3.5",
+   "chapter": "3",
+   "milestone": "m4",
+   "name": "Cross join: every combination of two row sets",
+   "short": "All combinations",
+   "kind": "derived",
+   "level": 2,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "weak",
+   "p": 0.22,
+   "n_pass": 1,
+   "n_fail": 3,
+   "last_ts": 1794944750.5,
+   "n_problems": 2,
+   "n_solved": 1,
+   "n_failed": 1
+  },
+  {
+   "id": "sql:S5.1",
+   "code": "S5.1",
+   "chapter": "5",
+   "milestone": "m3",
+   "name": "Classify each row with CASE",
+   "short": "Classify rows",
+   "kind": "derived",
+   "level": 2,
+   "effort": 2,
+   "weight": 0.2338,
+   "state": "solid",
+   "p": 0.85,
+   "n_pass": 4,
+   "n_fail": 0,
+   "last_ts": 1794519853.7,
+   "n_problems": 4,
+   "n_solved": 4,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S10.5",
+   "code": "S10.5",
+   "chapter": "10",
+   "milestone": "m4",
+   "name": "Stack result sets: UNION ALL keeps every row, UNION removes duplicates",
+   "short": "Stack results",
+   "kind": "derived",
+   "level": 2,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "solid",
+   "p": 0.96,
+   "n_pass": 5,
+   "n_fail": 0,
+   "last_ts": 1795565688.2,
+   "n_problems": 1,
+   "n_solved": 1,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S2.2",
+   "code": "S2.2",
+   "chapter": "2",
+   "milestone": "m1",
+   "name": "Count the right noun: rows, values, or distinct values",
+   "short": "What to count",
+   "kind": "derived",
+   "level": 3,
+   "effort": 2,
+   "weight": 0.0459,
+   "state": "solid",
+   "p": 0.94,
+   "n_pass": 6,
+   "n_fail": 0,
+   "last_ts": 1794779856.4,
+   "n_problems": 6,
+   "n_solved": 6,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S2.3",
+   "code": "S2.3",
+   "chapter": "2",
+   "milestone": "m2",
+   "name": "Filter groups with HAVING",
+   "short": "Filter groups",
+   "kind": "derived",
+   "level": 3,
+   "effort": 2,
+   "weight": 0.2911,
+   "state": "solid",
+   "p": 0.86,
+   "n_pass": 6,
+   "n_fail": 1,
+   "last_ts": 1794934370.8,
+   "n_problems": 6,
+   "n_solved": 6,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S4.1",
+   "code": "S4.1",
+   "chapter": "4",
+   "milestone": "m1",
+   "name": "One table in two roles",
+   "short": "Two roles",
+   "kind": "derived",
+   "level": 3,
+   "effort": 2,
+   "weight": 0.8093,
+   "state": "solid",
+   "p": 0.96,
+   "n_pass": 6,
+   "n_fail": 0,
+   "last_ts": 1795288424.4,
+   "n_problems": 5,
+   "n_solved": 5,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S5.2",
+   "code": "S5.2",
+   "chapter": "5",
+   "milestone": "m3",
+   "name": "Conditional aggregation: many metrics in one pass",
+   "short": "Many metrics",
+   "kind": "derived",
+   "level": 3,
+   "effort": 3,
+   "weight": 0.3233,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 14,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S7.1",
+   "code": "S7.1",
+   "chapter": "7",
+   "milestone": "m2",
+   "name": "Staged query: one grain per subquery or CTE",
+   "short": "Stage by grain",
+   "kind": "derived",
+   "level": 3,
+   "effort": 3,
+   "weight": 0.0,
+   "state": "shaky",
+   "p": 0.7,
+   "n_pass": 2,
+   "n_fail": 1,
+   "last_ts": 1794265917.5,
+   "n_problems": 6,
+   "n_solved": 2,
+   "n_failed": 1
+  },
+  {
+   "id": "sql:S7.3",
+   "code": "S7.3",
+   "chapter": "7",
+   "milestone": "m2",
+   "name": "First or last event time per entity",
+   "short": "First/last event",
+   "kind": "derived",
+   "level": 3,
+   "effort": 1,
+   "weight": 0.1919,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 3,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S8.2",
+   "code": "S8.2",
+   "chapter": "8",
+   "milestone": "m4",
+   "name": "Date windows, period buckets and dates as text",
+   "short": "Date windows",
+   "kind": "derived",
+   "level": 3,
+   "effort": 2,
+   "weight": 0.1167,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 4,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S10.1",
+   "code": "S10.1",
+   "chapter": "10",
+   "milestone": "m4",
+   "name": "Unpivot: columns into rows",
+   "short": "Columns to rows",
+   "kind": "derived",
+   "level": 3,
+   "effort": 2,
+   "weight": 0.0459,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 2,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S14.2",
+   "code": "S14.2",
+   "chapter": "14",
+   "milestone": "m4",
+   "name": "Update in place with CASE",
+   "short": "Update with CASE",
+   "kind": "derived",
+   "level": 3,
+   "effort": 1,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 1,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S2.4",
+   "code": "S2.4",
+   "chapter": "2",
+   "milestone": "m3",
+   "name": "Top group by an aggregate, ties included",
+   "short": "Top group",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.2888,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 10,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S3.2",
+   "code": "S3.2",
+   "chapter": "3",
+   "milestone": "m2",
+   "name": "Population-preserving LEFT JOIN: keep every entity, count its matches",
+   "short": "Keep every entity",
+   "kind": "derived",
+   "level": 4,
+   "effort": 3,
+   "weight": 1.0,
+   "state": "shaky",
+   "p": 0.72,
+   "n_pass": 3,
+   "n_fail": 2,
+   "last_ts": 1794452358.4,
+   "n_problems": 18,
+   "n_solved": 3,
+   "n_failed": 1
+  },
+  {
+   "id": "sql:S4.2",
+   "code": "S4.2",
+   "chapter": "4",
+   "milestone": "m1",
+   "name": "Neighbors by key arithmetic: id + 1, date + 1 day",
+   "short": "Key neighbors",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.4203,
+   "state": "solid",
+   "p": 0.84,
+   "n_pass": 7,
+   "n_fail": 0,
+   "last_ts": 1795759988.9,
+   "n_problems": 5,
+   "n_solved": 5,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S4.3",
+   "code": "S4.3",
+   "chapter": "4",
+   "milestone": "m4",
+   "name": "Pairs from one table: each pair once (a < b) or in both orders (a <> b)",
+   "short": "Pairs of rows",
+   "kind": "derived",
+   "level": 4,
+   "effort": 3,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 12,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S5.3",
+   "code": "S5.3",
+   "chapter": "5",
+   "milestone": "m3",
+   "name": "Rate as the average of a 0/1 flag",
+   "short": "Rate as average",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.293,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 7,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S5.4",
+   "code": "S5.4",
+   "chapter": "5",
+   "milestone": "m4",
+   "name": "Ratio with the right denominator",
+   "short": "Right denominator",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.0813,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 5,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S6.3",
+   "code": "S6.3",
+   "chapter": "6",
+   "milestone": "m4",
+   "name": "Has all of a set: relational division",
+   "short": "Has them all",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.0613,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 5,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S6.4",
+   "code": "S6.4",
+   "chapter": "6",
+   "milestone": "m4",
+   "name": "Aggregate, then join: no fan-out",
+   "short": "Aggregate first",
+   "kind": "derived",
+   "level": 4,
+   "effort": 3,
+   "weight": 0.0,
+   "state": "weak",
+   "p": 0.36,
+   "n_pass": 1,
+   "n_fail": 4,
+   "last_ts": 1794979322.8,
+   "n_problems": 4,
+   "n_solved": 1,
+   "n_failed": 1
+  },
+  {
+   "id": "sql:S6.5",
+   "code": "S6.5",
+   "chapter": "6",
+   "milestone": "m4",
+   "name": "All, none, only: quantifiers over an entity's rows",
+   "short": "All, none, only",
+   "kind": "derived",
+   "level": 4,
+   "effort": 3,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 5,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S7.2",
+   "code": "S7.2",
+   "chapter": "7",
+   "milestone": "m2",
+   "name": "Aggregating nothing gives NULL: a row, not no rows",
+   "short": "Empty gives NULL",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 1,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S7.4",
+   "code": "S7.4",
+   "chapter": "7",
+   "milestone": "m3",
+   "name": "Rows holding the group's max: aggregate, then join back",
+   "short": "Rows at max",
+   "kind": "derived",
+   "level": 4,
+   "effort": 3,
+   "weight": 0.2361,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 14,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S7.5",
+   "code": "S7.5",
+   "chapter": "7",
+   "milestone": "m3",
+   "name": "Group value on every row: window aggregate",
+   "short": "Per-row group value",
+   "kind": "derived",
+   "level": 4,
+   "effort": 3,
+   "weight": 0.1271,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 9,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S7.7",
+   "code": "S7.7",
+   "chapter": "7",
+   "milestone": "m4",
+   "name": "Recursive CTE: seed rows, a step, repeat until nothing new",
+   "short": "Seed and step",
+   "kind": "derived",
+   "level": 4,
+   "effort": 4,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 2,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S10.2",
+   "code": "S10.2",
+   "chapter": "10",
+   "milestone": "m4",
+   "name": "Symmetric pairs: count both sides",
+   "short": "Symmetric pairs",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.1146,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 10,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S10.3",
+   "code": "S10.3",
+   "chapter": "10",
+   "milestone": "m4",
+   "name": "Collapse a group into a list",
+   "short": "Group to list",
+   "kind": "derived",
+   "level": 4,
+   "effort": 1,
+   "weight": 0.0312,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 3,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S10.4",
+   "code": "S10.4",
+   "chapter": "10",
+   "milestone": "m4",
+   "name": "Pivot: rows into columns",
+   "short": "Rows to columns",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 4,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S11.1",
+   "code": "S11.1",
+   "chapter": "11",
+   "milestone": "m2",
+   "name": "Rank rows: ROW_NUMBER, RANK or DENSE_RANK by the tie rule",
+   "short": "Rank with ties",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.1694,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 7,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S14.1",
+   "code": "S14.1",
+   "chapter": "14",
+   "milestone": "m4",
+   "name": "Dedup: keep one survivor per group",
+   "short": "Keep one survivor",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.1209,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 1,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S14.3",
+   "code": "S14.3",
+   "chapter": "14",
+   "milestone": "m4",
+   "name": "Stored routine: a function or procedure wrapping a query",
+   "short": "Stored routine",
+   "kind": "derived",
+   "level": 4,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 2,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S3.3",
+   "code": "S3.3",
+   "chapter": "3",
+   "milestone": "m2",
+   "name": "Anti-join: rows with no match",
+   "short": "Unmatched rows",
+   "kind": "derived",
+   "level": 5,
+   "effort": 2,
+   "weight": 0.6875,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 10,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S4.4",
+   "code": "S4.4",
+   "chapter": "4",
+   "milestone": "m4",
+   "name": "Walk a hierarchy: chained self-joins or a recursive CTE",
+   "short": "Hierarchy walk",
+   "kind": "derived",
+   "level": 5,
+   "effort": 4,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 4,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S6.1",
+   "code": "S6.1",
+   "chapter": "6",
+   "milestone": "m4",
+   "name": "Scaffold every expected key, then LEFT JOIN the facts",
+   "short": "Scaffold keys",
+   "kind": "derived",
+   "level": 5,
+   "effort": 3,
+   "weight": 0.4031,
+   "state": "weak",
+   "p": 0.38,
+   "n_pass": 1,
+   "n_fail": 3,
+   "last_ts": 1794555766.2,
+   "n_problems": 6,
+   "n_solved": 1,
+   "n_failed": 1
+  },
+  {
+   "id": "sql:S6.2",
+   "code": "S6.2",
+   "chapter": "6",
+   "milestone": "m3",
+   "name": "Range join: match on an interval instead of an equal key",
+   "short": "Range join",
+   "kind": "derived",
+   "level": 5,
+   "effort": 2,
+   "weight": 0.1823,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 7,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S7.6",
+   "code": "S7.6",
+   "chapter": "7",
+   "milestone": "m3",
+   "name": "As-of value: last change at or before the cutoff, else the default",
+   "short": "As-of value",
+   "kind": "derived",
+   "level": 5,
+   "effort": 3,
+   "weight": 0.184,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 1,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S8.1",
+   "code": "S8.1",
+   "chapter": "8",
+   "milestone": "m3",
+   "name": "Measure from each entity's first event",
+   "short": "From first event",
+   "kind": "derived",
+   "level": 5,
+   "effort": 3,
+   "weight": 0.2508,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 6,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S9.5",
+   "code": "S9.5",
+   "chapter": "9",
+   "milestone": "m4",
+   "name": "Split a string into rows",
+   "short": "String to rows",
+   "kind": "derived",
+   "level": 5,
+   "effort": 4,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 3,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S10.6",
+   "code": "S10.6",
+   "chapter": "10",
+   "milestone": "m4",
+   "name": "Dynamic SQL: build the statement text from data, then PREPARE and EXECUTE",
+   "short": "Dynamic SQL",
+   "kind": "derived",
+   "level": 5,
+   "effort": 4,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 2,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S11.2",
+   "code": "S11.2",
+   "chapter": "11",
+   "milestone": "m2",
+   "name": "Nth highest: DENSE_RANK, and NULL when there is none",
+   "short": "Nth highest",
+   "kind": "derived",
+   "level": 5,
+   "effort": 2,
+   "weight": 0.9656,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 2,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S11.3",
+   "code": "S11.3",
+   "chapter": "11",
+   "milestone": "m3",
+   "name": "Top N per group: rank in the partition, filter outside",
+   "short": "Per-group top N",
+   "kind": "derived",
+   "level": 5,
+   "effort": 3,
+   "weight": 0.2208,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 16,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S11.4",
+   "code": "S11.4",
+   "chapter": "11",
+   "milestone": "m4",
+   "name": "Relative rank: position as a share of the partition",
+   "short": "Relative rank",
+   "kind": "derived",
+   "level": 5,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 3,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S12.1",
+   "code": "S12.1",
+   "chapter": "12",
+   "milestone": "m3",
+   "name": "Previous or next row: LAG / LEAD",
+   "short": "Neighbor rows",
+   "kind": "derived",
+   "level": 5,
+   "effort": 2,
+   "weight": 0.6139,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 9,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S12.2",
+   "code": "S12.2",
+   "chapter": "12",
+   "milestone": "m4",
+   "name": "Running aggregate: the total, count or maximum so far",
+   "short": "Running aggregate",
+   "kind": "derived",
+   "level": 5,
+   "effort": 2,
+   "weight": 0.1784,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 7,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S12.4",
+   "code": "S12.4",
+   "chapter": "12",
+   "milestone": "m4",
+   "name": "Gaps and islands: row number minus a running count marks each run",
+   "short": "Gaps and islands",
+   "kind": "derived",
+   "level": 5,
+   "effort": 4,
+   "weight": 0.0312,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 10,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S12.3",
+   "code": "S12.3",
+   "chapter": "12",
+   "milestone": "m4",
+   "name": "Rolling window: last N rows or last N days",
+   "short": "Rolling window",
+   "kind": "derived",
+   "level": 6,
+   "effort": 3,
+   "weight": 0.0958,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 5,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S12.5",
+   "code": "S12.5",
+   "chapter": "12",
+   "milestone": "m4",
+   "name": "Carry state from row to row",
+   "short": "Carry state",
+   "kind": "derived",
+   "level": 6,
+   "effort": 5,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 1,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S15.1",
+   "code": "S15.1",
+   "chapter": "15",
+   "milestone": "m4",
+   "name": "Spine: generate every date or number of a range, then LEFT JOIN",
+   "short": "Spine",
+   "kind": "derived",
+   "level": 6,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 3,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S15.4",
+   "code": "S15.4",
+   "chapter": "15",
+   "milestone": "m4",
+   "name": "Flag, then running sum: groups that start on a condition",
+   "short": "Flag, then sum",
+   "kind": "derived",
+   "level": 6,
+   "effort": 3,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 4,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S15.5",
+   "code": "S15.5",
+   "chapter": "15",
+   "milestone": "m4",
+   "name": "Median and percentiles: the value at a position computed from the group's size",
+   "short": "Percentiles",
+   "kind": "derived",
+   "level": 6,
+   "effort": 3,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 2,
+   "n_solved": 0,
+   "n_failed": 0
+  },
+  {
+   "id": "sql:S15.6",
+   "code": "S15.6",
+   "chapter": "15",
+   "milestone": "m4",
+   "name": "Period-over-period growth",
+   "short": "Period growth",
+   "kind": "derived",
+   "level": 6,
+   "effort": 2,
+   "weight": 0.0,
+   "state": "unseen",
+   "p": 0.5,
+   "n_pass": 0,
+   "n_fail": 0,
+   "last_ts": 0,
+   "n_problems": 1,
+   "n_solved": 0,
+   "n_failed": 0
+  }
+ ],
+ "edges": [
+  {
+   "src": "sql:S1.1",
+   "dst": "sql:S1.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "NULL matters because WHERE keeps a row only when its condition is TRUE (S1.1/p3): a test that comes out UNKNOWN drops the row exactly as FALSE does."
+  },
+  {
+   "src": "sql:S1.1",
+   "dst": "sql:S1.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "SELECT, DISTINCT, ORDER BY and LIMIT act on the rows WHERE kept (S1.1/p3), and their place in the clause order continues the FROM, WHERE order of S1.1/p2."
+  },
+  {
+   "src": "sql:S1.1",
+   "dst": "sql:S2.0",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the bag an aggregate reduces is the set of rows on which WHERE is TRUE (S1.1/p3), so the row filter decides what a count or a total covers."
+  },
+  {
+   "src": "sql:S1.1",
+   "dst": "sql:S2.3",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "both keep what makes a condition TRUE, WHERE testing rows before grouping and HAVING testing groups after it, and putting a condition in the wrong one of the two is the standard confusion."
+  },
+  {
+   "src": "sql:S1.1",
+   "dst": "sql:S3.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a join is defined on S1.1's terms: what it reads and what it returns are tables, bags of rows (S1.1/p1); it is written in FROM, the clause every query starts from, so the later clauses work on the joined rows (S1.1/p2); and ON keeps a pair exactly when its condition is TRUE, the test WHERE applies to single rows (S1.1/p3)."
+  },
+  {
+   "src": "sql:S1.1",
+   "dst": "sql:S8.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A duration is a value computed for each row from two of its columns, and it is compared with a limit in WHERE like any other row condition."
+  },
+  {
+   "src": "sql:S1.1",
+   "dst": "sql:S9.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The word test is a WHERE condition on each row: several LIKE patterns combined with OR."
+  },
+  {
+   "src": "sql:S1.1",
+   "dst": "sql:S9.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The pattern test is a WHERE condition evaluated on each row."
+  },
+  {
+   "src": "sql:S1.2",
+   "dst": "sql:S10.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "each SELECT drops its empty cells with IS NOT NULL, because a comparison such as col <> NULL is never TRUE"
+  },
+  {
+   "src": "sql:S1.2",
+   "dst": "sql:S12.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The first or last row of a partition gets NULL from LAG / LEAD, and what happens to that row next (it drops out of a comparison, its arithmetic turns NULL) is the three-valued logic of NULL."
+  },
+  {
+   "src": "sql:S1.2",
+   "dst": "sql:S2.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "COUNT(x) leaving out the rows whose x is NULL is easier to accept once NULL is known as a missing value (S1.2/p1); the rule itself is stated in S2.0/p3."
+  },
+  {
+   "src": "sql:S1.2",
+   "dst": "sql:S3.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the padding is NULL, so every later test and calculation on the right table's columns follows the NULL rules: comparisons are UNKNOWN (S1.2/p2), the missing case is named with IS NULL (S1.2/p7) and defaults come from COALESCE (S1.2/p5)."
+  },
+  {
+   "src": "sql:S1.2",
+   "dst": "sql:S3.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "IN over a subquery is an OR of equalities, so what a NULL on either side does to it and to its negation is decided by S1.2/p2 and S1.2/p3; the WHERE rule of S1.1/p3 that makes the test keep or drop a row comes with S1.2."
+  },
+  {
+   "src": "sql:S1.2",
+   "dst": "sql:S5.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a WHEN is taken only when its condition is TRUE, so a comparison with NULL (UNKNOWN, S1.2/p2) falls through to ELSE, and a CASE in which no branch is taken returns NULL"
+  },
+  {
+   "src": "sql:S1.2",
+   "dst": "sql:S7.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The row produced for 'nothing' holds NULL, and what a later step does with it (an expression becomes NULL, a comparison is never TRUE, COALESCE replaces it) is the behaviour of NULL."
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S10.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the ORDER BY written inside the call is S1.3's sorting applied to a group's values, while the query's own ORDER BY still sorts result rows only"
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S10.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "each stacked SELECT returns its own output rows, and UNION's duplicate removal is S1.3's DISTINCT (whole output rows compared) applied to the stacked rows, with ORDER BY and LIMIT acting on the whole result"
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S11.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a rank is a row's position under an ORDER BY, written inside OVER, and rows equal on that ORDER BY are the ties whose numbering the three functions settle differently"
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S14.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the routine's variable stands as the argument of LIMIT or OFFSET, which skip and cut the sorted output and accept a variable but no expression"
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S2.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "SELECT DISTINCT over the key columns already gives one row per key (S1.3/p3), so GROUP BY can be met as that collapse plus a figure per key; without it the grouping is learned directly from S2.1/p1."
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S2.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "COUNT(DISTINCT x) uses the same notion of equal values as SELECT DISTINCT (S1.3/p3), applied to one column inside a group; it can be learned from its own definition without it."
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S2.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the single-winner form sorts the groups by the aggregate and cuts with LIMIT 1 (S1.3/p4, S1.3/p5), and its failure on ties is S1.3/p7."
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S3.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the output of a join picks and renames columns of two tables (S1.3/p1), qualified by table alias where a name occurs in both; the join itself is defined without it."
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S7.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The pick that can come back empty is written with DISTINCT, ORDER BY and LIMIT ... OFFSET."
+  },
+  {
+   "src": "sql:S1.3",
+   "dst": "sql:S9.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The rebuilt string is a computed output column, given an alias and sorted like any other."
+  },
+  {
+   "src": "sql:S10.1",
+   "dst": "sql:S10.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "stacking the two endpoint columns into one column is an unpivot of two same-kind columns; it can also be built directly from UNION ALL"
+  },
+  {
+   "src": "sql:S10.1",
+   "dst": "sql:S10.4",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "inverse reshapes that are confused in direction: unpivot turns k columns into k rows per key, pivot turns k rows per key into k columns"
+  },
+  {
+   "src": "sql:S10.1",
+   "dst": "sql:S10.6",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the statement generated for a dynamic unpivot is the static unpivot: one SELECT with IS NOT NULL per value column, joined by UNION ALL"
+  },
+  {
+   "src": "sql:S10.1",
+   "dst": "sql:S12.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "When the qualifying values sit in several columns of one row, they are first stacked into one row per value so that there is a single sequence to find runs in."
+  },
+  {
+   "src": "sql:S10.2",
+   "dst": "sql:S11.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "points earned on either side of a match are stacked per player before the totals are ranked; ranking rows that already carry their group needs no stacking"
+  },
+  {
+   "src": "sql:S10.2",
+   "dst": "sql:S4.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "a relationship stored once as (a, b) has to be read from both sides before the common neighbors of a pair can be matched; pairs taken from a plain list have no stored direction"
+  },
+  {
+   "src": "sql:S10.3",
+   "dst": "sql:S10.6",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "GROUP_CONCAT with ORDER BY and SEPARATOR writes the repeated part of the statement text, and its length limit is what cuts long statements off"
+  },
+  {
+   "src": "sql:S10.3",
+   "dst": "sql:S9.5",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "Transformed tokens are glued back into one string per original row with GROUP_CONCAT ordered by the kept position."
+  },
+  {
+   "src": "sql:S10.4",
+   "dst": "sql:S10.6",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the statement generated for a dynamic pivot is the static pivot, one aggregate over a CASE per category, with that list produced from the data"
+  },
+  {
+   "src": "sql:S10.5",
+   "dst": "sql:S10.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "an unpivot is one SELECT per value column stacked with UNION ALL, which keeps every row of every SELECT, so the rows add up to one per cell"
+  },
+  {
+   "src": "sql:S10.5",
+   "dst": "sql:S10.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "reading every stored row from both sides is the stack of (a, b) with (b, a) under UNION ALL, and UNION's merging of equal rows is what makes repeated links vanish"
+  },
+  {
+   "src": "sql:S10.5",
+   "dst": "sql:S12.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "Counting what is open at each moment first stacks every start as a +1 row and every end as a -1 row with UNION ALL; a running total over one existing column does not need it."
+  },
+  {
+   "src": "sql:S10.5",
+   "dst": "sql:S6.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "categories that the statement names exist in no table, so the scaffold is one-row SELECTs of constants stacked with UNION ALL"
+  },
+  {
+   "src": "sql:S10.5",
+   "dst": "sql:S7.7",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The anchor and the recursive SELECT are stacked with UNION ALL, or with UNION when rows that were already produced have to be discarded."
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S10.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "when no column ties the cells of an output row together, ROW_NUMBER per category supplies the key to group on; a pivot with a real row key does not need it"
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S11.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "DENSE_RANK is 1 + the number of distinct values ordered before a row, so DENSE_RANK() = N marks the N-th highest distinct value"
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S11.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the ranking functions with PARTITION BY restart in each group, their tie rules decide what N counts, and the rank is filtered in an outer stage because WHERE cannot see it"
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S11.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "PERCENT_RANK is (RANK - 1) / (rows - 1), peers and partitions are those of the ranking functions, and the result is filtered in an outer stage like any rank"
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S12.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "LAG and LEAD count positions in the same PARTITION BY / ORDER BY window in which ROW_NUMBER numbers the rows, and like a rank their result is computed after WHERE and has to be tested in an outer query."
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S12.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "ORDER BY inside OVER and the notion of tied rows are already familiar from ranking: the ties are the peers that the default frame lumps together; the frame rules can also be learned without it."
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S12.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "Rows whose window is incomplete can be dropped by position, ROW_NUMBER in the same order being at least N; a COUNT over the frame does the same without it."
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S12.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The label of an island is the counter minus ROW_NUMBER over the qualifying rows; without the row number there is nothing to subtract."
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S12.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "ROW_NUMBER gives the rows consecutive numbers, so that the step from one row to the next is a join on rn + 1."
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S2.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "RANK() over the aggregate gives tied groups the same number, so rank = 1 keeps every top group in one pass; the comparison with MAX reaches the same rows without window functions."
+  },
+  {
+   "src": "sql:S11.1",
+   "dst": "sql:S7.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "RANK() = 1 within each group selects the same rows, ties included, in a single pass."
+  },
+  {
+   "src": "sql:S11.2",
+   "dst": "sql:S14.3",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "the N-th highest pick with N as a parameter is the usual function body, and its OFFSET N - 1 is where LIMIT's refusal of expressions is met"
+  },
+  {
+   "src": "sql:S11.3",
+   "dst": "sql:S14.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "ROW_NUMBER() per key ordered by the survivor rule marks the survivor with 1, so the losers are the rows numbered above 1; the self-join states the same rule without a window"
+  },
+  {
+   "src": "sql:S11.3",
+   "dst": "sql:S15.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The median rows are picked by position inside each group, ROW_NUMBER per partition in one stage and a filter on it outside, with the position computed from the group's size instead of fixed."
+  },
+  {
+   "src": "sql:S11.4",
+   "dst": "sql:S15.5",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "Both place a row by its share of the partition: S11.4 gives every row its relative standing, S15.5 picks the row standing at a given share; 'top 10 percent' and '90th percentile' statements are confused between them."
+  },
+  {
+   "src": "sql:S12.1",
+   "dst": "sql:S12.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A run of a fixed small length can be tested directly by comparing each row with its one or two predecessors; runs of any length need the label."
+  },
+  {
+   "src": "sql:S12.1",
+   "dst": "sql:S15.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The start flag of a row is a test against the previous row's values, which LAG brings onto the row."
+  },
+  {
+   "src": "sql:S12.1",
+   "dst": "sql:S15.6",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The previous period's total is brought onto the current period's row with LAG over the entity's periods, and its NULL on the first period is that row's NULL growth."
+  },
+  {
+   "src": "sql:S12.2",
+   "dst": "sql:S12.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A rolling window is a running aggregate whose frame also has a moving start: the frame of a row and the ROWS / RANGE distinction of S12.2 are what gets bounded."
+  },
+  {
+   "src": "sql:S12.2",
+   "dst": "sql:S12.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A running aggregate is the recurrence that needs no recursion (new state = old state + an input column); knowing exactly what it covers is how a rule that clips or resets the state is recognised as outside it."
+  },
+  {
+   "src": "sql:S12.2",
+   "dst": "sql:S15.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The running SUM of the flags is the group's number, and the running MAX of the ends seen so far decides whether a range still overlaps the group before it."
+  },
+  {
+   "src": "sql:S12.2",
+   "dst": "sql:S15.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "For a list stored as (value, frequency) the positions a value occupies are given by the running SUM of the frequencies; the row count per group is the window COUNT that S12.2 itself rests on."
+  },
+  {
+   "src": "sql:S12.4",
+   "dst": "sql:S15.4",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "Both label runs of consecutive rows so that they can be grouped: the constant difference of S12.4 works only when a run is rows whose counter rises by exactly 1, flag-then-sum works for any start rule (a silence, an overlap, a change of value), and each is tried where the other is needed."
+  },
+  {
+   "src": "sql:S14.1",
+   "dst": "sql:S14.2",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "both are statements that change the stored table and return no rows, and they share MySQL's rule that the statement cannot read its target table in a plain subquery"
+  },
+  {
+   "src": "sql:S14.3",
+   "dst": "sql:S10.6",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "PREPARE and EXECUTE run inside a stored procedure, and the SELECT executed there is returned as the procedure's result set"
+  },
+  {
+   "src": "sql:S15.1",
+   "dst": "sql:S12.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "When a period without rows must count as 0, a spine supplies a row for every period so that N rows are N periods; a RANGE frame, or data without holes, makes it unnecessary."
+  },
+  {
+   "src": "sql:S15.1",
+   "dst": "sql:S15.6",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "When a missing period must count as 0, a spine gives every period a row so that the previous row is the previous period; otherwise a test on the lagged period is enough."
+  },
+  {
+   "src": "sql:S2.0",
+   "dst": "sql:S2.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "GROUP BY applies the aggregates of S2.0/p1, with their NULL and empty-input rules (S2.0/p3, S2.0/p4), to one bag per key instead of to the whole table."
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S2.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the counts are taken inside each group (S2.1/p2), and which count is right is decided by comparing the grain of the grouped rows with the noun being counted (S2.1/p3)."
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S2.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "HAVING is evaluated once per group on that group's aggregates, so the groups and their one row each (S2.1/p2) must exist before it has anything to test."
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S4.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "once the roles are joined, GROUP BY the pointed-at role's key makes one row per manager or per machine, over which the other role's rows are counted or averaged"
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S5.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the value being classified can be a group's aggregate (a group's average), with the CASE written over the grouped result; a CASE over a row's own columns needs no grouping"
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S5.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "GROUP BY makes the group of rows per output key over which every conditional SUM or COUNT is taken"
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S7.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "Every stage is a query with one stated grain: a GROUP BY whose one row per key is what the next stage reads and aggregates again."
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S7.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The first or last time is MIN or MAX of the time column in a GROUP BY on the entity, one row per entity; that WHERE filters the rows before they are grouped decides which events count."
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S8.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A period bucket is used as a GROUP BY key, giving one row per day, month or week; a date window relies on WHERE keeping exactly the rows whose condition is TRUE."
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S9.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A cleaned-up value (trimmed, in one letter case) is used as the GROUP BY key so that spelling variants fall into one group."
+  },
+  {
+   "src": "sql:S2.1",
+   "dst": "sql:S9.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The extracted part (a domain, a marked word) becomes the GROUP BY key when rows are counted per part."
+  },
+  {
+   "src": "sql:S2.2",
+   "dst": "sql:S10.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "GROUP_CONCAT is a per-group aggregate, and DISTINCT inside it shows it each distinct value once, exactly as in COUNT(DISTINCT col)"
+  },
+  {
+   "src": "sql:S2.2",
+   "dst": "sql:S2.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "when the threshold is on a number of things the HAVING test needs the right count (S2.2/p5: COUNT(DISTINCT x) when rows repeat); thresholds on totals and averages do not use it."
+  },
+  {
+   "src": "sql:S2.2",
+   "dst": "sql:S3.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the 0 for an entity with no match comes from choosing COUNT(right.col) over COUNT(*): the two differ exactly on the padded row, where the right column is NULL (S2.2/p4)."
+  },
+  {
+   "src": "sql:S2.2",
+   "dst": "sql:S4.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the per-pair count has to be COUNT(DISTINCT shared key) when the same (key, item) row can repeat; with unique rows COUNT(*) is enough"
+  },
+  {
+   "src": "sql:S2.2",
+   "dst": "sql:S5.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "numerator and base count things, not rows, so each is a COUNT(DISTINCT identifying column) when one thing has several rows (S2.2/p1)"
+  },
+  {
+   "src": "sql:S2.2",
+   "dst": "sql:S6.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the test counts DISTINCT matched items (S2.2/p1), because repeated rows of one item must count once"
+  },
+  {
+   "src": "sql:S2.2",
+   "dst": "sql:S7.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A stage's per-key figure is frequently a count of distinct things, so that repeated source rows do not inflate what the outer stage reads."
+  },
+  {
+   "src": "sql:S2.2",
+   "dst": "sql:S8.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "Inside a window or per bucket the figure is often a count of distinct users, since one user can have many rows in the period."
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S11.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "HAVING keeps the qualifying groups (values shared by two or more rows) before they are ranked; ranking all rows needs no group filter"
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S12.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "Islands are measured by grouping on the label (MIN and MAX for the ends, COUNT for the length), and the long enough ones are kept with HAVING COUNT(*) >= k."
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S2.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the comparison with the overall MAX can be written in one statement as HAVING COUNT(*) = (subquery); without HAVING the grouped result is filtered with WHERE in an outer stage."
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S4.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "keeping only the pointed-at rows that have enough rows pointing at them (five or more reports) is a HAVING test on the group built over the self-join; comparing the two roles row by row needs no group filter"
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S4.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the per-period stage keeps only the periods that qualify by a count or a total, with a HAVING test, before the neighbor join; when a plain row condition decides, no group filter is involved"
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S4.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "pairs that share enough keys (a minimum number of common customers) are kept by a HAVING test on the per-pair count; listing all pairs, or taking a minimum over them, needs no such test"
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S5.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "a threshold on one of the conditional totals (each subset's own sum) is a HAVING test on that aggregate; reporting the totals needs none"
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S6.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "'has every required item' is a HAVING test per entity: the group's distinct count compared with the required count"
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S6.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "parents are kept by a threshold on the detail total, a HAVING test in the grouped subquery; the same threshold can be tested in the outer WHERE on the subquery's column"
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S6.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "each quantifier is a comparison of a per-entity count with 0, evaluated in HAVING (S2.3/p1)"
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S7.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The candidates whose maximum is taken can be groups kept by HAVING (the values that occur exactly once), and there are tables with none of them."
+  },
+  {
+   "src": "sql:S2.3",
+   "dst": "sql:S7.5",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "After rows have been compared with their group's figure, entities are often kept by how many of their rows passed, which is a HAVING test."
+  },
+  {
+   "src": "sql:S2.4",
+   "dst": "sql:S10.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "after both sides are counted, the entity with the largest count is picked, ties included; the per-entity counts themselves do not need it"
+  },
+  {
+   "src": "sql:S2.4",
+   "dst": "sql:S4.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "keeping the pairs whose count equals the maximum over all pairs, ties included, is the top-group test applied to pair groups; pair tasks without a 'most' skip it"
+  },
+  {
+   "src": "sql:S2.4",
+   "dst": "sql:S7.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "Keeping the groups whose aggregate equals the MAX over all groups is the same comparison with an extreme, without a group key."
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S10.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "ids found in the unpivoted rows are joined to a lookup table for their names; an unpivot of the values themselves needs no join"
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S11.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "two separately numbered lists are put side by side by joining them on the row number; a single ranking needs no join"
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S11.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "a lookup table is joined for the group's or the row's display name before or after ranking; the ranking itself reads one table"
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S2.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "when the key or the measured value is stored in another table the rows being grouped are joined rows (S3.1/p1); grouping a single table needs no join."
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S2.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "when the winner is reported by a name stored in another table, a lookup join (S3.1/p4) is placed around the grouping; tasks that report the id need no join."
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S3.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a LEFT JOIN is defined as the inner join's matching pairs (S3.1/p1) plus one padded row for each left row that S3.1/p6 would drop, and it keeps the fan-out of S3.1/p5."
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S3.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "contrast: a join used to test for a match repeats the row once per partner (S3.1/p5), which is what the semi-join avoids; the semi-join itself is a WHERE test and needs no join."
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S3.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a cross join is the inner join of S3.1/p1 with a condition that is TRUE on every pair, and an inequality join is the same pairing with another condition in ON."
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S4.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a self-join is an ordinary join, so its result is one row per pair of rows on which ON is TRUE (S3.1/p1), the two rows of each pair coming from the same table"
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S6.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the entity's rows are restricted to the required set by an inner join to the table that lists it, so that only required items are counted"
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S6.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a row with k partners appears k times in a join's result (S3.1/p5), so a parent with n detail rows is repeated n times: the fan-out that aggregating first removes"
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S6.5",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the attribute that is tested, or the name that is printed, stands in a lookup table joined to the entity's rows before grouping; when the attribute is on the rows themselves no join is needed"
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S7.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A derived table or CTE is joined like a stored table, on the key that is its grain, to set each row beside the figure of its group or period."
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S7.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The original rows are inner-joined to the extremes on group key and value, one output row per matching pair, which is what keeps every tied row."
+  },
+  {
+   "src": "sql:S3.1",
+   "dst": "sql:S8.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The dated rows are sometimes joined to a lookup table first, and the period filter then applies to the joined rows."
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S10.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "a LEFT JOIN from the full list of row keys keeps keys with no fact rows, so they still get a row of empty cells; a pivot of the keys present in the facts needs no join"
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S11.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "a LEFT JOIN from the full list of groups keeps the groups that have no row at the requested rank; when such groups are simply absent no join is needed"
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S3.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "one form of the anti-join is the LEFT JOIN's padded rows (S3.2/p1) picked out with IS NULL, and the rule that match conditions go in ON (S3.2/p3) carries over to it."
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S5.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "entities with no rows are kept by a LEFT JOIN, and the ELSE 0 branch scores their padded row 0, so the rate prints 0 instead of NULL; a rate over entities that all have rows needs no outer join"
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S6.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the facts are LEFT JOINed onto the scaffold, which keeps every key and pads an empty one with NULLs (S3.2/p1), and a fact column is counted so that the empty key shows 0 (S3.2/p4)"
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S6.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "rows that fall in no interval (an item with no sale in any period, a bus nobody boards) are kept by a LEFT JOIN that carries the range condition in ON (S3.2/p3)"
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S6.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "parents with no detail rows have no row in the grouped subquery, so it is LEFT JOINed and the missing total turned into 0; when every parent has details an inner join is enough"
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S7.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A stage sometimes has to keep the keys that have no matching rows (a day with reports but no removals) before the outer stage averages its figures."
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S7.6",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A LEFT JOIN from the full entity list keeps the entities with no change by the cutoff, and COALESCE puts the default in place of their NULL."
+  },
+  {
+   "src": "sql:S3.2",
+   "dst": "sql:S8.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A LEFT JOIN from the first events to the events at the stated offset keeps the entities that have none there, so that they stay in the base and count as 0."
+  },
+  {
+   "src": "sql:S3.3",
+   "dst": "sql:S10.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "what an entity already has is removed from what its partners have with an anti-join, a step some of these tasks add after the two-sided read"
+  },
+  {
+   "src": "sql:S3.3",
+   "dst": "sql:S4.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "candidate pairs that must not already stand in another table are removed with an anti-join; pair tasks with nothing to exclude skip it"
+  },
+  {
+   "src": "sql:S3.3",
+   "dst": "sql:S6.5",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "'none' can also be written as an anti-join against the entity's violating rows, a second way to the same answer; the count form does not depend on it"
+  },
+  {
+   "src": "sql:S3.4",
+   "dst": "sql:S3.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the other forms are negated semi-joins: NOT EXISTS rests on the definition and per-row evaluation of EXISTS (S3.4/p1, S3.4/p2), and the failure of NOT IN on a NULL is S3.4/p5."
+  },
+  {
+   "src": "sql:S3.4",
+   "dst": "sql:S6.5",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "'has at least one row that ...' is the question EXISTS answers one row at a time; the count form answers several such questions about one entity in a single group"
+  },
+  {
+   "src": "sql:S3.5",
+   "dst": "sql:S4.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "with no column linking the rows, the pairs start as all n × n combinations of the table with itself (S3.5/p2), which a < b or a <> b then thins"
+  },
+  {
+   "src": "sql:S3.5",
+   "dst": "sql:S6.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the scaffold of every combination of two key lists is their cross join, n × m rows (S3.5/p2)"
+  },
+  {
+   "src": "sql:S3.5",
+   "dst": "sql:S6.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "a join on a condition that is not an equality is the cross join with the failing pairs removed (S3.5/p3); the range join can also be read straight from 'one row per pair on which ON is TRUE'"
+  },
+  {
+   "src": "sql:S3.5",
+   "dst": "sql:S9.5",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The alternative to a per-row recursion is one shared number series joined to the strings on n <= token count."
+  },
+  {
+   "src": "sql:S4.1",
+   "dst": "sql:S14.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a row is a loser exactly when the self-join on equal key and larger id finds it a partner, and the DELETE removes the rows found on that side of the join"
+  },
+  {
+   "src": "sql:S4.1",
+   "dst": "sql:S4.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the row and its neighbor are two aliases of one table (S4.1/p1), joined on key + 1 instead of on a stored reference"
+  },
+  {
+   "src": "sql:S4.1",
+   "dst": "sql:S4.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a pair of rows is the table read under two aliases (S4.1/p1), one alias for each member of the pair"
+  },
+  {
+   "src": "sql:S4.1",
+   "dst": "sql:S4.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "each step of the walk is the self-join of S4.1/p2 (child.boss_id = parent.id), which moves exactly one link"
+  },
+  {
+   "src": "sql:S4.1",
+   "dst": "sql:S5.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "when the population is defined through two roles of one lookup table (client and driver both not banned), the lookup is joined once per role before the rate is taken; a population defined on the rows themselves needs no join"
+  },
+  {
+   "src": "sql:S4.1",
+   "dst": "sql:S6.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "an overlap between two rows of the same table (two bookings of one room) is a range join between two aliases of it; a range join between two different tables needs no alias pair"
+  },
+  {
+   "src": "sql:S4.1",
+   "dst": "sql:S6.4",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "joining two roles of one relationship table multiplies an entity's rows exactly as joining two detail tables does, and both are cured by counting one side before the join"
+  },
+  {
+   "src": "sql:S4.2",
+   "dst": "sql:S12.1",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "Both find a row's neighbour: key arithmetic finds the row whose key is exactly one step away and nothing when it is missing, LAG / LEAD find the row one position away whatever the distance; taking one for the other is the usual error."
+  },
+  {
+   "src": "sql:S4.2",
+   "dst": "sql:S12.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "Consecutive by key arithmetic (id + 1, day + 1) is the adjacency that defines an island, and a self-join on it finds runs of a fixed length; the label extends it to any length."
+  },
+  {
+   "src": "sql:S4.2",
+   "dst": "sql:S15.6",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A self-join on period + 1 is the alternative that pairs each period with exactly the one before it and finds no partner when that period is missing."
+  },
+  {
+   "src": "sql:S4.2",
+   "dst": "sql:S8.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "'The day after the first login' is a match on first day + 1 day, the same key arithmetic that joins a row to its calendar neighbour."
+  },
+  {
+   "src": "sql:S4.3",
+   "dst": "sql:S14.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "ordering the two rows of a pair by id (d.id > k.id) is the device that picks one side of every pair of twins"
+  },
+  {
+   "src": "sql:S4.3",
+   "dst": "sql:S6.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "an overlap self-join pairs each interval with itself and each pair twice, and a.id < b.id keeps each pair of different rows once; a range join between two tables has no such duplicates"
+  },
+  {
+   "src": "sql:S5.1",
+   "dst": "sql:S12.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A CASE on the row's position (odd or even, first or last) chooses between the previous row's value, the next row's and the row's own; plain comparisons with the neighbour do not need it."
+  },
+  {
+   "src": "sql:S5.1",
+   "dst": "sql:S14.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the new value is a CASE over the row's old value: the first TRUE WHEN decides, and with no TRUE WHEN and no ELSE the row is assigned NULL"
+  },
+  {
+   "src": "sql:S5.1",
+   "dst": "sql:S15.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The flag is a CASE that returns 0 when the row continues its predecessor and 1 otherwise, which also flags the first row, whose LAG is NULL."
+  },
+  {
+   "src": "sql:S5.1",
+   "dst": "sql:S4.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "once the two roles stand side by side, a rule over both rows' values that decides what to print is a CASE; a self-join with one fixed comparison in WHERE needs none"
+  },
+  {
+   "src": "sql:S5.1",
+   "dst": "sql:S5.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the CASE expression turns each row into its contribution: the amount or 0, 1 or 0, +x or −x, or NULL when it has no ELSE (S5.1/p1)"
+  },
+  {
+   "src": "sql:S5.1",
+   "dst": "sql:S6.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "when the keys are fixed categories or bins, a CASE labels each fact with its category so that it can be joined to the scaffold key"
+  },
+  {
+   "src": "sql:S5.1",
+   "dst": "sql:S7.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A CASE over two scalar subqueries turns two separately computed figures into one label (which is larger, or a tie)."
+  },
+  {
+   "src": "sql:S5.1",
+   "dst": "sql:S9.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "Each pattern test can be turned into a 0/1 output column with CASE when the result is a set of flags and not a set of kept rows."
+  },
+  {
+   "src": "sql:S5.2",
+   "dst": "sql:S10.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "each side's points or signed amount is a CASE contribution summed per entity; plain counts per entity do without it"
+  },
+  {
+   "src": "sql:S5.2",
+   "dst": "sql:S10.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "each output column is a conditional aggregate: an aggregate over a CASE that is NULL outside the column's category, grouped by the row key"
+  },
+  {
+   "src": "sql:S5.2",
+   "dst": "sql:S5.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the numerator of the rate is the conditional count SUM(CASE WHEN c THEN 1 ELSE 0 END) of S5.2/p2; AVG of the same 0/1 expression divides it by the group's row count"
+  },
+  {
+   "src": "sql:S5.2",
+   "dst": "sql:S5.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "a numerator and a base over different subsets of one table (one kind of row over two kinds, a third kind ignored) are two conditional sums in the same group; a base from another table is a plain count"
+  },
+  {
+   "src": "sql:S5.2",
+   "dst": "sql:S6.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the number of an entity's rows that pass (or violate) the test is the conditional sum SUM(CASE WHEN c THEN 1 ELSE 0 END) of S5.2/p2, several of them in one group"
+  },
+  {
+   "src": "sql:S5.3",
+   "dst": "sql:S5.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the contrast case: when the base is the group's own rows the rate is the AVG of a flag and no separate base is needed, which tells when one must be fetched"
+  },
+  {
+   "src": "sql:S5.3",
+   "dst": "sql:S8.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The block's measure is a share of entities (of first orders that were immediate, of players who returned): an AVG of a 0/1 flag taken over one row per entity."
+  },
+  {
+   "src": "sql:S5.4",
+   "dst": "sql:S15.6",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The growth rate is a ratio whose denominator is the previous total: guarding a zero denominator with NULLIF and dividing as decimals are the same care as for any ratio."
+  },
+  {
+   "src": "sql:S5.4",
+   "dst": "sql:S8.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The base of the share is the number of entities, which has to be chosen deliberately when the rows at hand are events."
+  },
+  {
+   "src": "sql:S6.1",
+   "dst": "sql:S15.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A spine is a scaffold whose key list is generated instead of read from a table; the facts are LEFT JOINed to it and a fact column is counted, exactly as on a scaffold."
+  },
+  {
+   "src": "sql:S6.2",
+   "dst": "sql:S12.3",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "Both aggregate, for each row, the rows that fall in a range around it: a rolling window is the range self-join plus GROUP BY done in one pass, and the same boundary errors (inclusive ends, N versus N - 1) occur in both."
+  },
+  {
+   "src": "sql:S6.2",
+   "dst": "sql:S7.6",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "Both find the value in force at a point in time: S6.2 by a range condition when each period stores both of its ends, S7.6 by the latest start at or before the cutoff when only change dates are stored."
+  },
+  {
+   "src": "sql:S6.4",
+   "dst": "sql:S15.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "Aggregating the facts to the spine's grain before the join keeps one row per period when several fact tables are attached; with a single fact table, grouping after the join does the same."
+  },
+  {
+   "src": "sql:S6.4",
+   "dst": "sql:S6.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "facts with many rows per key are aggregated to the scaffold's grain before the LEFT JOIN; facts already at that grain are joined as they are"
+  },
+  {
+   "src": "sql:S6.5",
+   "dst": "sql:S6.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the contrast case: 'every row the entity has passes' is tested on its own rows, while 'has every required item' compares with a set from elsewhere; the count test is derived without it"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S10.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "when the unpivoted values are then counted or grouped, the stack is read as a derived table by an outer query; listing the unpivoted rows needs no outer stage"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S10.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the stacked rows are a derived table that the outer query groups by the entity column"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S11.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a window result cannot be tested in the WHERE of its own SELECT, so the ranked rows become a derived table or CTE that an outer query filters or joins"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S14.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the NOT IN (smallest id per key) form must read the table through a derived table, which MySQL materialises; the join form needs no subquery"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S14.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the body RETURN (SELECT ...) is a scalar subquery standing where a value is expected, and it has to return one column and at most one row (S7.1/p2)."
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S2.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "keeping ties compares each group's aggregate with the MAX over all groups, which needs the grouped result as a table (a subquery in FROM or a CTE) and its MAX as a scalar subquery."
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S3.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "seeing the NOT EXISTS subquery as a query with its own FROM and WHERE makes it easier to restrict (a year, a third table joined inside); the LEFT JOIN ... IS NULL form uses no subquery."
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S4.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "consecutive periods are found by first building one row per entity and period in a subquery or CTE and then self-joining that result; a table that already has one row per key is joined directly"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S5.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a base taken from another population is its own query, used as a scalar subquery (S7.1/p2) or a derived table beside the grouped numerator"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S6.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the scaffold, and the facts labelled or pre-aggregated for it, are subqueries in FROM or CTEs that the final query joins (S7.1/p1)"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S6.3",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the size of the required set comes from a scalar subquery over the table that lists it (S7.1/p2), correlated on the key when each entity has its own set (S7.1/p6)"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S6.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "each detail table is grouped to one row per parent key in its own subquery or CTE, which the outer query then joins as a table (S7.1/p1)"
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S7.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The device that prints NULL for 'none' is a scalar subquery, and the aggregate that turns an empty stage into one NULL row is taken over a derived table."
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S7.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The per-group extremes form a derived table (or a correlated scalar subquery) that the original rows are compared with."
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S7.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A window value cannot be tested in the SELECT that computes it, so it is computed in an inner stage and filtered in the outer one."
+  },
+  {
+   "src": "sql:S7.1",
+   "dst": "sql:S7.7",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A recursive CTE is a CTE: it is named in WITH and the query after it reads its rows as a table; a bound taken from the data is a scalar subquery."
+  },
+  {
+   "src": "sql:S7.2",
+   "dst": "sql:S11.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a pick that finds no row becomes one row holding NULL when it is written as a scalar subquery or under an aggregate with no GROUP BY"
+  },
+  {
+   "src": "sql:S7.2",
+   "dst": "sql:S14.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "when the wrapped query can find no row, RETURN (SELECT ...) yields NULL because an empty scalar subquery is NULL (S7.2/p2), which answers 'null if there is none' with no extra code; a routine whose query always finds a row never meets this."
+  },
+  {
+   "src": "sql:S7.3",
+   "dst": "sql:S7.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The join back starts from S7.3's result, one row per entity holding its MIN or MAX time, and fetches the row that holds that time."
+  },
+  {
+   "src": "sql:S7.4",
+   "dst": "sql:S11.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the extreme row per group with every tie kept (aggregate, then join back) is the N = 1 case that ROW_NUMBER() = 1 narrows to a single row"
+  },
+  {
+   "src": "sql:S7.4",
+   "dst": "sql:S7.5",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "Both set a row against a figure of its own group: S7.4 joins the rows back to a grouped stage, S7.5 writes the figure on every row, and each can do the other's job."
+  },
+  {
+   "src": "sql:S7.4",
+   "dst": "sql:S7.6",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The latest change at or before the cutoff is the row holding each entity's MAX(change date) among the filtered changes, fetched by the join back."
+  },
+  {
+   "src": "sql:S7.4",
+   "dst": "sql:S8.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "Each entity's first event is MIN(time) per entity, and the columns of that first event come from the row joined back on (entity, first time)."
+  },
+  {
+   "src": "sql:S7.5",
+   "dst": "sql:S11.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "OVER (PARTITION BY ...) and the fact that a window function keeps every row are already known from window aggregates; the ranking functions can be learned first"
+  },
+  {
+   "src": "sql:S7.5",
+   "dst": "sql:S11.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "PARTITION BY is the partition of window aggregates, and COUNT(*) OVER it gives the group size used when a group has fewer than k rows; the plain top N needs neither"
+  },
+  {
+   "src": "sql:S7.5",
+   "dst": "sql:S11.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the partition's row count as COUNT(*) OVER (PARTITION BY ...) lets a share be written by hand as rank over count; PERCENT_RANK and CUME_DIST need no separate count"
+  },
+  {
+   "src": "sql:S7.5",
+   "dst": "sql:S12.2",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A running aggregate is the window aggregate of S7.5 (one value per row, computed inside the row's partition) given an ORDER BY, which shrinks what it reads from the whole partition to the rows up to the current one."
+  },
+  {
+   "src": "sql:S7.5",
+   "dst": "sql:S12.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "When every row of a long island must be returned rather than one row per island, COUNT(*) OVER (PARTITION BY label) puts the island's length on each row; grouped answers do not need it."
+  },
+  {
+   "src": "sql:S7.7",
+   "dst": "sql:S12.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The state of row n + 1 is computed from the state of row n by the recursive SELECT of a recursive CTE, round after round."
+  },
+  {
+   "src": "sql:S7.7",
+   "dst": "sql:S15.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The spine's rows are produced by a recursive CTE: an anchor row and a step (n + 1, or the next day) repeated until the end of the range."
+  },
+  {
+   "src": "sql:S7.7",
+   "dst": "sql:S4.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "a walk of unknown depth is a recursive CTE: the anchor gives the start rows, each round joins the link table to the previous round's rows, and it ends on an empty round (S7.7/p2)"
+  },
+  {
+   "src": "sql:S7.7",
+   "dst": "sql:S9.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A recursive CTE grows, for every string, the positions 1 to its own token count: the per-row series whose bound is carried in the row."
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S10.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the category being pivoted is in some tasks a date part (month, weekday) computed from a date column; a category stored as a column needs no date function"
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S12.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "Rows are first bucketed to one row per day or month, the unit the window's N is counted in; a table that already has one row per period needs no bucketing."
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S15.1",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "A date spine steps with date arithmetic (the next day, the next month), and the facts are bucketed by the same date part to be joined to it."
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S15.6",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The periods compared are date parts (year, month) by which the rows are grouped into one total per period."
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S4.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "when the key is a date, 'one step later' needs calendar arithmetic or a period bucket (the next day, the year of a date); integer keys such as seat numbers need only + 1"
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S5.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the group key is a period bucket computed from a date (the month of each transaction); with a stored group key no date work is needed"
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S5.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "the population of the rate is limited to a date range, or the rate is taken per day; without a time condition the rate is the same expression"
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S5.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "numerator and base are both restricted to a date window before anything is counted; without a window the ratio is built the same way"
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S6.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "periods are bounded by dates, so inclusive ends, half-open ends and the days counted inside a period come from date arithmetic; numeric ranges need none"
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S7.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The condition on which events count is frequently a period, written as a range on the time column."
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S7.6",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "'On the given date' is an inclusive boundary on the change date, and on a column that carries a time of day its end has to be written with care."
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S8.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "A report restricted to a recent period applies a date window to the first-event date."
+  },
+  {
+   "src": "sql:S8.2",
+   "dst": "sql:S8.3",
+   "kind": "relates",
+   "weight": 0.25,
+   "why": "Both compute with dates, and 'on the next calendar day' (a comparison of day buckets) is commonly confused with '24 hours later' (an elapsed time)."
+  },
+  {
+   "src": "sql:S8.3",
+   "dst": "sql:S12.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The gap between a row and its neighbour is an elapsed time, measured with DATEDIFF or TIMESTAMPDIFF in the unit the limit is stated in; with integer keys the neighbour is compared without it."
+  },
+  {
+   "src": "sql:S9.1",
+   "dst": "sql:S9.2",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "LIKE, where the whole value has to fit the pattern, and the idea of a word's boundaries come first; REGEXP reverses the default (any part is enough) and has to state the boundaries explicitly."
+  },
+  {
+   "src": "sql:S9.2",
+   "dst": "sql:S9.4",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "The pattern handed to REGEXP_SUBSTR is written with the same elements and needs the same explicit boundaries."
+  },
+  {
+   "src": "sql:S9.3",
+   "dst": "sql:S10.3",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "each piece is built with CONCAT (a sign, a number, a suffix) before the pieces are joined; a list of plain column values needs no string building"
+  },
+  {
+   "src": "sql:S9.3",
+   "dst": "sql:S10.6",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "the statement text is assembled with CONCAT: each generated piece, and the final statement made of the fixed head, the generated list and the fixed tail, are strings glued together in the order written (S9.3/p3)."
+  },
+  {
+   "src": "sql:S9.3",
+   "dst": "sql:S9.1",
+   "kind": "helps",
+   "weight": 0.4,
+   "why": "CONCAT(' ', text, ' ') puts a space on both sides of every word, so that one pattern covers words at the start, in the middle and at the end."
+  },
+  {
+   "src": "sql:S9.3",
+   "dst": "sql:S9.4",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The position-based slices (LEFT, SUBSTRING, positions from 1) are reused with a position computed from the data, and the delimiter count by length difference tells how many parts a string has."
+  },
+  {
+   "src": "sql:S9.4",
+   "dst": "sql:S9.5",
+   "kind": "needs",
+   "weight": 1.0,
+   "why": "The n-th token of each generated row is taken with the nested SUBSTRING_INDEX form, or the n-th pattern match with REGEXP_SUBSTR."
+  }
+ ],
+ "open_traces": [
+  {
+   "id": 12,
+   "attempt_id": 40,
+   "origin": "sql:S6.1",
+   "slug": "students-and-examinations",
+   "ts": 1795762720.0,
+   "top": "sql:S3.2"
+  }
+ ]
+}

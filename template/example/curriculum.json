@@ -1,0 +1,1254 @@
+{
+ "format": 1,
+ "track": {
+  "id": "tvm",
+  "name": "Time value of money",
+  "goal": "Given a loan, a savings plan or an investment described in words (amounts, dates, a quoted rate), place its cash flows on a timeline and compute the unknown (a value at some date, a payment, or a go / no-go decision) to the cent, deriving each formula used from the one-period growth factor and naming the proposition behind each step. Shown by solving the cold problems of every block without a formula sheet.",
+  "context": "Worked example for template/TEMPLATE.md, written by hand from the opening chapters of an introductory finance course (interest, discounting, annuities, loans, perpetuities, net present value). Assumed held and therefore not blocks: arithmetic with powers and roots, solving a linear equation. 11 blocks, 29 problem labels; the slugs are invented for the example and name no real problem bank. Four milestones, each a capability level with a bar; a block sits in the earliest milestone whose bar needs it. scripts/assign_milestones.py proposed the first two as they stand; T3.2 was moved up to the third (its bar is about loans) and T4.1 and T1.5 down to the fourth (its bar is about decisions) by judgement. Block weight = share of the labelled problems that use the block (primary or requires), largest = 1; edge evidence is measured from the same labels. Every number in the file was recomputed by script.",
+  "lang": "text",
+  "symptoms": {
+   "rate_period_mismatch": "The answer is far off in a way that fits a yearly rate applied per month, or a monthly rate applied per year.",
+   "off_by_one_period": "The answer differs from the expected one by exactly one period's factor (1 + r), or fits n − 1 or n + 1 periods.",
+   "wrong_direction": "A value moved to an earlier date came out larger, or one moved to a later date came out smaller: multiplied where it should have been divided.",
+   "added_rates": "The answer fits adding or subtracting rates (n × r, r − h) where growth factors should have been multiplied or divided.",
+   "mixed_dates": "Amounts at different dates were added or compared as they stand, with nothing moved to a common date.",
+   "nominal_as_effective": "The answer fits taking the quoted yearly rate as the true yearly growth, or dividing an effective yearly rate by the number of periods.",
+   "sign_error": "A payment and a receipt were given the same sign: the answer is off by twice one of the flows.",
+   "flat_interest": "A loan answer fits charging every period's interest on the original principal instead of on the balance still owed.",
+   "rounding": "The answer differs only in its last digits: a rate or a factor was rounded before the final step.",
+   "multiple_rates": "Label-only (cannot be detected from the answer alone): one break-even rate was reported for flows that have several, or none."
+  }
+ },
+ "chapters": [
+  {
+   "id": "1",
+   "name": "Growth of a balance"
+  },
+  {
+   "id": "2",
+   "name": "Moving money through time"
+  },
+  {
+   "id": "3",
+   "name": "Streams of equal payments"
+  },
+  {
+   "id": "4",
+   "name": "Decisions"
+  }
+ ],
+ "milestones": [
+  {
+   "id": "m1",
+   "name": "One amount",
+   "description": "The base everything else stands on: one amount, its date, and how it grows period by period.",
+   "bar": "Given one amount, a rate per period and two dates, you place the amount on a timeline and state its balance at the later date to the cent, and you say why adding the first period's interest once per period gives too little."
+  },
+  {
+   "id": "m2",
+   "name": "Any date",
+   "description": "Amounts at different dates become comparable: values move backward as well as forward, at a rate quoted in any of the usual ways.",
+   "bar": "Given two or three single amounts at different dates and a rate quoted per year with compounding during the year, you bring every amount to one date and say which side is worth more, to the cent."
+  },
+  {
+   "id": "m3",
+   "name": "Level payments",
+   "description": "Streams of equal payments, and the loans built on them: what most household questions are made of.",
+   "bar": "Given a loan's principal, its quoted rate and the number of equal instalments, you compute the instalment and the balance still owed after any payment, to the cent, deriving the value of the stream from the discounted sum without a formula sheet."
+  },
+  {
+   "id": "m4",
+   "name": "Decisions",
+   "description": "The goal: any mix of flows, streams without end and amounts in today's prices, turned into a go or no-go decision.",
+   "bar": "Given a project or an offer described in words, with uneven flows, a stream that never ends or amounts stated in today's prices, you decide go or no-go by its net present value to the cent, name the proposition behind each step, and pass the cold problems of every block without a formula sheet."
+  }
+ ],
+ "blocks": [
+  {
+   "id": "T1.1",
+   "chapter": "1",
+   "milestone": "m1",
+   "name": "One period of interest: the growth factor",
+   "short": "Growth factor",
+   "kind": "foundation",
+   "definition": "The growth factor of a period is the number a balance is multiplied by over that period: 1 + r, where r is the interest rate of that period. It applies to every balance that earns or owes interest and has nothing paid in or out during the period.",
+   "motivation": "An account shows 2,000 and pays 3% a year. Before anything can be said about ten years, a loan or a pension, one thing has to be exact: what the account shows one year from now, and why it is that number.",
+   "cues": [
+    "a balance and a rate for one period are given, and the amount at the end of that period is asked",
+    "the interest earned in a single period has to be found from a balance",
+    "a percentage change is applied to an amount exactly once"
+   ],
+   "symptoms": [
+    "rate_period_mismatch"
+   ],
+   "effort": 1,
+   "weight": 0.62,
+   "props": [
+    {
+     "id": "T1.1/p1",
+     "kind": "definition",
+     "text": "The interest of one period is the balance at the start of the period multiplied by the period's rate r.",
+     "example": "Balance 2,000, rate 3% per year: the year's interest is 2,000 × 0.03 = 60."
+    },
+    {
+     "id": "T1.1/p2",
+     "kind": "axiom",
+     "text": "Interest is added to the balance at the end of every period: with nothing paid in or out, the balance at the end of a period is the balance at its start plus that period's interest.",
+     "example": "2,000 at the start of the year and 60 of interest: 2,060 at the end."
+    },
+    {
+     "id": "T1.1/p3",
+     "kind": "derived",
+     "text": "Over one period a balance B becomes B × (1 + r).",
+     "from": [
+      "T1.1/p1",
+      "T1.1/p2"
+     ],
+     "why": "The end balance is B + B × r (p2, with the interest from p1); taking out the common factor B gives B × (1 + r).",
+     "example": "2,000 × 1.03 = 2,060."
+    },
+    {
+     "id": "T1.1/p4",
+     "kind": "trap",
+     "text": "A rate is always a rate per some period: 1% per month and 1% per year are different rates, and neither can be used before its period is known.",
+     "from": [
+      "T1.1/p1"
+     ],
+     "why": "p1 gives the interest of one period, so the same r attached to a shorter period produces that interest more times a year.",
+     "example": "On 1,000 for one year, with the interest paid out each time: 1% per year pays 10 once; 1% per month pays 10 twelve times."
+    }
+   ]
+  },
+  {
+   "id": "T1.2",
+   "chapter": "1",
+   "milestone": "m1",
+   "name": "The timeline: every amount has a date and a direction",
+   "short": "Timeline",
+   "kind": "foundation",
+   "definition": "A timeline is the list of a task's cash flows, each written as a signed amount at a date counted in whole periods from a chosen date 0. It applies to every task that mentions more than one payment or more than one date.",
+   "motivation": "A pension pays 500 a month 'starting next month, for 20 years', and you have to say how many payments there are and when the last one arrives. Until every payment has a date number, the same sentence can be read as 239, 240 or 241 payments.",
+   "cues": [
+    "the statement gives two or more dates, ages or 'in k years' phrases",
+    "payments are placed in words: 'starting next month', 'at the beginning of each year', 'for the next five years'",
+    "the same task has money received and money paid"
+   ],
+   "symptoms": [
+    "off_by_one_period",
+    "sign_error"
+   ],
+   "effort": 1,
+   "weight": 0.38,
+   "props": [
+    {
+     "id": "T1.2/p1",
+     "kind": "definition",
+     "text": "A cash flow is an amount of money with a date and a direction: money received is written +, money paid is written −.",
+     "example": "Borrowing 10,000 today and repaying 10,500 in a year: +10,000 at date 0, −10,500 at date 1."
+    },
+    {
+     "id": "T1.2/p2",
+     "kind": "definition",
+     "text": "On a timeline, date 0 is now and date t is the end of period t; so the start of period t is date t − 1.",
+     "example": "With periods of one year, date 3 is three years from now: the end of year 3 and the start of year 4."
+    },
+    {
+     "id": "T1.2/p3",
+     "kind": "derived",
+     "text": "From date a to a later date b there are exactly b − a periods.",
+     "from": [
+      "T1.2/p2"
+     ],
+     "why": "Date a is the end of period a and date b the end of period b (p2), so the periods crossed are a + 1, a + 2, …, b: that is b − a of them.",
+     "example": "From date 3 to date 10: periods 4 to 10, which is seven periods."
+    },
+    {
+     "id": "T1.2/p4",
+     "kind": "derived",
+     "text": "n payments at consecutive dates starting at date 1 end at date n, and the first and the last are n − 1 periods apart.",
+     "from": [
+      "T1.2/p3"
+     ],
+     "why": "The dates are 1, 2, …, n; by p3 dates 1 and n are n − 1 periods apart.",
+     "example": "Monthly payments 'starting next month, for 20 years': dates 1 to 240, so 240 payments, the last one 239 months after the first."
+    },
+    {
+     "id": "T1.2/p5",
+     "kind": "trap",
+     "text": "'At the beginning of each period' and 'at the end of each period' differ by one whole period for every payment: n beginning-of-period payments are at dates 0 to n − 1, n end-of-period payments at dates 1 to n.",
+     "from": [
+      "T1.2/p2"
+     ],
+     "why": "By p2 the start of period t is date t − 1 and its end is date t.",
+     "example": "Three yearly rents 'in advance' are at dates 0, 1, 2; three 'in arrears' are at dates 1, 2, 3."
+    }
+   ]
+  },
+  {
+   "id": "T1.3",
+   "chapter": "1",
+   "milestone": "m1",
+   "name": "Compounding: growth factors multiply",
+   "short": "Compounding",
+   "kind": "derived",
+   "definition": "Compounding is growth in which each period's interest stays in the balance and earns interest in the following periods, so that over several periods the growth factors multiply. It applies whenever a balance is left untouched for more than one period.",
+   "motivation": "You know that 1,000 at 5% a year is 1,050 after one year. What is it after 30 years? Adding 50 a year gives 2,500, but the account will show 4,321.94, and the one-period rule alone cannot say where the other 1,821.94 comes from.",
+   "cues": [
+    "an amount is left untouched for several periods and its later value is asked",
+    "growth rates for consecutive periods are given and the overall growth is asked",
+    "an amount is known at one stated date or age and its value at a later one is asked"
+   ],
+   "symptoms": [
+    "added_rates",
+    "off_by_one_period"
+   ],
+   "effort": 2,
+   "weight": 1.0,
+   "props": [
+    {
+     "id": "T1.3/p1",
+     "kind": "definition",
+     "text": "The future value at date t of an amount A held since an earlier date s is the balance A has grown to at date t.",
+     "example": "The future value at date 30 of 1,000 deposited at date 0 at 5% is the 4,321.94 the account shows at date 30."
+    },
+    {
+     "id": "T1.3/p2",
+     "kind": "derived",
+     "text": "A balance that grows at rate r1 in one period and at rate r2 in the next is multiplied by (1 + r1)(1 + r2) over the two periods.",
+     "from": [
+      "T1.1/p3"
+     ],
+     "why": "The first period turns B into B(1 + r1) (T1.1/p3); the second period applies the same rule to that new balance and multiplies it by (1 + r2).",
+     "example": "+10% and then +20%: 1.10 × 1.20 = 1.32, a rise of 32%."
+    },
+    {
+     "id": "T1.3/p3",
+     "kind": "derived",
+     "text": "After n periods at the same rate r, with nothing paid in or out, a balance B is B(1 + r)^n.",
+     "from": [
+      "T1.3/p2"
+     ],
+     "why": "Applying p2 period after period multiplies the balance by (1 + r) once per period: n equal factors.",
+     "example": "1,000 at 5% for 30 years: 1,000 × 1.05^30 = 4,321.94."
+    },
+    {
+     "id": "T1.3/p4",
+     "kind": "derived",
+     "text": "The future value at date t of an amount A at date s is A(1 + r)^(t − s).",
+     "from": [
+      "T1.3/p3",
+      "T1.3/p1",
+      "T1.2/p3"
+     ],
+     "why": "From date s to date t there are t − s periods (T1.2/p3), so p3 gives the balance of p1 with n = t − s.",
+     "example": "800 at date 2, valued at date 5 at 4%: 800 × 1.04^3 = 899.89."
+    },
+    {
+     "id": "T1.3/p5",
+     "kind": "trap",
+     "text": "Rates do not add across periods: n periods at rate r give total growth (1 + r)^n − 1, which is more than n × r whenever r > 0 and n ≥ 2.",
+     "from": [
+      "T1.3/p3"
+     ],
+     "why": "Multiplying out (1 + r)^n gives 1 + n × r plus further terms, all positive when r > 0 and n ≥ 2: they are the interest earned on earlier interest.",
+     "example": "10% for 2 periods: 1.10^2 − 1 = 21%, not 20%."
+    }
+   ]
+  },
+  {
+   "id": "T1.4",
+   "chapter": "1",
+   "milestone": "m2",
+   "name": "Quoted rates: nominal, per period, effective",
+   "short": "Rate conversion",
+   "kind": "derived",
+   "definition": "A nominal annual rate j compounded m times a year is a way of quoting the period rate j / m; the effective annual rate is the one yearly rate that gives the same growth over a year. It applies whenever the period a rate is quoted for differs from the period in which interest is added or payments are made.",
+   "motivation": "One bank offers 6% a year compounded monthly, another 6.1% a year compounded once a year. Compounding grows a balance at a known period rate, but nothing so far says what period rate '6% compounded monthly' is, or how to put the two offers on one scale.",
+   "cues": [
+    "a yearly rate stands next to 'compounded monthly', 'compounded quarterly', 'compounded daily' or 'APR'",
+    "the rate is per year but the payments or deposits are per month or per quarter",
+    "two offers that add interest at different frequencies are to be compared"
+   ],
+   "symptoms": [
+    "nominal_as_effective",
+    "rate_period_mismatch",
+    "rounding"
+   ],
+   "effort": 2,
+   "weight": 0.62,
+   "props": [
+    {
+     "id": "T1.4/p1",
+     "kind": "definition",
+     "text": "A nominal annual rate j compounded m times a year means that interest is added m times a year at the period rate j / m.",
+     "example": "12% a year compounded monthly: 1% is added every month."
+    },
+    {
+     "id": "T1.4/p2",
+     "kind": "definition",
+     "text": "The effective annual rate i is the rate for which one year of growth multiplies a balance by exactly 1 + i.",
+     "example": "A balance that goes from 1,000 to 1,126.83 in a year grew at an effective annual rate of 12.683%."
+    },
+    {
+     "id": "T1.4/p3",
+     "kind": "derived",
+     "text": "The effective annual rate of a nominal rate j compounded m times a year is i = (1 + j / m)^m − 1.",
+     "from": [
+      "T1.4/p1",
+      "T1.4/p2",
+      "T1.3/p3"
+     ],
+     "why": "A year is m periods at rate j / m (p1), so the year's factor is (1 + j / m)^m (T1.3/p3); p2 names that factor 1 + i.",
+     "example": "12% compounded monthly: 1.01^12 − 1 = 12.6825%."
+    },
+    {
+     "id": "T1.4/p4",
+     "kind": "derived",
+     "text": "The rate x for a period of one k-th of a year that matches an effective annual rate i is x = (1 + i)^(1/k) − 1.",
+     "from": [
+      "T1.4/p2",
+      "T1.3/p3"
+     ],
+     "why": "k such periods make one year, so (1 + x)^k = 1 + i (T1.3/p3 and p2); take the k-th root of both sides.",
+     "example": "12% effective a year: the matching monthly rate is 1.12^(1/12) − 1 = 0.9489%."
+    },
+    {
+     "id": "T1.4/p5",
+     "kind": "trap",
+     "text": "A nominal rate compounded more than once a year understates the yearly growth: for j > 0 and m ≥ 2 the effective rate i is greater than j.",
+     "from": [
+      "T1.4/p3",
+      "T1.3/p5"
+     ],
+     "why": "By p3, i is the total growth of m periods at rate j / m, which is more than m × (j / m) = j (T1.3/p5).",
+     "example": "6% compounded monthly is 1.005^12 − 1 = 6.1678% effective, so it beats 6.1% compounded once a year."
+    }
+   ]
+  },
+  {
+   "id": "T1.5",
+   "chapter": "1",
+   "milestone": "m4",
+   "name": "Inflation: money growth and real growth",
+   "short": "Real rate",
+   "kind": "derived",
+   "definition": "The real rate of a period is the rate at which the buying power of a balance grows, as distinct from the rate r at which its money amount grows. It applies whenever prices change over the period and the question is about what the money can buy.",
+   "motivation": "Your savings earn 8% this year while prices rise 5%. The growth factor says how many more euros you will have; it does not say how many more shopping baskets they will fill, and 8 − 5 = 3% is not the answer.",
+   "cues": [
+    "an interest rate and an inflation rate (or a price index) are given for the same period",
+    "the question asks about buying power, 'in today's money' or 'after inflation'",
+    "a salary or a price is compared across years in which the price level changed"
+   ],
+   "symptoms": [
+    "added_rates"
+   ],
+   "effort": 2,
+   "weight": 0.38,
+   "props": [
+    {
+     "id": "T1.5/p1",
+     "kind": "definition",
+     "text": "The inflation rate h of a period is the rate at which the price of a fixed basket of goods grows: a basket that costs P at the start costs P(1 + h) at the end.",
+     "example": "A basket at 200 and 5% inflation: 210 a year later."
+    },
+    {
+     "id": "T1.5/p2",
+     "kind": "definition",
+     "text": "The real growth factor of a balance over a period is the number of baskets it buys at the end divided by the number it buys at the start; the real rate is that factor minus 1.",
+     "example": "A balance that bought 10 baskets and now buys 10.5 has a real growth factor of 1.05."
+    },
+    {
+     "id": "T1.5/p3",
+     "kind": "derived",
+     "text": "1 + real rate = (1 + r) / (1 + h).",
+     "from": [
+      "T1.5/p1",
+      "T1.5/p2",
+      "T1.1/p3"
+     ],
+     "why": "At the start B buys B / P baskets. At the end the balance is B(1 + r) (T1.1/p3) and a basket costs P(1 + h) (p1), so it buys B(1 + r) / (P(1 + h)); dividing by B / P (p2) leaves (1 + r) / (1 + h).",
+     "example": "r = 8%, h = 5%: 1.08 / 1.05 = 1.028571, a real rate of 2.857%."
+    },
+    {
+     "id": "T1.5/p4",
+     "kind": "derived",
+     "text": "The real rate equals (r − h) / (1 + h).",
+     "from": [
+      "T1.5/p3"
+     ],
+     "why": "(1 + r) / (1 + h) − 1 = (1 + r − 1 − h) / (1 + h).",
+     "example": "(0.08 − 0.05) / 1.05 = 0.028571."
+    },
+    {
+     "id": "T1.5/p5",
+     "kind": "trap",
+     "text": "The difference r − h is not the real rate: it is the real rate multiplied by (1 + h), so it overstates real growth whenever h > 0 and r > h.",
+     "from": [
+      "T1.5/p4"
+     ],
+     "why": "By p4, r − h = real rate × (1 + h). With h > 0 that factor is above 1, and with r > h the real rate is positive, so the product is larger than the real rate.",
+     "example": "8% interest with 5% inflation is 2.857% real growth, not 3%."
+    }
+   ]
+  },
+  {
+   "id": "T2.1",
+   "chapter": "2",
+   "milestone": "m2",
+   "name": "Discounting: the present value of a later amount",
+   "short": "Present value",
+   "kind": "derived",
+   "definition": "The present value at date s of an amount F due at a later date t is the amount that, invested at date s at rate r per period, grows to exactly F at date t. It applies whenever an amount is known at a later date and its worth at an earlier date is wanted.",
+   "motivation": "You are owed 10,000 in five years and someone offers to buy the claim from you today. Compounding says what a sum today becomes later; here the later sum is known and today's sum is the unknown, and '10,000 minus five years of interest' has no balance to compute the interest on.",
+   "cues": [
+    "an amount due at a later date is given and its worth today, or at an earlier date, is asked",
+    "the question is how much must be set aside now to have a stated sum at a stated later date",
+    "a price is asked for a single promised future payment"
+   ],
+   "symptoms": [
+    "wrong_direction"
+   ],
+   "effort": 2,
+   "weight": 0.62,
+   "props": [
+    {
+     "id": "T2.1/p1",
+     "kind": "definition",
+     "text": "The present value at date s of an amount F due at a later date t is the amount that, invested at date s at rate r per period, grows to exactly F at date t.",
+     "example": "At 10% per period, the present value one period early of 110 is 100, because 100 grows to 110."
+    },
+    {
+     "id": "T2.1/p2",
+     "kind": "derived",
+     "text": "The present value at date s of F due at date t is F / (1 + r)^(t − s).",
+     "from": [
+      "T2.1/p1",
+      "T1.3/p4"
+     ],
+     "why": "Call it V. By p1 and the future-value rule, V(1 + r)^(t − s) = F (T1.3/p4); divide both sides by (1 + r)^(t − s).",
+     "example": "10,000 due in 5 years at 6%: 10,000 / 1.06^5 = 7,472.58."
+    },
+    {
+     "id": "T2.1/p3",
+     "kind": "derived",
+     "text": "For r > 0 the present value of a positive amount is smaller than the amount, smaller the later the amount is due, and smaller the higher the rate.",
+     "from": [
+      "T2.1/p2"
+     ],
+     "why": "For r > 0 the divisor (1 + r)^(t − s) of p2 is above 1 and grows both with t − s and with r.",
+     "example": "10,000 at 6%: 7,472.58 if due in 5 years, 5,583.95 if due in 10; at 8% and 5 years, 6,805.83."
+    },
+    {
+     "id": "T2.1/p4",
+     "kind": "derived",
+     "text": "Discounting and compounding undo each other: an amount moved from date s to date t and back to date s is unchanged.",
+     "from": [
+      "T2.1/p2",
+      "T1.3/p4"
+     ],
+     "why": "Forward multiplies by (1 + r)^(t − s) (T1.3/p4); back divides by the same number (p2).",
+     "example": "7,472.58 × 1.06^5 = 10,000, and 10,000 / 1.06^5 = 7,472.58."
+    },
+    {
+     "id": "T2.1/p5",
+     "kind": "trap",
+     "text": "Discounting divides by the growth factor; it does not subtract the interest. 100 due in one period at 10% is worth 100 / 1.10 = 90.91 now, not 90.",
+     "from": [
+      "T2.1/p2"
+     ],
+     "why": "By p2 the value is 100 / 1.10. The balance that earns the interest is the unknown present value, not the 100: 90.91 × 0.10 = 9.09 of interest, not 10.",
+     "example": "Check: 90 invested at 10% grows to 99, not to 100; 90.91 grows to 100."
+    }
+   ]
+  },
+  {
+   "id": "T2.2",
+   "chapter": "2",
+   "milestone": "m2",
+   "name": "Equivalence: add and compare only at one date",
+   "short": "Common date",
+   "kind": "derived",
+   "definition": "Two sets of cash flows are equivalent at rate r when their values at one date are equal, the value of a set at a date being the sum of its flows after each has been moved to that date. It applies whenever amounts at different dates have to be added, compared, or exchanged for one another.",
+   "motivation": "A seller lets you pay either 1,000 today or 1,080 in two years, and your money earns 5% a year. Present value moves one amount; here there are two offers at two dates, and 'which is cheaper' has no meaning until both stand at the same date.",
+   "cues": [
+    "two or more offers with payments at different dates are to be ranked",
+    "one payment is to be replaced by another 'of equal value' at a different date",
+    "several amounts at different dates are to be totalled into one figure"
+   ],
+   "symptoms": [
+    "mixed_dates"
+   ],
+   "effort": 3,
+   "weight": 0.5,
+   "props": [
+    {
+     "id": "T2.2/p1",
+     "kind": "axiom",
+     "text": "Only amounts at the same date can be added, subtracted or compared.",
+     "example": "500 at date 0 and 500 at date 3 are not '1,000': they are two amounts at two dates."
+    },
+    {
+     "id": "T2.2/p2",
+     "kind": "definition",
+     "text": "The value at date d of a set of cash flows is the sum of the flows after each is moved to date d: a flow at an earlier date t is multiplied by (1 + r)^(d − t), a flow at a later date t is divided by (1 + r)^(t − d).",
+     "example": "At 5%, the value at date 1 of {+100 at date 0, +100 at date 2} is 100 × 1.05 + 100 / 1.05 = 200.24."
+    },
+    {
+     "id": "T2.2/p3",
+     "kind": "derived",
+     "text": "Moving the value of a set of cash flows from date d to date e multiplies it by (1 + r)^(e − d), whatever the flows are.",
+     "from": [
+      "T2.2/p2",
+      "T1.3/p4",
+      "T2.1/p4"
+     ],
+     "why": "Each flow, moved to d and then on to e, has in total been moved from its own date to e, because factors over consecutive stretches multiply (T1.3/p4) and a move back cancels a move forward (T2.1/p4); so every term of the sum in p2, and with them the sum, gains the same factor.",
+     "example": "The same set at date 2: 100 × 1.05^2 + 100 = 210.25, which is 200.24 × 1.05."
+    },
+    {
+     "id": "T2.2/p4",
+     "kind": "derived",
+     "text": "Two sets of cash flows with equal value at one date have equal value at every date, and the set worth more at one date is worth more at every date.",
+     "from": [
+      "T2.2/p3"
+     ],
+     "why": "By p3 a change of date multiplies both values by the same positive number, which keeps both equality and order.",
+     "example": "At 5%, 1,000 at date 0 and 1,102.50 at date 2 are equal at date 0 (1,102.50 / 1.05^2 = 1,000) and at date 2 (1,000 × 1.05^2 = 1,102.50)."
+    },
+    {
+     "id": "T2.2/p5",
+     "kind": "trap",
+     "text": "A later, larger amount is not automatically worth more. At 5% a year, 1,000 today is worth more than 1,080 in two years, because 1,080 / 1.05^2 = 979.59.",
+     "from": [
+      "T2.2/p1",
+      "T2.1/p2"
+     ],
+     "why": "The two amounts are at different dates, so they cannot be compared as they stand (p1); discounted to date 0 (T2.1/p2) the later one is 979.59.",
+     "example": "Seen from date 2 the order is the same: 1,000 × 1.05^2 = 1,102.50 against 1,080."
+    }
+   ]
+  },
+  {
+   "id": "T3.1",
+   "chapter": "3",
+   "milestone": "m3",
+   "name": "Level payments: the annuity",
+   "short": "Annuity",
+   "kind": "derived",
+   "definition": "An ordinary annuity is a set of n equal payments C at the ends of n consecutive periods (dates 1 to n). It applies whenever a task has equal payments at equal intervals and asks for their value at one date, or for the payment that matches a given value.",
+   "motivation": "A machine can be leased for 2,000 at the end of each year for 15 years, or bought today, and money costs 7%. Valuing the lease flow by flow at one date works but takes 15 discountings, and a 30-year monthly plan would take 360: the sum needs a closed form.",
+   "cues": [
+    "the same amount is paid or received every period for a fixed number of periods",
+    "a lump sum is to be turned into equal instalments, or equal instalments into a lump sum",
+    "regular equal deposits are made and the final balance is asked"
+   ],
+   "symptoms": [
+    "off_by_one_period",
+    "mixed_dates"
+   ],
+   "effort": 3,
+   "weight": 0.88,
+   "props": [
+    {
+     "id": "T3.1/p1",
+     "kind": "definition",
+     "text": "An ordinary annuity is n equal payments C at dates 1, 2, …, n.",
+     "example": "2,000 at the end of each of 15 years: C = 2,000 at dates 1 to 15."
+    },
+    {
+     "id": "T3.1/p2",
+     "kind": "derived",
+     "text": "The value at date 0 of an ordinary annuity is C / (1 + r) + C / (1 + r)^2 + … + C / (1 + r)^n.",
+     "from": [
+      "T3.1/p1",
+      "T2.2/p2"
+     ],
+     "why": "The value of a set of flows at date 0 is the sum of its flows each moved to date 0 (T2.2/p2); the flow at date k is divided by (1 + r)^k.",
+     "example": "Three payments of 100 at 10%: 90.91 + 82.64 + 75.13 = 248.69."
+    },
+    {
+     "id": "T3.1/p3",
+     "kind": "derived",
+     "text": "For r ≠ 0 that sum equals C × [1 − (1 + r)^(−n)] / r.",
+     "from": [
+      "T3.1/p2"
+     ],
+     "why": "Call the sum S. Multiplying every term by (1 + r) moves it one place up the list, so S(1 + r) = C + S − C / (1 + r)^n; subtracting S from both sides leaves S × r = C[1 − (1 + r)^(−n)].",
+     "example": "2,000 a year for 15 years at 7%: 2,000 × (1 − 1.07^(−15)) / 0.07 = 18,215.83."
+    },
+    {
+     "id": "T3.1/p4",
+     "kind": "derived",
+     "text": "The value of the same annuity at date n, just after its last payment, is C × [(1 + r)^n − 1] / r.",
+     "from": [
+      "T3.1/p3",
+      "T2.2/p3"
+     ],
+     "why": "Moving a value from date 0 to date n multiplies it by (1 + r)^n (T2.2/p3), and [1 − (1 + r)^(−n)] × (1 + r)^n = (1 + r)^n − 1.",
+     "example": "100 a month for 12 months at 1% a month: 100 × (1.01^12 − 1) / 0.01 = 1,268.25."
+    },
+    {
+     "id": "T3.1/p5",
+     "kind": "trap",
+     "text": "When the n payments come at the beginnings of the periods (dates 0 to n − 1), each is one period earlier than in the ordinary annuity, so the value at date 0 is the ordinary value multiplied by (1 + r), not the ordinary value itself.",
+     "from": [
+      "T3.1/p2",
+      "T1.2/p5"
+     ],
+     "why": "Beginning-of-period payments sit one date earlier (T1.2/p5), so each term C / (1 + r)^k of p2 becomes C / (1 + r)^(k − 1), which is the old term times (1 + r).",
+     "example": "2,000 at the start of each of 15 years at 7%: 18,215.83 × 1.07 = 19,490.94."
+    }
+   ]
+  },
+  {
+   "id": "T3.2",
+   "chapter": "3",
+   "milestone": "m3",
+   "name": "Loans: the level payment and the balance owed",
+   "short": "Loan payment",
+   "kind": "derived",
+   "definition": "A level-payment loan is a principal L received at date 0 and repaid by n equal payments C at dates 1 to n whose value at date 0, at the loan's period rate r, equals L. It applies whenever a debt is repaid in equal instalments and the instalment, the balance still owed, or the interest inside a payment is asked.",
+   "motivation": "You borrow 10,000 at 1% a month and want to clear it with 12 equal monthly payments. The annuity rule values payments that are already known; here the payment is the unknown, and after six payments the bank also has to say what you still owe.",
+   "cues": [
+    "a borrowed sum is repaid in equal instalments and the instalment is asked",
+    "the question is how much is still owed after some of the instalments have been paid",
+    "one instalment is to be split into its interest part and its repayment part"
+   ],
+   "symptoms": [
+    "flat_interest",
+    "rounding"
+   ],
+   "effort": 3,
+   "weight": 0.38,
+   "props": [
+    {
+     "id": "T3.2/p1",
+     "kind": "definition",
+     "text": "A level-payment loan of principal L at period rate r is repaid by n equal payments C at dates 1 to n whose value at date 0, at rate r, equals L.",
+     "example": "10,000 received at date 0, 12 payments of C at dates 1 to 12, 1% a month."
+    },
+    {
+     "id": "T3.2/p2",
+     "kind": "definition",
+     "text": "The balance owed just after a payment is the balance owed just after the previous payment, plus one period's interest on it, minus the payment; before the first payment the balance owed is L.",
+     "example": "A balance of 10,000 at 1% a month and a payment of 900: 10,000 × 1.01 − 900 = 9,200 owed after the payment."
+    },
+    {
+     "id": "T3.2/p3",
+     "kind": "derived",
+     "text": "For r ≠ 0 the payment is C = L × r / [1 − (1 + r)^(−n)].",
+     "from": [
+      "T3.2/p1",
+      "T3.1/p3"
+     ],
+     "why": "p1 sets L equal to the annuity value C[1 − (1 + r)^(−n)] / r (T3.1/p3); solve for C.",
+     "example": "10,000 at 1% a month over 12 months: 10,000 × 0.01 / (1 − 1.01^(−12)) = 888.49."
+    },
+    {
+     "id": "T3.2/p4",
+     "kind": "derived",
+     "text": "The balance owed just after payment k is the principal moved to date k minus the first k payments each moved to date k.",
+     "from": [
+      "T3.2/p2",
+      "T2.2/p2"
+     ],
+     "why": "Each use of p2 multiplies everything owed so far by (1 + r) and subtracts one payment; after k uses the principal has been multiplied k times and the payment of date j has been multiplied k − j times, which is each of them moved to date k (T2.2/p2).",
+     "example": "After payment 6: 10,000 × 1.01^6 − 888.49 × (1.01^6 − 1) / 0.01 = 5,149.21."
+    },
+    {
+     "id": "T3.2/p5",
+     "kind": "derived",
+     "text": "The balance owed just after payment k equals the value at date k of the n − k payments still to come: C × [1 − (1 + r)^(−(n − k))] / r.",
+     "from": [
+      "T3.2/p1",
+      "T3.2/p4",
+      "T2.2/p4",
+      "T3.1/p3"
+     ],
+     "why": "The principal and all n payments have equal value at date 0 (p1), hence at date k (T2.2/p4): principal at k = first k payments at k + remaining payments at k. Subtracting the first k payments gives the balance of p4 on the left; the remaining payments are an annuity of n − k payments seen from date k (T3.1/p3).",
+     "example": "After 6 of the 12 payments: 888.49 × (1 − 1.01^(−6)) / 0.01 = 5,149.21."
+    },
+    {
+     "id": "T3.2/p6",
+     "kind": "trap",
+     "text": "The interest inside each payment is r times the balance still owed, not r times the original principal, so it shrinks with every payment while the repayment part grows.",
+     "from": [
+      "T3.2/p2",
+      "T1.1/p1"
+     ],
+     "why": "By p2 each period adds interest on the balance owed just after the previous payment, and that interest is r times this balance (T1.1/p1); the balance falls with every payment.",
+     "example": "Payment 1 holds 100.00 of interest and 788.49 of repayment; payment 12 holds 8.80 and 879.69. Total interest is 661.85, not 12 × 100 = 1,200."
+    }
+   ]
+  },
+  {
+   "id": "T3.3",
+   "chapter": "3",
+   "milestone": "m4",
+   "name": "Payments without end: the perpetuity",
+   "short": "Perpetuity",
+   "kind": "derived",
+   "definition": "A perpetuity is an unending set of equal payments C at the end of every period: dates 1, 2, 3, … with no last date. It applies whenever equal payments have no stated end, or a long run of equal payments is to be bounded by the endless one.",
+   "motivation": "A foundation wants to pay a 30,000 scholarship every year, forever, out of money that earns 4%. The annuity rule asks for a number of payments and here there is none; adding the payments gives no finite total, yet the foundation plainly does not need unlimited money.",
+   "cues": [
+    "equal payments continue 'forever', 'indefinitely' or with no end date",
+    "a fund has to pay a fixed amount every period without ever being used up",
+    "an asset is described only by a constant income per period and a rate"
+   ],
+   "symptoms": [
+    "off_by_one_period"
+   ],
+   "effort": 2,
+   "weight": 0.38,
+   "props": [
+    {
+     "id": "T3.3/p1",
+     "kind": "definition",
+     "text": "A perpetuity is an unending set of equal payments C at dates 1, 2, 3, …",
+     "example": "30,000 at the end of every year with no last year."
+    },
+    {
+     "id": "T3.3/p2",
+     "kind": "derived",
+     "text": "For r > 0 the value at date 0 of a perpetuity is C / r.",
+     "from": [
+      "T3.3/p1",
+      "T3.1/p3"
+     ],
+     "why": "Its first n payments are an annuity worth C[1 − (1 + r)^(−n)] / r (T3.1/p3); for r > 0 the term (1 + r)^(−n) shrinks toward 0 as n grows, which leaves C / r.",
+     "example": "30,000 a year forever at 4%: 30,000 / 0.04 = 750,000."
+    },
+    {
+     "id": "T3.3/p3",
+     "kind": "derived",
+     "text": "C / r is the balance whose interest each period is exactly C, so paying out C every period leaves the balance unchanged.",
+     "from": [
+      "T3.3/p2",
+      "T1.1/p1"
+     ],
+     "why": "One period's interest on a balance of C / r is (C / r) × r = C (T1.1/p1).",
+     "example": "750,000 at 4% earns 30,000 a year; after the scholarship is paid, 750,000 remains."
+    },
+    {
+     "id": "T3.3/p4",
+     "kind": "derived",
+     "text": "A perpetuity whose first payment is at date k + 1 is worth (C / r) / (1 + r)^k at date 0.",
+     "from": [
+      "T3.3/p2",
+      "T2.1/p2"
+     ],
+     "why": "Seen from date k it is an ordinary perpetuity, worth C / r at date k (p2); that single amount is discounted k periods (T2.1/p2).",
+     "example": "50 a year forever, first payment at date 4, at 5%: (50 / 0.05) / 1.05^3 = 863.84."
+    },
+    {
+     "id": "T3.3/p5",
+     "kind": "derived",
+     "text": "An n-payment annuity is a perpetuity minus a perpetuity whose first payment is at date n + 1: its value is C / r − (C / r) / (1 + r)^n, which is the annuity formula.",
+     "from": [
+      "T3.3/p1",
+      "T3.3/p2",
+      "T3.3/p4"
+     ],
+     "why": "Taking payments n + 1, n + 2, … away from the endless set of p1 leaves payments 1 to n; subtract the value of p4 with k = n from the value of p2.",
+     "example": "2,000 for 15 years at 7%: 28,571.43 − 28,571.43 / 1.07^15 = 18,215.83, as the annuity formula gives."
+    },
+    {
+     "id": "T3.3/p6",
+     "kind": "trap",
+     "text": "Infinitely many payments do not have infinite value: for r > 0 each later payment is worth less today, and all of them together are worth C / r.",
+     "from": [
+      "T3.3/p2",
+      "T2.1/p3"
+     ],
+     "why": "The present value of a payment shrinks as its date moves away (T2.1/p3), fast enough that the sum settles at C / r (p2).",
+     "example": "At 4%, the scholarship payment of year 100 is worth 30,000 / 1.04^100 = 594.00 today."
+    }
+   ]
+  },
+  {
+   "id": "T4.1",
+   "chapter": "4",
+   "milestone": "m4",
+   "name": "Net present value: is the project worth its cost?",
+   "short": "NPV",
+   "kind": "derived",
+   "definition": "The net present value of a project at rate r is the value at date 0 of all its cash flows, receipts counted + and payments counted −, where r is the rate the money would earn elsewhere. It applies whenever the question is whether paying money at some dates is justified by receiving money at others.",
+   "motivation": "A machine costs 10,000 today and brings in 3,000 at the end of each of the next four years; the money could earn 8% elsewhere. Equivalence compares two given sets of flows; here the question is a decision, buy or not, and 12,000 received against 10,000 paid looks like an obvious yes. It is a no.",
+   "cues": [
+    "money is paid now, or early, in return for receipts later, and the question is whether to go ahead",
+    "two projects with different cash flows are to be ranked at a stated required rate",
+    "the statement asks for the rate at which an investment breaks even"
+   ],
+   "symptoms": [
+    "sign_error",
+    "multiple_rates"
+   ],
+   "effort": 3,
+   "weight": 0.62,
+   "props": [
+    {
+     "id": "T4.1/p1",
+     "kind": "definition",
+     "text": "The net present value NPV(r) of a project is the value at date 0, at rate r, of all its cash flows, receipts counted + and payments counted −.",
+     "example": "−100 at date 0 and +121 at date 2, at 5%: −100 + 121 / 1.05^2 = 9.75."
+    },
+    {
+     "id": "T4.1/p2",
+     "kind": "definition",
+     "text": "An internal rate of return of a project is a rate r at which NPV(r) = 0.",
+     "example": "−100 at date 0 and +110 at date 1: NPV(r) = −100 + 110 / (1 + r) is 0 at r = 10%."
+    },
+    {
+     "id": "T4.1/p3",
+     "kind": "derived",
+     "text": "A project has NPV(r) > 0 exactly when its receipts are worth more than its payments at every common date, valued at rate r.",
+     "from": [
+      "T4.1/p1",
+      "T2.2/p4"
+     ],
+     "why": "NPV is the receipts minus the payments, both valued at date 0 (p1); the set worth more at date 0 is worth more at every date (T2.2/p4).",
+     "example": "Cost 10,000 now, 3,000 at the end of each of 4 years, r = 8%: −10,000 + 9,936.38 = −63.62, so the receipts are worth less than the cost."
+    },
+    {
+     "id": "T4.1/p4",
+     "kind": "derived",
+     "text": "For rates above 0, the NPV of a project that is one payment at date 0 followed only by receipts falls as the rate rises.",
+     "from": [
+      "T4.1/p1",
+      "T2.1/p3"
+     ],
+     "why": "The payment at date 0 does not depend on r, while the present value of every later receipt is smaller the higher the rate (T2.1/p3).",
+     "example": "The machine: NPV is +161.63 at 7% and −63.62 at 8%."
+    },
+    {
+     "id": "T4.1/p5",
+     "kind": "derived",
+     "text": "A project that is one payment at date 0 followed only by receipts that total more than the payment has exactly one internal rate of return above 0; its NPV is positive at every rate between 0 and that rate, and negative at every rate above it.",
+     "from": [
+      "T4.1/p4",
+      "T4.1/p2"
+     ],
+     "why": "At r = 0 the NPV is the plain total of the flows, which is positive; as r rises it falls without stopping (p4) toward minus the payment, so it is 0 at exactly one rate (p2), positive before it and negative after.",
+     "example": "The machine: NPV is 0 at r = 7.71%, positive below that and negative at 8%."
+    },
+    {
+     "id": "T4.1/p6",
+     "kind": "trap",
+     "text": "A project whose flows change sign more than once can have several internal rates of return, and then 'accept when the internal rate of return is above the required rate' decides nothing. The flows −100, +230, −132 at dates 0, 1, 2 have NPV 0 at both 10% and 20%.",
+     "from": [
+      "T4.1/p1",
+      "T4.1/p2"
+     ],
+     "why": "Computing the NPV (p1): at 10% it is −100 + 209.09 − 109.09 = 0, at 20% it is −100 + 191.67 − 91.67 = 0, so both rates are internal rates of return (p2).",
+     "example": "At 15% the same flows have NPV +0.19; at 5% and at 25% it is negative (−0.68 and −0.48)."
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "from": "T1.1",
+   "to": "T1.3",
+   "kind": "needs",
+   "why": "each period of compounding applies the one-period factor (1 + r) of T1.1/p3 to the balance the previous period left",
+   "weight": 1.0,
+   "evidence": 0.333
+  },
+  {
+   "from": "T1.2",
+   "to": "T1.3",
+   "kind": "needs",
+   "why": "the exponent of the growth factor is the number of periods between two dates, counted as t − s on the timeline (T1.2/p3)",
+   "weight": 1.0,
+   "evidence": 0.333
+  },
+  {
+   "from": "T1.3",
+   "to": "T1.4",
+   "kind": "needs",
+   "why": "the yearly factor of a rate compounded m times a year is the period factor raised to the power m, (1 + j / m)^m (T1.3/p3)",
+   "weight": 1.0,
+   "evidence": 1.0
+  },
+  {
+   "from": "T1.1",
+   "to": "T1.5",
+   "kind": "needs",
+   "why": "the real growth factor is the balance's one-period factor 1 + r divided by the price factor 1 + h",
+   "weight": 1.0,
+   "evidence": 0.5
+  },
+  {
+   "from": "T1.3",
+   "to": "T2.1",
+   "kind": "needs",
+   "why": "present value is the future-value rule read backwards: V(1 + r)^(t − s) = F is solved for V (T1.3/p4)",
+   "weight": 1.0,
+   "evidence": 0.5
+  },
+  {
+   "from": "T2.1",
+   "to": "T2.2",
+   "kind": "needs",
+   "why": "bringing a later amount back to the common date is discounting, F / (1 + r)^(t − d) (T2.1/p2)",
+   "weight": 1.0,
+   "evidence": 1.0
+  },
+  {
+   "from": "T2.2",
+   "to": "T3.1",
+   "kind": "needs",
+   "why": "the annuity's value is the sum of its payments each moved to date 0: the value of a set of flows at a date (T2.2/p2)",
+   "weight": 1.0,
+   "evidence": 0.333
+  },
+  {
+   "from": "T2.2",
+   "to": "T4.1",
+   "kind": "needs",
+   "why": "NPV is the value at date 0 of a set of signed flows, and the accept rule rests on order being the same at every date (T2.2/p4)",
+   "weight": 1.0,
+   "evidence": 0.2
+  },
+  {
+   "from": "T3.1",
+   "to": "T3.2",
+   "kind": "needs",
+   "why": "the instalment is found by setting the annuity value C[1 − (1 + r)^(−n)] / r equal to the principal (T3.1/p3)",
+   "weight": 1.0,
+   "evidence": 0.667
+  },
+  {
+   "from": "T3.1",
+   "to": "T3.3",
+   "kind": "needs",
+   "why": "C / r is what the annuity formula becomes when the number of payments grows without limit (T3.1/p3)",
+   "weight": 1.0,
+   "evidence": 0.333
+  },
+  {
+   "from": "T1.4",
+   "to": "T3.1",
+   "kind": "helps",
+   "why": "savings plans deposit monthly at a rate quoted per year, so the monthly rate has to be found before the formula is used; with a rate given per payment period nothing is converted",
+   "weight": 0.4,
+   "evidence": 0.333
+  },
+  {
+   "from": "T1.4",
+   "to": "T3.2",
+   "kind": "helps",
+   "why": "loans are quoted with a yearly rate and monthly instalments, so the period rate j / m comes first; a loan stated with its period rate is solved without it",
+   "weight": 0.4,
+   "evidence": 0.333
+  },
+  {
+   "from": "T3.1",
+   "to": "T4.1",
+   "kind": "helps",
+   "why": "a project with equal receipts every period is valued in one step with the annuity formula instead of flow by flow",
+   "weight": 0.4,
+   "evidence": 0.2
+  },
+  {
+   "from": "T1.5",
+   "to": "T4.1",
+   "kind": "helps",
+   "why": "receipts stated in today's prices have to be discounted at the real rate, receipts in the money of their date at the money rate",
+   "weight": 0.4,
+   "evidence": 0.2
+  },
+  {
+   "from": "T1.4",
+   "to": "T1.5",
+   "kind": "relates",
+   "why": "both use the word 'nominal' for different things (a yearly rate quoted without its compounding; a rate before inflation is taken out), and both replace a rate by an equivalent one through growth factors",
+   "weight": 0.25,
+   "evidence": null
+  },
+  {
+   "from": "T3.2",
+   "to": "T4.1",
+   "kind": "relates",
+   "why": "a loan seen from the lender's side is a project (pay L, receive n payments) whose NPV at the loan rate is 0: the loan rate is its internal rate of return",
+   "weight": 0.25,
+   "evidence": null
+  }
+ ],
+ "problems": [
+  {
+   "slug": "balance-after-one-year",
+   "primary": "T1.1",
+   "requires": [],
+   "tier": "learn",
+   "cue": "a balance and a yearly rate are given and the balance one year later is asked",
+   "trap": "answering with the interest instead of the new balance"
+  },
+  {
+   "slug": "interest-for-one-quarter",
+   "primary": "T1.1",
+   "requires": [],
+   "tier": "cold",
+   "cue": "a rate stated per quarter and a single quarter of interest asked",
+   "trap": "treating the quarterly rate as a yearly one and dividing it by 4"
+  },
+  {
+   "slug": "count-the-pension-payments",
+   "primary": "T1.2",
+   "requires": [],
+   "tier": "learn",
+   "cue": "payments 'starting next month, for 20 years' and their number and last date asked",
+   "trap": "counting 239 or 241 payments"
+  },
+  {
+   "slug": "rent-paid-in-advance-dates",
+   "primary": "T1.2",
+   "requires": [],
+   "tier": "practice",
+   "cue": "'at the beginning of each month' for a stated number of months",
+   "trap": "placing the first payment at date 1"
+  },
+  {
+   "slug": "deposit-left-for-thirty-years",
+   "primary": "T1.3",
+   "requires": [],
+   "tier": "learn",
+   "cue": "one deposit, never touched, and its value after many years asked",
+   "trap": "adding thirty times the first year's interest"
+  },
+  {
+   "slug": "three-years-of-uneven-returns",
+   "primary": "T1.3",
+   "requires": [
+    "T1.1"
+   ],
+   "tier": "practice",
+   "cue": "a different percentage return in each of three consecutive years and the overall change asked",
+   "trap": "summing the three percentages"
+  },
+  {
+   "slug": "value-at-a-later-birthday",
+   "primary": "T1.3",
+   "requires": [
+    "T1.2"
+   ],
+   "tier": "cold",
+   "cue": "an amount received at one stated age and its value at a later stated age asked",
+   "trap": "using the later age as the number of periods instead of the difference"
+  },
+  {
+   "slug": "true-yearly-growth-of-a-monthly-offer",
+   "primary": "T1.4",
+   "requires": [
+    "T1.3"
+   ],
+   "tier": "learn",
+   "cue": "a yearly rate 'compounded monthly' and the growth over one year asked",
+   "trap": "answering with the quoted rate"
+  },
+  {
+   "slug": "monthly-rate-from-a-yearly-yield",
+   "primary": "T1.4",
+   "requires": [
+    "T1.3"
+   ],
+   "tier": "cold",
+   "cue": "an effective yearly rate is given and a rate per month is needed",
+   "trap": "dividing the yearly rate by 12"
+  },
+  {
+   "slug": "savings-against-rising-prices",
+   "primary": "T1.5",
+   "requires": [
+    "T1.1"
+   ],
+   "tier": "learn",
+   "cue": "an interest rate and an inflation rate for the same year, and the gain in buying power asked",
+   "trap": "subtracting the inflation rate from the interest rate"
+  },
+  {
+   "slug": "salary-across-a-decade",
+   "primary": "T1.5",
+   "requires": [
+    "T1.3"
+   ],
+   "tier": "cold",
+   "cue": "a salary at two dates ten years apart and a yearly inflation rate; asks whether buying power rose",
+   "trap": "comparing the two money amounts, or taking ten times the yearly inflation"
+  },
+  {
+   "slug": "claim-due-in-five-years",
+   "primary": "T2.1",
+   "requires": [
+    "T1.3"
+   ],
+   "tier": "learn",
+   "cue": "one amount due at a later date and its price today asked",
+   "trap": "subtracting five years of interest computed on the amount due"
+  },
+  {
+   "slug": "set-aside-for-tuition",
+   "primary": "T2.1",
+   "requires": [
+    "T1.4"
+   ],
+   "tier": "practice",
+   "cue": "a target sum at a stated later date, a yearly rate compounded quarterly, and the deposit needed now asked",
+   "trap": "using the yearly rate with the number of quarters"
+  },
+  {
+   "slug": "pay-now-or-pay-later",
+   "primary": "T2.2",
+   "requires": [
+    "T2.1"
+   ],
+   "tier": "learn",
+   "cue": "two alternative single payments at different dates and the cheaper one asked",
+   "trap": "choosing the smaller money amount"
+  },
+  {
+   "slug": "replace-two-debts-by-one",
+   "primary": "T2.2",
+   "requires": [
+    "T2.1",
+    "T1.3"
+   ],
+   "tier": "practice",
+   "cue": "two debts due at different dates are replaced by one payment at a third date in between",
+   "trap": "adding the two amounts as they stand"
+  },
+  {
+   "slug": "lease-or-buy",
+   "primary": "T3.1",
+   "requires": [],
+   "tier": "learn",
+   "cue": "the same payment at the end of each year for a fixed number of years and its worth today asked",
+   "trap": "multiplying the payment by the number of years"
+  },
+  {
+   "slug": "monthly-savings-plan",
+   "primary": "T3.1",
+   "requires": [
+    "T1.4"
+   ],
+   "tier": "practice",
+   "cue": "equal monthly deposits, a rate quoted per year, and the final balance asked",
+   "trap": "using the yearly rate per month, or valuing at date 0 instead of at the last deposit"
+  },
+  {
+   "slug": "lottery-instalments-or-cash",
+   "primary": "T3.1",
+   "requires": [
+    "T2.2"
+   ],
+   "tier": "cold",
+   "cue": "a prize paid in equal yearly instalments or as a smaller sum today",
+   "trap": "comparing the total of the instalments with the sum today"
+  },
+  {
+   "slug": "twelve-month-loan",
+   "primary": "T3.2",
+   "requires": [
+    "T3.1"
+   ],
+   "tier": "learn",
+   "cue": "a borrowed sum, a rate per month, a number of equal instalments, and the instalment asked",
+   "trap": "dividing the principal by the number of instalments and adding interest on the full principal"
+  },
+  {
+   "slug": "mortgage-balance-after-five-years",
+   "primary": "T3.2",
+   "requires": [
+    "T3.1",
+    "T1.4"
+   ],
+   "tier": "practice",
+   "cue": "a debt quoted at a yearly rate and paid monthly; asks what is still owed after some years",
+   "trap": "subtracting the instalments paid so far from the principal"
+  },
+  {
+   "slug": "interest-in-first-and-last-payment",
+   "primary": "T3.2",
+   "requires": [
+    "T1.1"
+   ],
+   "tier": "cold",
+   "cue": "one instalment is to be split into interest and repayment, early and late in the schedule",
+   "trap": "the same split in every instalment"
+  },
+  {
+   "slug": "endow-a-scholarship",
+   "primary": "T3.3",
+   "requires": [],
+   "tier": "learn",
+   "cue": "a fixed yearly payout that must continue forever from a fund earning a stated rate",
+   "trap": "answering that no finite sum is enough"
+  },
+  {
+   "slug": "income-for-life-then-for-the-heirs",
+   "primary": "T3.3",
+   "requires": [
+    "T3.1"
+   ],
+   "tier": "practice",
+   "cue": "equal yearly payments go to one party for a fixed number of years and to another forever after",
+   "trap": "valuing the second stream as if it started now"
+  },
+  {
+   "slug": "endless-payments-starting-in-three-years",
+   "primary": "T3.3",
+   "requires": [
+    "T2.1"
+   ],
+   "tier": "cold",
+   "cue": "constant payments with no end date whose first payment is several years away",
+   "trap": "discounting one period too many or one too few"
+  },
+  {
+   "slug": "three-uneven-receipts-for-a-cost-today",
+   "primary": "T4.1",
+   "requires": [],
+   "tier": "learn",
+   "cue": "a cost today, a few different receipts in later years, a required rate, and a go / no-go answer asked",
+   "trap": "comparing the total of the receipts with the cost"
+  },
+  {
+   "slug": "buy-the-machine",
+   "primary": "T4.1",
+   "requires": [
+    "T3.1"
+   ],
+   "tier": "practice",
+   "cue": "a cost today and the same receipt at the end of each of several years; go or no-go at a required rate",
+   "trap": "discounting the receipts one by one and losing a year, or not discounting them at all"
+  },
+  {
+   "slug": "rank-two-projects",
+   "primary": "T4.1",
+   "requires": [
+    "T2.2"
+   ],
+   "tier": "practice",
+   "cue": "two projects with different flows at different dates to be ranked at a stated rate",
+   "trap": "ranking by the total received"
+  },
+  {
+   "slug": "project-in-todays-prices",
+   "primary": "T4.1",
+   "requires": [
+    "T1.5"
+   ],
+   "tier": "practice",
+   "cue": "receipts stated in today's prices, with an inflation rate and a money rate both given",
+   "trap": "discounting today's-price receipts at the money rate"
+  },
+  {
+   "slug": "pay-receive-pay",
+   "primary": "T4.1",
+   "requires": [],
+   "tier": "cold",
+   "cue": "flows that change sign twice and a break-even rate asked",
+   "trap": "reporting a single rate"
+  }
+ ]
+}

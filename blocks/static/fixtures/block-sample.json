@@ -1,0 +1,597 @@
+{
+ "id": "sql:S3.2",
+ "code": "S3.2",
+ "track": "sql",
+ "chapter": "3",
+ "chapter_name": "Joins and missing matches",
+ "milestone": {
+  "id": "m2",
+  "name": "Screening"
+ },
+ "name": "Population-preserving LEFT JOIN: keep every entity, count its matches",
+ "short": "Keep every entity",
+ "kind": "derived",
+ "definition": "a LEFT JOIN b ON c returns the rows of the inner join and, for each row of a that has no partner, one more row holding that row's columns with NULL in every column of b. It applies when every row of one table (the population) must appear in the result whether or not anything matches it: with an empty value, a count of 0 or a default.",
+ "motivation": "room(id, name) holds (1, 'Oak'), (2, 'Elm') and booking(id, room_id, hours) holds (10, 1, 2), (11, 1, 5); the task is: every room with its number of bookings, 0 included. Joining and grouping returns only ('Oak', 2): Elm is in no matching pair, so the inner join outputs no row for it, and grouping cannot output a key that no row has. No filter or aggregate applied afterwards can bring back a row the join never produced.",
+ "cues": [
+  "'for each' or 'every' entity, followed by 'even those with no ...' or 'including those without ...'",
+  "a column from the other table is to be reported as empty when there is no matching row",
+  "an entity with nothing in the other table must still appear, showing 0",
+  "the entities with no related row are to be listed alongside those whose related value passes a test"
+ ],
+ "symptoms": [
+  "missing_rows",
+  "null_vs_value",
+  "inflated_aggregate"
+ ],
+ "level": 4,
+ "effort": 3,
+ "weight": 1.0,
+ "mastery": {
+  "state": "shaky",
+  "p": 0.72,
+  "n_pass": 3,
+  "n_fail": 2,
+  "last_ts": 1794452358.4
+ },
+ "props": [
+  {
+   "id": "sql:S3.2/p1",
+   "kind": "definition",
+   "from": [],
+   "why": "",
+   "text": "A LEFT JOIN B ON c returns every row of A at least once: once per matching row of B, or once with every B column NULL when no row of B matches.",
+   "example": "SELECT * FROM a LEFT JOIN b ON b.a_id = a.id"
+  },
+  {
+   "id": "sql:S3.2/p2",
+   "kind": "axiom",
+   "from": [],
+   "why": "",
+   "example": "",
+   "text": "ON decides which rows of B match; WHERE runs afterwards on the joined rows."
+  },
+  {
+   "id": "sql:S3.2/p3",
+   "kind": "derived",
+   "from": [
+    "sql:S3.2/p1",
+    "sql:S3.1/p2"
+   ],
+   "example": "",
+   "text": "An outer join is the inner join plus the unmatched left rows, padded with NULLs.",
+   "why": "The matched rows are exactly the inner join's; the definition adds one padded row per left row with no match."
+  },
+  {
+   "id": "sql:S3.2/p4",
+   "kind": "derived",
+   "from": [
+    "sql:S3.2/p1",
+    "sql:S2.2/p1"
+   ],
+   "text": "COUNT(b.col) is 0 for an entity with no match, where COUNT(*) is 1.",
+   "why": "The padded row exists, so COUNT(*) counts it; its B columns are NULL, and COUNT(col) skips NULLs.",
+   "example": "SELECT a.id, COUNT(b.id) FROM a LEFT JOIN b ON b.a_id = a.id GROUP BY a.id"
+  },
+  {
+   "id": "sql:S3.2/p5",
+   "kind": "derived",
+   "from": [
+    "sql:S3.2/p2",
+    "sql:S3.2/p3"
+   ],
+   "example": "",
+   "text": "A condition on B belongs in ON when unmatched entities must stay.",
+   "why": "In ON a failed condition only makes the row unmatched, so it is padded and kept; in WHERE the padded row is tested and dropped."
+  },
+  {
+   "id": "sql:S3.2/p6",
+   "kind": "trap",
+   "from": [
+    "sql:S3.2/p5",
+    "sql:S1.2/p1"
+   ],
+   "text": "WHERE b.col = 'x' after a LEFT JOIN does not keep every entity: it turns the join back into an inner join.",
+   "why": "On a padded row b.col is NULL, the test is UNKNOWN, and WHERE drops UNKNOWN like FALSE.",
+   "example": "… LEFT JOIN b ON b.a_id = a.id AND b.col = 'x'   -- keeps all of a"
+  }
+ ],
+ "needs": [
+  {
+   "id": "sql:S1.2",
+   "code": "S1.2",
+   "short": "NULL is unknown",
+   "name": "NULL is unknown: test it with IS NULL",
+   "kind": "needs",
+   "why": "the padding is NULL, so every later test and calculation on the right table's columns follows the NULL rules: comparisons are UNKNOWN (S1.2/p2), the missing case is named with IS NULL (S1.2/p7) and defaults come from COALESCE (S1.2/p5).",
+   "state": "solid"
+  },
+  {
+   "id": "sql:S2.2",
+   "code": "S2.2",
+   "short": "What to count",
+   "name": "Count the right noun: rows, values, or distinct values",
+   "kind": "needs",
+   "why": "the 0 for an entity with no match comes from choosing COUNT(right.col) over COUNT(*): the two differ exactly on the padded row, where the right column is NULL (S2.2/p4).",
+   "state": "solid"
+  },
+  {
+   "id": "sql:S3.1",
+   "code": "S3.1",
+   "short": "Inner join",
+   "name": "Inner join: enrich matched rows",
+   "kind": "needs",
+   "why": "a LEFT JOIN is defined as the inner join's matching pairs (S3.1/p1) plus one padded row for each left row that S3.1/p6 would drop, and it keeps the fan-out of S3.1/p5.",
+   "state": "solid"
+  }
+ ],
+ "unlocks": [
+  {
+   "id": "sql:S3.3",
+   "code": "S3.3",
+   "short": "Unmatched rows",
+   "name": "Anti-join: rows with no match",
+   "kind": "needs",
+   "why": "one form of the anti-join is the LEFT JOIN's padded rows (S3.2/p1) picked out with IS NULL, and the rule that match conditions go in ON (S3.2/p3) carries over to it.",
+   "state": "unseen"
+  },
+  {
+   "id": "sql:S6.1",
+   "code": "S6.1",
+   "short": "Scaffold keys",
+   "name": "Scaffold every expected key, then LEFT JOIN the facts",
+   "kind": "needs",
+   "why": "the facts are LEFT JOINed onto the scaffold, which keeps every key and pads an empty one with NULLs (S3.2/p1), and a fact column is counted so that the empty key shows 0 (S3.2/p4)",
+   "state": "weak"
+  },
+  {
+   "id": "sql:S6.2",
+   "code": "S6.2",
+   "short": "Range join",
+   "name": "Range join: match on an interval instead of an equal key",
+   "kind": "needs",
+   "why": "rows that fall in no interval (an item with no sale in any period, a bus nobody boards) are kept by a LEFT JOIN that carries the range condition in ON (S3.2/p3)",
+   "state": "unseen"
+  },
+  {
+   "id": "sql:S7.6",
+   "code": "S7.6",
+   "short": "As-of value",
+   "name": "As-of value: last change at or before the cutoff, else the default",
+   "kind": "needs",
+   "why": "A LEFT JOIN from the full entity list keeps the entities with no change by the cutoff, and COALESCE puts the default in place of their NULL.",
+   "state": "unseen"
+  },
+  {
+   "id": "sql:S10.4",
+   "code": "S10.4",
+   "short": "Rows to columns",
+   "name": "Pivot: rows into columns",
+   "kind": "helps",
+   "why": "a LEFT JOIN from the full list of row keys keeps keys with no fact rows, so they still get a row of empty cells; a pivot of the keys present in the facts needs no join",
+   "state": "unseen"
+  },
+  {
+   "id": "sql:S11.3",
+   "code": "S11.3",
+   "short": "Per-group top N",
+   "name": "Top N per group: rank in the partition, filter outside",
+   "kind": "helps",
+   "why": "a LEFT JOIN from the full list of groups keeps the groups that have no row at the requested rank; when such groups are simply absent no join is needed",
+   "state": "unseen"
+  },
+  {
+   "id": "sql:S5.3",
+   "code": "S5.3",
+   "short": "Rate as average",
+   "name": "Rate as the average of a 0/1 flag",
+   "kind": "helps",
+   "why": "entities with no rows are kept by a LEFT JOIN, and the ELSE 0 branch scores their padded row 0, so the rate prints 0 instead of NULL; a rate over entities that all have rows needs no outer join",
+   "state": "unseen"
+  },
+  {
+   "id": "sql:S6.4",
+   "code": "S6.4",
+   "short": "Aggregate first",
+   "name": "Aggregate, then join: no fan-out",
+   "kind": "helps",
+   "why": "parents with no detail rows have no row in the grouped subquery, so it is LEFT JOINed and the missing total turned into 0; when every parent has details an inner join is enough",
+   "state": "weak"
+  },
+  {
+   "id": "sql:S7.1",
+   "code": "S7.1",
+   "short": "Stage by grain",
+   "name": "Staged query: one grain per subquery or CTE",
+   "kind": "helps",
+   "why": "A stage sometimes has to keep the keys that have no matching rows (a day with reports but no removals) before the outer stage averages its figures.",
+   "state": "shaky"
+  },
+  {
+   "id": "sql:S8.1",
+   "code": "S8.1",
+   "short": "From first event",
+   "name": "Measure from each entity's first event",
+   "kind": "helps",
+   "why": "A LEFT JOIN from the first events to the events at the stated offset keeps the entities that have none there, so that they stay in the base and count as 0.",
+   "state": "unseen"
+  }
+ ],
+ "related": [
+  {
+   "id": "sql:S1.1",
+   "code": "S1.1",
+   "short": "Row filter",
+   "score": 0.21,
+   "state": "solid"
+  },
+  {
+   "id": "sql:S1.3",
+   "code": "S1.3",
+   "short": "Shape the output",
+   "score": 0.16,
+   "state": "solid"
+  },
+  {
+   "id": "sql:S2.0",
+   "code": "S2.0",
+   "short": "One value from many",
+   "score": 0.12,
+   "state": "solid"
+  },
+  {
+   "id": "sql:S2.1",
+   "code": "S2.1",
+   "short": "Group by grain",
+   "score": 0.09,
+   "state": "solid"
+  },
+  {
+   "id": "sql:S3.4",
+   "code": "S3.4",
+   "short": "Has a match",
+   "score": 0.06,
+   "state": "solid"
+  },
+  {
+   "id": "sql:S3.5",
+   "code": "S3.5",
+   "short": "All combinations",
+   "score": 0.04,
+   "state": "weak"
+  }
+ ],
+ "problems": [
+  {
+   "slug": "combine-two-tables",
+   "num": 175,
+   "title": "Combine Two Tables",
+   "diff": "E",
+   "premium": 0,
+   "role": "primary",
+   "tier": "learn",
+   "cue": "Every person must be reported, with null city and state when no address row exists for them.",
+   "trap": "An inner join silently drops the people who have no address.",
+   "status": "accepted",
+   "last_ts": 1795633120.0,
+   "have": true
+  },
+  {
+   "slug": "replace-employee-id-with-the-unique-identifier",
+   "num": 1378,
+   "title": "Replace Employee ID With The Unique Identifier",
+   "diff": "E",
+   "premium": 0,
+   "role": "primary",
+   "tier": "learn",
+   "cue": "Every employee must be shown, with null where the other table has no identifier for them.",
+   "trap": "An inner join drops the employees that have no unique id.",
+   "status": "accepted",
+   "last_ts": 1795486240.0,
+   "have": true
+  },
+  {
+   "slug": "count-apples-and-oranges",
+   "num": 1715,
+   "title": "Count Apples and Oranges",
+   "diff": "M",
+   "premium": 1,
+   "role": "primary",
+   "tier": "practice",
+   "cue": "Every box counts, and only some boxes hold a chest whose contents are added on top.",
+   "trap": "An inner join drops the boxes without a chest; with an outer join, adding the NULL chest count makes that box's whole contribution NULL unless it is defaulted to 0.",
+   "status": "failed",
+   "last_ts": 1795339360.0,
+   "have": true
+  },
+  {
+   "slug": "calculate-product-final-price",
+   "num": 3293,
+   "title": "Calculate Product Final Price",
+   "diff": "M",
+   "premium": 1,
+   "role": "primary",
+   "tier": "practice",
+   "cue": "Every product must appear, and one whose category has no discount keeps its price.",
+   "trap": "An inner join drops undiscounted products, and an unmatched discount is NULL, which turns the computed price into NULL.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "employee-bonus",
+   "num": 577,
+   "title": "Employee Bonus",
+   "diff": "E",
+   "premium": 0,
+   "role": "primary",
+   "tier": "practice",
+   "cue": "Employees with no bonus row at all must be listed next to those whose bonus is under a threshold.",
+   "trap": "Testing bonus < 1000 after the join discards the employees whose bonus is NULL because they have no bonus row.",
+   "status": "accepted",
+   "last_ts": 1795045600.0,
+   "have": true
+  },
+  {
+   "slug": "products-worth-over-invoices",
+   "num": 1677,
+   "title": "Product's Worth Over Invoices",
+   "diff": "E",
+   "premium": 1,
+   "role": "primary",
+   "tier": "practice",
+   "cue": "Totals are wanted for all products, including any that have no invoices.",
+   "trap": "An inner join drops products without invoices, and with an outer join their sums come out NULL unless defaulted to 0.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "calculate-the-influence-of-each-salesperson",
+   "num": 2372,
+   "title": "Calculate the Influence of Each Salesperson",
+   "diff": "M",
+   "premium": 1,
+   "role": "primary",
+   "tier": "practice",
+   "cue": "Every salesperson must appear, and the statement says one with no customers has a total of 0.",
+   "trap": "The path to the sales has two hops, and making either hop drop unmatched rows removes salespeople with no customers or with customers who bought nothing; their sum is NULL unless replaced by 0.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "total-traveled-distance",
+   "num": 2837,
+   "title": "Total Traveled Distance",
+   "diff": "E",
+   "premium": 1,
+   "role": "primary",
+   "tier": "practice",
+   "cue": "Every user must be listed, and the statement says a user with no rides has distance 0.",
+   "trap": "A plain join drops users with no rides, and their sum prints NULL unless replaced by 0.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "top-travellers",
+   "num": 1407,
+   "title": "Top Travellers",
+   "diff": "E",
+   "premium": 0,
+   "role": "primary",
+   "tier": "practice",
+   "cue": "Every user must be reported with a total distance, and a user with no rides shows 0.",
+   "trap": "Users with no rides vanish under an inner join or show NULL instead of 0, and grouping by name alone merges two users who share a name.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "flight-occupancy-and-waitlist-analysis",
+   "num": 2783,
+   "title": "Flight Occupancy and Waitlist Analysis",
+   "diff": "M",
+   "premium": 1,
+   "role": "primary",
+   "tier": "practice",
+   "cue": "Every flight gets a row with two counts derived from how many passengers booked it against its capacity, including a flight nobody booked.",
+   "trap": "A flight with no passengers disappears or is counted as 1 when rows are counted, and bookings minus capacity goes negative for a flight that is not full.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "the-category-of-each-member-in-the-store",
+   "num": 2051,
+   "title": "The Category of Each Member in the Store",
+   "diff": "M",
+   "premium": 1,
+   "role": "primary",
+   "tier": "practice",
+   "cue": "Every member gets a label, including members with no visits at all, and the label depends on purchases per visit.",
+   "trap": "A member with no visits has an undefined rate and falls into the lowest tier unless that case is tested first, and counting whole rows treats the padded row as a visit.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "count-student-number-in-departments",
+   "num": 580,
+   "title": "Count Student Number in Departments",
+   "diff": "M",
+   "premium": 1,
+   "role": "primary",
+   "tier": "cold",
+   "cue": "Every department must appear with its student count, even those with no students.",
+   "trap": "Counting rows after the outer join counts the NULL-padded row, so an empty department shows 1 instead of 0.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "unpopular-books",
+   "num": 1098,
+   "title": "Unpopular Books",
+   "diff": "M",
+   "premium": 1,
+   "role": "primary",
+   "tier": "cold",
+   "cue": "Books with fewer than ten copies sold in a period, which includes books with no sales at all in that period.",
+   "trap": "Filtering the order date after the join removes the books with no orders in the last year, and a sum over no orders is NULL, which fails the '< 10' test.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "market-analysis-i",
+   "num": 1158,
+   "title": "Market Analysis I",
+   "diff": "M",
+   "premium": 0,
+   "role": "primary",
+   "tier": "cold",
+   "cue": "Every user must appear with a count for one year, including users whose count is 0.",
+   "trap": "Putting the 2019 test in WHERE removes users with no 2019 orders, and counting rows instead of an order column reports 1 for them.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "number-of-comments-per-post",
+   "num": 1241,
+   "title": "Number of Comments per Post",
+   "diff": "E",
+   "premium": 1,
+   "role": "primary",
+   "tier": "cold",
+   "cue": "Every post must be listed with its number of comments, including posts with none, and posts and comments are rows of the same table.",
+   "trap": "Duplicate post and comment rows inflate the count unless distinct comments are counted, and posts with no comments disappear under an inner join.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "npv-queries",
+   "num": 1421,
+   "title": "NPV Queries",
+   "diff": "E",
+   "premium": 1,
+   "role": "primary",
+   "tier": "cold",
+   "cue": "Every row of the queries table must be answered, with 0 when the value table has no entry for that id and year.",
+   "trap": "Matching on id without the year pairs a query with every year of that id, and a missing entry prints NULL instead of 0.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "number-of-times-a-driver-was-a-passenger",
+   "num": 2238,
+   "title": "Number of Times a Driver Was a Passenger",
+   "diff": "M",
+   "premium": 1,
+   "role": "primary",
+   "tier": "cold",
+   "cue": "Every driver must be listed with a count, including a driver who was never a passenger, who shows 0.",
+   "trap": "Joining the rides to themselves without first reducing drivers to one row each multiplies the count by the driver's own number of rides, and counting rows gives 1 instead of 0 for a driver with no match.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "employees-with-deductions",
+   "num": 2394,
+   "title": "Employees With Deductions",
+   "diff": "M",
+   "premium": 1,
+   "role": "primary",
+   "tier": "cold",
+   "cue": "An employee with no work sessions at all must still be reported as short of hours.",
+   "trap": "Employees with no log rows disappear in a plain join, and each session's minutes must be rounded up from seconds, not truncated.",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "students-and-examinations",
+   "num": 1280,
+   "title": "Students and Examinations",
+   "diff": "E",
+   "premium": 0,
+   "role": "requires",
+   "tier": "learn",
+   "cue": "",
+   "trap": "",
+   "status": "failed",
+   "last_ts": 1795762720.0,
+   "have": true
+  },
+  {
+   "slug": "count-salary-categories",
+   "num": 1907,
+   "title": "Count Salary Categories",
+   "diff": "M",
+   "premium": 0,
+   "role": "requires",
+   "tier": "learn",
+   "cue": "",
+   "trap": "",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  },
+  {
+   "slug": "create-a-session-bar-chart",
+   "num": 1435,
+   "title": "Create a Session Bar Chart",
+   "diff": "E",
+   "premium": 1,
+   "role": "requires",
+   "tier": "practice",
+   "cue": "",
+   "trap": "",
+   "status": "unseen",
+   "last_ts": 0,
+   "have": true
+  }
+ ],
+ "evidence": [
+  {
+   "attempt_id": 40,
+   "ts": 1795762720.0,
+   "slug": "students-and-examinations",
+   "signal": -0.4,
+   "reason": "suspect"
+  },
+  {
+   "attempt_id": 39,
+   "ts": 1795633120.0,
+   "slug": "combine-two-tables",
+   "signal": 1.0,
+   "reason": "primary_pass"
+  },
+  {
+   "attempt_id": 38,
+   "ts": 1795486240.0,
+   "slug": "replace-employee-id-with-the-unique-identifier",
+   "signal": 1.0,
+   "reason": "primary_pass"
+  },
+  {
+   "attempt_id": 37,
+   "ts": 1795339360.0,
+   "slug": "count-apples-and-oranges",
+   "signal": -1.0,
+   "reason": "confirmed"
+  },
+  {
+   "attempt_id": 36,
+   "ts": 1795045600.0,
+   "slug": "employee-bonus",
+   "signal": 1.0,
+   "reason": "primary_pass"
+  }
+ ]
+}
