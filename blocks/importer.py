@@ -298,8 +298,28 @@ def sync_track(con: sqlite3.Connection, track: str, limit: int = 0, client=leetc
     return out
 
 
+def import_asks(con: sqlite3.Connection) -> dict:
+    """Each stored problem's share of six-month interview asks and whether the owner's study plan lists it, from the
+    lc app's database (read through a private copy, so it is left byte for byte alone). Problems the lc app does not
+    know keep 0. Repeatable. Returns {track: problems updated}."""
+    path = config.LC_REPO / "data" / "lc.db"
+    if not path.is_file():
+        return {}
+    with _open_readonly(path) as lc:
+        if not lc.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'problems'").fetchone():
+            return {}                                     # an lc database from before it kept problem asks
+        found = lc.execute("SELECT track, slug, w6, in_plan FROM problems WHERE track IN ('sql', 'dsa')").fetchall()
+    out: dict[str, int] = {}
+    with con:
+        for r in found:
+            n = con.execute("UPDATE problem SET asks = ?, planned = ? WHERE slug = ? AND track = ?",
+                            (float(r["w6"] or 0), int(bool(r["in_plan"])), r["slug"], r["track"])).rowcount
+            out[r["track"]] = out.get(r["track"], 0) + n
+    return out
+
+
 def import_all(con: sqlite3.Connection) -> dict:
     """Everything the lc app has, in dependency order: problems from its cache, the test bank, your solution files,
     your history. Each step is repeatable. Returns each step's counts."""
-    return {"lc_cache": import_lc_cache(con), "testbank": import_testbank(con), "solutions": import_solutions(con),
-            "history": import_history(con)}
+    return {"lc_cache": import_lc_cache(con), "asks": import_asks(con), "testbank": import_testbank(con),
+            "solutions": import_solutions(con), "history": import_history(con)}

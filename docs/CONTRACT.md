@@ -240,7 +240,8 @@ Both messages are stored in `chat`.
 
 `GET /` → `blocks/static/index.html`, a single page. Client-side routes by hash:
 `#/sql` (the map of a track), `#/sql/b/S3.2` (map with a block open), `#/p/<slug>` (the workspace for a problem),
-`#/sql/t/12` (map with trace 12 lit). Static files are served under `/static/`.
+`#/sql/t/12` (map with trace 12 lit), `#/sql/roadmap` and `#/sql/roadmap/m2` (the roadmap to the next goal or to
+m2, section 10), `#/sql/path` and `#/sql/path/m2` (the same path drawn on the map). Static files are served under `/static/`.
 
 ## 5. Design decisions already made
 
@@ -353,3 +354,44 @@ on LeetCode; the 7 that do not (534, 1076, 1543, 2082, 2253, 2494, 2893) stay My
   run gets a fresh schema that is dropped afterwards, a statement timeout, and no access to anything else.
   Tables are created from the problem's `meta.database_schema` (MySQL type names mapped to PostgreSQL types).
   MySQL code keeps running through `sqlrun.py` (the SQLite translation).
+
+## 10. Roadmaps (added 2026-11-27)
+
+A roadmap is the recommended path through a track to a goal (a milestone): one stage per milestone up to the goal;
+inside a stage the blocks in learning order, from the most fundamental up (by depth, then chapter by chapter, then
+the curriculum's own order inside a chapter; a block always comes after everything it needs); per block its learn
+problems and its most-asked practice problems; per stage a blind checkpoint of cold problems listed without their
+blocks. Built by `blocks/roadmap.py` (`roadmap(con, track, goal=None, personal=True)`, `to_markdown(con, track)`);
+generic Markdown in `docs/roadmaps/<track>.md` (`uv run python -m blocks roadmap <track> --md`).
+
+`GET /api/roadmap?track=sql&goal=m2&personal=1` (`goal` optional: default the next milestone not reached, or the
+last; `personal=0` leaves out every personal field) →
+```json
+{"track": {"id": "sql", "name": "SQL", "goal": "…", "lang": "postgresql"},
+ "goal": "m2",
+ "goals": [{"id": "m1", "name": "Fundamentals", "bar": "…", "reached": false}],
+ "personal": true,
+ "stages": [{"milestone": {"id": "m1", "name": "Fundamentals", "description": "…", "bar": "…", "pos": 0, "reached": false},
+             "blocks": [{"step": 1, "id": "sql:S1.1", "code": "S1.1", "short": "Row filter", "name": "…",
+                         "chapter": "1", "chapter_name": "…", "level": 0, "effort": 1, "weight": 0.93,
+                         "what": "the definition's first sentence", "needs": ["S1.0"],
+                         "problems": {"learn": [{"slug": "…", "num": 1757, "title": "…", "diff": "E", "premium": 0,
+                                                 "asks": 0.0123, "status": "accepted"}],
+                                      "practice": [], "total": 8, "cold_held_back": 3},
+                         "minutes": 55, "state": "shaky", "p": 0.61, "open": true}],
+             "checkpoint": [{"slug": "…", "num": 1241, "title": "…", "diff": "E", "premium": 0, "asks": 0.0, "status": "unseen"}],
+             "minutes": 700, "solid": 3, "total": 10}],
+ "next": {"block_id": "sql:S1.1", "code": "S1.1", "short": "Row filter", "step": 1, "slug": "…", "why": "…"},
+ "totals": {"blocks": 34, "problems": 118, "minutes": 3060, "solid": 6}}
+```
+`status` is `accepted | failed | unseen` (latest counted attempt). Each recommended problem has `pool`: `learn`,
+`practice`, or `unseen` (practice topped up from the block's most-asked unseen problems when it has fewer than three
+practice problems; at least two unseen problems always stay held back, and the checkpoint draws only from those).
+A block is `done` when it is solid or every problem recommended for it is solved; `next` is the first block on the
+path not done (`next.slug` its first unsolved recommended problem, `next.pool` that problem's pool); `review` lists
+the codes of weak blocks before `next`; `totals.done` counts done blocks. `state`, `p`, `open`, `done`, `status`,
+`reached`, `solid`, `review` and `next` are personal fields. `minutes` are rough estimates (Easy 15, Medium 30, Hard 45, plus 10 minutes
+of reading per block). 404 for an unknown track or goal; 400 without a track.
+
+Problem rows now carry `asks` (share of six-month interview asks, from the lc app) and `planned` (in the owner's lc
+plan): `importer.import_asks` fills them; `blocks history` and `blocks init` run it.

@@ -1,7 +1,7 @@
 /* graph-dom.js: the SVG of the node graph. Construction only: graph.js moves these elements and sets their classes;
  * app.css ("node graph") decides what each class looks like.
  *
- *   skeleton() -> {root, world, gHulls, gGuides, gEdges, gTrace, gNodes}     the layers, bottom to top
+ *   skeleton() -> {root, world, gHulls, gGuides, gEdges, gRoute, gTrace, gNodes}     the layers, bottom to top
  *   buildNodes(model, graph, matches) -> Map(node id -> {g, lab, badge, glyph, where, glyphed})
  *   buildEdges(model) -> Map(link key -> path)       needs and chains drawn last, on top
  *   buildHulls(model) -> [{group, g, box, lab}]      one rounded box per block (proposition level)
@@ -30,14 +30,15 @@ export function skeleton() {
   const gHulls = svg('g.ghulls');
   const gGuides = svg('g.gguides', { 'aria-hidden': 'true' });
   const gEdges = svg('g.gedges', { 'aria-hidden': 'true' });
+  const gRoute = svg('g.groute', { 'aria-hidden': 'true' });       // a roadmap's path (graph-route.js)
   const gTrace = svg('g.gtrace', { 'aria-hidden': 'true' });
   const gNodes = svg('g.gnodes', { role: 'listbox' });
-  const world = svg('g.gworld', gHulls, gGuides, gEdges, gTrace, gNodes);
+  const world = svg('g.gworld', gHulls, gGuides, gEdges, gRoute, gTrace, gNodes);
   const root = svg('svg.graph', { dataset: { level: 'blocks' } },
     svg('defs', marker('g-arr'), marker('g-arr-hi'),
       svg('radialGradient', { id: 'g-glow' }, svg('stop', { offset: '30%' }), svg('stop', { offset: '100%' }))),
     world);
-  return { root, world, gHulls, gGuides, gEdges, gTrace, gNodes };
+  return { root, world, gHulls, gGuides, gEdges, gRoute, gTrace, gNodes };
 }
 
 export function nodeClass(n, matched) {

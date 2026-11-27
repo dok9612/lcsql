@@ -103,6 +103,22 @@ the earliest milestone that needs it, and its prerequisites are never in a later
 shows each milestone's progress; click one to focus the map on it. The map can be coloured and arranged by
 milestone, and "what should I do next" prefers open blocks of the earliest milestone not reached.
 
+## Roadmaps
+
+For each goal (milestone) there is a recommended path from the most fundamental block up to it:
+[`docs/roadmaps/sql.md`](docs/roadmaps/sql.md) and [`docs/roadmaps/dsa.md`](docs/roadmaps/dsa.md). The path to a
+goal is every stage up to it. Inside a stage the blocks go from the most fundamental up (by depth, then chapter by
+chapter; a block always comes after everything it needs), each with its learn problems and its most-asked practice
+problems, and the stage ends with a blind checkpoint: unseen problems listed without their blocks, the milestone's
+test. In the app the **Roadmap** view shows the same path with your progress, marks where you are, and opens the
+next problem; **Show on map** draws the path on the graph.
+
+```sh
+uv run python -m blocks roadmap dsa              # your path to the next goal, with progress
+uv run python -m blocks roadmap sql --goal m4    # the path to another goal
+uv run python -m blocks roadmap sql --md         # regenerate docs/roadmaps/sql.md
+```
+
 ## AI
 
 The chat and the pinpoint step use the first available of: the Claude Code CLI (your login, no key), the Codex

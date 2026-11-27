@@ -1,7 +1,9 @@
 /* map.js: the map of blocks. Blocks are buttons laid out by layout.js, edges are SVG paths under them.
  * Pan by dragging or two-finger scroll, zoom by pinch / ctrl+wheel; createMap() returns the controls.
  * On a track with milestones each block carries a small tag (a swatch of the milestone's colour and its id), and
- * setMilestoneFocus(id) steps back every block outside that milestone.
+ * setMilestoneFocus(id) steps back every block outside that milestone. setRoute(route, {frame, inset}) draws a
+ * roadmap's path lightly (route as in graph-route.js): each block on it carries its step in its badge, the rest
+ * steps back, the "you are here" block is ringed.
  */
 import { el, svg, STATE, milestoneColour } from './ui.js';
 import { computeLayout, edgePaths, bestCapacity, BW, BH } from './layout.js';
@@ -50,6 +52,7 @@ export function createMap(viewport, hooks = {}) {
   let hover = null;
   let roving = null;
   let trace = null;
+  let route = null;                        // a roadmap's path: {steps: [{id, step, done}], here}
   let needsOnly = false;
   let lit = [];
   let msFocus = null;                      // milestone id: the blocks outside it step back
@@ -97,13 +100,14 @@ export function createMap(viewport, hooks = {}) {
     const { w, h } = size();
     const b = (ids && boundsOf(ids)) || { x0: 0, y0: 0, x1: layout.width, y1: layout.height };
     const left = inset.left ?? 0;
+    const top = inset.top ?? 0;            // a bar floating over the map
     const bottom = inset.bottom ?? 44;     // the floating tools
     const bw = b.x1 - b.x0 + (ids ? 120 : 0);
     const bh = b.y1 - b.y0 + (ids ? 120 : 0);
-    const k = Math.min((w - left - pad * 2) / bw, (h - bottom - pad * 2) / bh, maxK);
+    const k = Math.min((w - left - pad * 2) / bw, (h - top - bottom - pad * 2) / bh, maxK);
     const cx = (b.x0 + b.x1) / 2;
     const cy = (b.y0 + b.y1) / 2;
-    setView({ k, x: left + (w - left) / 2 - cx * k, y: (h - bottom) / 2 - cy * k }, { glide });
+    setView({ k, x: left + (w - left) / 2 - cx * k, y: top + (h - top - bottom) / 2 - cy * k }, { glide });
     auto = !ids;
   }
 
@@ -225,7 +229,7 @@ export function createMap(viewport, hooks = {}) {
       for (const b of graph.blocks) fillBlock(nodes.get(b.id), b);
       if (selected) nodes.get(selected)?.setAttribute('aria-selected', 'true');
       paint();
-      if (trace) drawTrace();
+      decorate();
       applyFocus();
       return;
     }
@@ -235,6 +239,7 @@ export function createMap(viewport, hooks = {}) {
     trace = null;
     world.classList.remove('tracing');
     build();
+    decorate();
     const saved = views.get(graph.track.id);
     if (saved) { setView(saved); auto = saved.auto; } else fit(null, { glide: false });
     setRoving(selected ?? [...open][0] ?? graph.blocks[0]?.id ?? null);
@@ -263,7 +268,7 @@ export function createMap(viewport, hooks = {}) {
     for (const node of lit) node.classList.remove('hl');
     lit = [];
     const id = hover ?? selected;
-    const on = !!id && !trace && nodes.has(id);
+    const on = !!id && !trace && !route && nodes.has(id);
     world.classList.toggle('dim', on);
     world.classList.toggle('needs-only', needsOnly);
     if (!on) return;
@@ -356,12 +361,46 @@ export function createMap(viewport, hooks = {}) {
   function setTrace(data, { ai = null, frame = false, inset } = {}) {
     trace = data ? { data, ai } : null;
     if (!layout) return;
-    drawTrace();
+    decorate();
     paint();
     if (data && frame) {
       const ids = new Set([data.origin, ...data.suspects.flatMap((s) => s.path ?? [s.block_id])]);
       fit([...ids], { maxK: 1, inset });
     }
+  }
+
+  /* ── a roadmap's path: badges only (the step), the rest steps back, "you are here" ringed ── */
+
+  function drawRoute() {
+    for (const node of nodes.values()) {
+      node.classList.remove('on-route', 'route-done', 'route-here');
+      node.removeAttribute('aria-description');
+    }
+    world.classList.toggle('routed', !!route);
+    if (!route) return;
+    for (const s of route.steps) {
+      const node = nodes.get(s.id);
+      if (!node) continue;
+      node.classList.add('on-route');
+      node.classList.toggle('route-done', !!s.done);
+      node.lastChild.textContent = String(s.step);
+      node.setAttribute('aria-description', s.id === route.here ? `Step ${s.step} of the path: you are here` : `Step ${s.step} of the path${s.done ? ', done' : ''}`);
+    }
+    nodes.get(route.here)?.classList.add('route-here');
+  }
+
+  /** The trace, then the path (the trace clears every badge first). */
+  function decorate() {
+    drawTrace();
+    drawRoute();
+  }
+
+  function setRoute(data, { frame = false, inset } = {}) {
+    route = data ?? null;
+    if (!layout) return;
+    decorate();
+    paint();
+    if (route && frame && route.steps.length) fit(route.steps.map((s) => s.id), { maxK: 1, inset });
   }
 
   function emphasize(suspectId) {
@@ -539,7 +578,7 @@ export function createMap(viewport, hooks = {}) {
       if (selected) nodes.get(selected)?.setAttribute('aria-selected', 'true');
       setRoving(selected ?? roving);
       paint();
-      if (trace) drawTrace();
+      decorate();
       applyFocus();
       fit(null, { glide: false });
     }, 220);
@@ -549,6 +588,7 @@ export function createMap(viewport, hooks = {}) {
     setGraph,
     setSelected,
     setTrace,
+    setRoute,
     emphasize,
     fit: () => fit(null),
     fitTo: (ids, opts) => fit(ids, opts),

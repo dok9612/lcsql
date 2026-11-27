@@ -1,4 +1,5 @@
-"""The map over HTTP: /api/tracks, /api/graph, /api/props, /api/block/{id}, /api/trace/{id} and its confirm.
+"""The map over HTTP: /api/tracks, /api/graph, /api/props, /api/block/{id}, /api/trace/{id} and its confirm, and
+/api/roadmap (built in blocks/roadmap.py; docs/CONTRACT.md, section 10).
 
 Payloads are built in blocks/engine.py (docs/CONTRACT.md, section 4 "Graph", and section 8 for the milestone
 fields of /api/tracks, /api/graph and /api/block/{id}). Each request opens its own connection and closes it.
@@ -11,7 +12,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from .. import db, engine
+from .. import db, engine, roadmap
 
 
 def _answer(build: Callable, *args) -> JSONResponse:
@@ -62,10 +63,19 @@ async def confirm(request: Request) -> JSONResponse:
     return _answer(engine.confirm_trace, request.path_params["id"], block_id)
 
 
+async def roadmap_route(request: Request) -> JSONResponse:
+    track = request.query_params.get("track")
+    if not track:
+        return JSONResponse({"error": "Say which track: /api/roadmap?track=sql&goal=m2"}, status_code=400)
+    personal = request.query_params.get("personal", "1") != "0"
+    return _answer(roadmap.roadmap, track, request.query_params.get("goal") or None, personal)
+
+
 routes = [
     Route("/api/tracks", tracks),
     Route("/api/graph", graph),
     Route("/api/props", props),
+    Route("/api/roadmap", roadmap_route),
     Route("/api/block/{id}", block),
     Route("/api/trace/{id:int}", trace),
     Route("/api/trace/{id:int}/confirm", confirm, methods=["POST"]),

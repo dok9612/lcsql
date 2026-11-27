@@ -21,7 +21,7 @@
    "code": "S3.2",
    "short": "Keep every entity",
    "name": "Population-preserving LEFT JOIN: keep every entity, count its matches",
-   "state": "shaky",
+   "state": "solid",
    "score": 0.44,
    "relation": 0.31,
    "weakness": 0.38,

@@ -5,8 +5,8 @@
  "chapter": "3",
  "chapter_name": "Joins and missing matches",
  "milestone": {
-  "id": "m2",
-  "name": "Screening"
+  "id": "m1",
+  "name": "Fundamentals"
  },
  "name": "Population-preserving LEFT JOIN: keep every entity, count its matches",
  "short": "Keep every entity",
@@ -28,11 +28,11 @@
  "effort": 3,
  "weight": 1.0,
  "mastery": {
-  "state": "shaky",
-  "p": 0.72,
-  "n_pass": 3,
-  "n_fail": 2,
-  "last_ts": 1794452358.4
+  "state": "solid",
+  "p": 0.95,
+  "n_pass": 5,
+  "n_fail": 1,
+  "last_ts": 1795050303.7
  },
  "props": [
   {
@@ -251,14 +251,14 @@
    "code": "S3.4",
    "short": "Has a match",
    "score": 0.06,
-   "state": "solid"
+   "state": "unseen"
   },
   {
    "id": "sql:S3.5",
    "code": "S3.5",
    "short": "All combinations",
    "score": 0.04,
-   "state": "weak"
+   "state": "solid"
   }
  ],
  "problems": [

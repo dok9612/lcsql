@@ -41,12 +41,14 @@
         <div class="graph-viewport" id="graph"></div>
         <div class="map-viewport" id="map" hidden></div>
         <aside class="trace-card" id="trace-card" aria-label="Trace" hidden></aside>
+        <div class="path-bar" id="path-bar" role="group" aria-label="The roadmap’s path on the map" hidden></div>
         <div class="ms-focusbar" id="ms-focusbar" role="group" aria-label="Milestone focus" hidden></div>
         <div class="map-msg" id="map-msg" hidden></div>
         <div class="map-tools" id="map-tools">
           <div class="group" role="group" aria-label="View">
             <button class="btn" type="button" id="view-graph" aria-pressed="true" title="Nodes and links, held by physics: drag them">Graph</button>
             <button class="btn" type="button" id="view-blocks" aria-pressed="false" title="Blocks as rectangles in rows by level">Blocks</button>
+            <button class="btn" type="button" id="view-roadmap" title="The recommended path to a goal, step by step">Roadmap</button>
           </div>
           <div class="group" role="group" aria-label="Zoom">
             <button class="btn" type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
@@ -61,6 +63,7 @@
         </div>
       </section>
       <section class="work-view" id="work-view" aria-label="Workspace" hidden></section>
+      <section class="roadmap-view" id="roadmap-view" aria-label="Roadmap" hidden></section>
     </main>
 
     <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0"></div>
@@ -96,6 +99,11 @@
       <dt><span class="lg-dot lg-m gray pinned"></span></dt><dd><b>Pinned</b>: a node you dragged stays where you dropped it. Double-click it to release.</dd>
       <dt><span class="lg-dot lg-s gray trap"></span></dt><dd><b>Trap</b> (propositions): a tempting wrong belief, stated as its correction.</dd>
     </dl>
+    <h3>Roadmap on the map</h3>
+    <dl>
+      <dt><span class="lg-step" aria-hidden="true">12</span><span class="lg-step here" aria-hidden="true">13</span></dt>
+      <dd><b>Show on map</b> (Roadmap view): each block on the path carries its step, a thin line runs through the steps, the rest steps back; <b>you are here</b> is ringed, its step filled. <kbd>Esc</kbd> leaves the path.</dd>
+    </dl>
     <h3>Links (used by)</h3>
     <dl>
       <dt><svg width="56" height="10" aria-hidden="true"><path class="edge hl" d="M2 5H48"/><path d="M46 1.5 54 5 46 8.5Z" fill="currentColor"/></svg></dt><dd><b>needs</b>: stuck without it. The arrow points at what uses it.</dd>
@@ -122,7 +130,7 @@
       <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Graph: the nearest linked node that way. Blocks: up and down follow the links, left and right walk the row</span>
       <span><kbd>Enter</kbd></span><span>open the focused node in the side panel</span>
       <span><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></span><span>zoom in, zoom out, fit</span>
-      <span><kbd>Esc</kbd></span><span>close the trace, then the selection, then the milestone focus</span>
+      <span><kbd>Esc</kbd></span><span>close the trace or the path, then the selection, then the milestone focus</span>
     </div>
     <p class="faint" style="margin-top: 12px">Graph: drag a node to move and pin it, drag the background to pan, scroll or pinch to zoom. Blocks: drag or two-finger scroll to pan, pinch or ctrl + scroll to zoom.</p>
   </div>

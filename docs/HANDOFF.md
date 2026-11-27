@@ -435,3 +435,19 @@ the PostgreSQL curriculum; name the PostgreSQL ones `sqlpg-verify-*.json`).
   problems.
 - A teaching mode on top of the propositions (probe → predict → explain → check), as LearnHarness does, is the
   natural next feature.
+
+## 13. Phase 3 (2026-11-27 night): roadmaps per goal
+
+The owner asked for a recommended path per goal for both tracks, from the most fundamentals up to each endpoint.
+- `blocks/roadmap.py`: `roadmap(con, track, goal, personal)` and `to_markdown(con, track)`; CONTRACT §10 has the
+  payload. A roadmap to goal mK has stages m1..mK; inside a stage the blocks are ordered by level, then chapter, then
+  the curriculum's order (so prerequisites always come first); per block up to 2 learn and 3 most-asked practice
+  problems; per stage a blind checkpoint of up to 5 cold problems (one per block, listed without blocks, in a hashed
+  order). Personal fields: block state / p / open, problem status, `next` (the first block on the path that is not
+  solid and its first unsolved problem).
+- Problem rows gained `asks` and `planned` (from the lc app: `importer.import_asks`, run by `blocks history` / `init`).
+- `GET /api/roadmap`; CLI `blocks roadmap <track> [--goal mK] [--md] [--out FILE]`; docs `docs/roadmaps/sql.md`,
+  `docs/roadmaps/dsa.md` (generic, no personal data; regenerate after any curriculum change).
+- Frontend: a Roadmap view (`#/<track>/roadmap[/<goal>]`) with goal tabs, stages, problems with status, "you are
+  here", Continue, checkpoints, and "Show on map" drawing the path on the graph; a "Next step" card on the home panel.
+- Tests: `tests/test_roadmap.py`.

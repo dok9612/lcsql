@@ -110,7 +110,10 @@ CREATE TABLE IF NOT EXISTS problem (
     snippets   TEXT NOT NULL DEFAULT '[]', -- JSON [{langSlug, code}]
     ordered    INTEGER NOT NULL DEFAULT 0, -- SQL: 1 if the statement fixes the row order
     fetched_at REAL NOT NULL DEFAULT 0,
-    source     TEXT NOT NULL DEFAULT ''    -- 'lc-cache' | 'leetcode'
+    source     TEXT NOT NULL DEFAULT '',   -- 'lc-cache' | 'leetcode'
+    asks       REAL NOT NULL DEFAULT 0,    -- share of six-month interview asks (from the lc app's company lists); 0 = none
+    planned    INTEGER NOT NULL DEFAULT 0  -- 1 if the owner's lc study plan lists it
+                                           -- (asks and planned are last on purpose: older databases get them by ALTER TABLE)
 );
 CREATE INDEX IF NOT EXISTS problem_track ON problem (track, num);
 

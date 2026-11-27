@@ -435,7 +435,7 @@ def test_import_all_runs_every_step_and_is_repeatable(con, src):
 
     out = importer.import_all(con)
 
-    assert list(out) == ["lc_cache", "testbank", "solutions", "history"]
+    assert list(out) == ["lc_cache", "asks", "testbank", "solutions", "history"]
     assert out["lc_cache"] == {"dsa": 1}
     assert out["testbank"] == {"problems": 1, "cases": 1, "not_in_problem": 0}
     assert out["solutions"] == {"copied": {"sql": 1}, "exists": 0, "no_header": 0, "not_in_problem": 0}

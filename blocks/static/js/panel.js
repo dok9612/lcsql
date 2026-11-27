@@ -2,12 +2,15 @@
  * nothing is selected. Everything is built with el(): no HTML strings.
  *
  *   ctx: {graph, open: Set, memory: Map (kept between renders), focus: milestone id the map is focused on | null,
- *         onFocus(id): focus the map on that milestone, or leave the focus when it is the one focused}
- * On a track with milestones the block shows its milestone and that milestone's bar; the overview starts with a
- * card for the next milestone (or the one in focus) and lists the open blocks of the earliest unreached one first.
+ *         onFocus(id): focus the map on that milestone, or leave the focus when it is the one focused,
+ *         roadmap: the track's default roadmap, {data: /api/roadmap payload} | {error: sentence} | null (none yet)}
+ * On a track with milestones the block shows its milestone and that milestone's bar; the overview starts with the
+ * next step on the roadmap (its block and problem, and the way to the roadmap), then a card for the next milestone
+ * (or the one in focus), and lists the open blocks of the earliest unreached one first.
  */
 import { el, svg, STATE, stateDot, ago, milestoneInfo, milestoneColour, msTag, msBar } from './ui.js';
 import { chapterHue } from './map.js';
+import { nextProblem } from './roadmap.js';
 
 const KIND = {
   axiom: ['A', 'axiom'],
@@ -279,6 +282,38 @@ function milestoneCard(g, info, open, ctx) {
       : null);
 }
 
+/** The overview's first card: where the default roadmap says you are (its block and its next problem, as links),
+ *  weak blocks before it to review, and the way to the roadmap. */
+function nextCard(g, ctx) {
+  const r = ctx.roadmap;
+  if (!r) return null;
+  const track = g.track.id;
+  const head = (...extra) => el('h3#next-card-h', 'Next step', extra);
+  const open = el('a.nc-open', { href: `#/${track}/roadmap` }, 'Open the roadmap', el('span', { 'aria-hidden': 'true' }, ' →'));
+  const card = (...body) => el('section.sec.next-card', { 'aria-labelledby': 'next-card-h' }, ...body);
+  if (r.error) return card(head(), el('p.faint', `The roadmap could not be loaded: ${r.error}`), open);
+  const d = r.data;
+  const goal = (d.goals ?? []).find((x) => x.id === d.goal);
+  const n = d.next;
+  if (!n) {
+    return card(head(), el('p.nc-done', goal ? `Every block on the path to ${goal.id} ${goal.name} is done.` : 'Every block of the track is done.'), open);
+  }
+  const blocks = d.stages.flatMap((s) => s.blocks);
+  const b = blocks.find((x) => x.id === n.block_id) ?? { id: n.block_id, code: n.code, short: n.short, state: 'unseen' };
+  const p = nextProblem(d);
+  const review = (d.review ?? []).map((code) => blocks.find((x) => x.code === code)).filter(Boolean);
+  return card(
+    head(el('span.n', `step ${n.step} of ${d.totals?.blocks ?? blocks.length}${goal ? ` · to ${goal.id}` : ''}`)),
+    el('div.links', linkRow({ id: b.id, code: b.code, short: b.short, name: b.name, state: b.state }, { showKind: false })),
+    p ? el('div.problems.nc-prob', problemRow(p))
+      : el('p.faint', `${b.code} has no problems to solve: read its propositions.`),
+    p?.pool === 'unseen' ? el('p.faint', 'From the unseen pool: one of the block’s held-back problems.') : null,
+    review.length ? el('p.nc-review', el('span.lab', 'Review'), ' ',
+      review.map((x, i) => [i ? ', ' : null, el('a', { href: `#/${track}/b/${encodeURIComponent(x.code)}`, title: `${x.name}: weak` }, x.code)]),
+      ' (weak, before your step)') : null,
+    open);
+}
+
 /** Nothing selected: the track's goal and the open edge, best first. */
 export function renderOverview(root, ctx) {
   const g = ctx.graph;
@@ -294,6 +329,7 @@ export function renderOverview(root, ctx) {
   const msOf = (b) => (info.pos.has(b.milestone) ? { id: b.milestone, index: info.pos.get(b.milestone) } : null);
   root.replaceChildren(el('article.bp',
     el('header.bp-head', el('div.line1', el('span.code', g.track.id), `${g.blocks.length} blocks`), el('h2', g.track.name)),
+    nextCard(g, ctx),
     milestoneCard(g, info, open, ctx),
     g.track.goal ? section('Goal', null, el('p.goal', g.track.goal)) : null,
     section('Open now', open.length,

@@ -8,11 +8,14 @@ Reads data/blocks.db READ-ONLY and writes blocks/static/fixtures/
     graph-dsa.json     GET /api/graph?track=dsa
     block-sample.json  GET /api/block/sql:S3.2
     trace-sample.json  GET /api/trace/12
-in exactly the shapes of docs/CONTRACT.md sections 4 and 8. The curriculum (blocks, edges, chapters, problem sets) is
-real; the activity is invented (the database has none while the app is being built): about a third of each track's
+    roadmap-sql.json   GET /api/roadmap?track=sql&goal=<the last goal>   (js/fixtures.js cuts it to a nearer goal)
+    roadmap-dsa.json   GET /api/roadmap?track=dsa&goal=<the last goal>
+in exactly the shapes of docs/CONTRACT.md sections 4, 8 and 10. The curriculum (blocks, edges, chapters, problem sets)
+is real; the activity is invented (the database has none while the app is being built): about a third of each track's
 blocks get a mastery state, grown from the bottom so the map has a believable learner's edge, and one failed attempt
-has a trace. Propositions are invented for the sample block only (authoring is in progress). The page uses these files
-only when its URL has ?fixtures=1. Deterministic: the same database gives the same files.
+has a trace. Propositions are invented for the sample block only (authoring is in progress). The roadmaps are
+blocks/roadmap.py's own (personal=0), given the graph's invented states and problem statuses that agree with them.
+The page uses these files only when its URL has ?fixtures=1. Deterministic: the same database gives the same files.
 
 Milestones: a track's own (the `milestone` table and `block.milestone`) when the database has them, else the first
 proposal of scripts/assign_milestones.py for its blocks, so the fixtures always show the milestone UI (the page's
@@ -28,7 +31,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent))
 import assign_milestones  # noqa: E402  (scripts/assign_milestones.py: the first proposal when the database has none)
+from blocks import roadmap as roadmaps  # noqa: E402  (the generic roadmap; it only reads the database)
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "blocks.db"
@@ -74,9 +79,13 @@ FORCED = {
         "sql:S2.2": "shaky", "sql:S7.1": "shaky", "sql:S3.2": "shaky",
         "sql:S6.4": "weak", "sql:S6.1": "weak",
     },
-    "dsa": {},
+    "dsa": {"dsa:D1.0": "solid", "dsa:D1.1": "solid", "dsa:D1.2": "solid", "dsa:D1.4": "solid", "dsa:D1.7": "solid",
+            "dsa:D2.2": "solid", "dsa:D3.1": "weak"},     # the first steps of the path held, then a block to review
 }
 REACHED = {"sql": 1, "dsa": 0}          # how many milestones, from the first, are made entirely solid
+# A weak block whose own recommended problems are all solved (failures elsewhere were traced to it): done on the
+# roadmap, so the path goes on past it, and listed in `review`.
+WEAK_DONE = {"dsa": "dsa:D3.1"}
 SAMPLE_BLOCK = "sql:S3.2"
 TRACE_ID = 12
 TRACE_ORIGIN = "sql:S6.1"
@@ -337,6 +346,62 @@ def trace_sample(con, g):
             "suspects": suspects, "ai": None}
 
 
+def _status(state: str, tier: str, i: int, rng: random.Random) -> str:
+    """An invented status for the i-th recommended problem of a tier, agreeing with the block's invented state."""
+    if state == "solid":
+        return "accepted" if tier == "learn" or rng.random() < 0.55 else "unseen"
+    if state == "shaky":
+        if tier == "learn":
+            return "accepted" if i == 0 else rng.choice(("accepted", "failed", "unseen"))
+        return "accepted" if rng.random() < 0.3 else "unseen"
+    if state == "weak":
+        return "failed" if tier == "learn" and i == 0 else "unseen"
+    return "unseen"
+
+
+def roadmap_fixture(con, track: str, g: dict) -> dict:
+    """The /api/roadmap payload of the whole path (the last goal) with the personal fields: blocks/roadmap.py's
+    generic roadmap, the graph fixture's invented states, problem statuses that agree with them, and `done`, `open`,
+    `reached`, `solid`, `next`, `review` and the totals worked out as blocks/roadmap.py does. (A database without
+    milestones gives one stage, as the server does, whatever milestones the graph fixture was given.)"""
+    full = roadmaps.roadmap(con, track, goal=None, personal=False)        # personal=0: the last goal, the whole path
+    rng = random.Random(f"roadmap-{track}")
+    by_id = {b["id"]: b for b in g["blocks"]}
+    reached = {m["id"]: bool(m["reached"]) for m in g["milestones"]}
+    state = lambda bid: by_id.get(bid, {}).get("state", "unseen")  # noqa: E731
+    for s in full["stages"]:
+        m = s["milestone"]
+        m["reached"] = reached.get(m["id"], False)
+        for b in s["blocks"]:
+            st = state(b["id"])
+            b["state"], b["p"] = st, by_id.get(b["id"], {}).get("p", 0.5)
+            for tier in ("learn", "practice"):
+                for i, p in enumerate(b["problems"][tier]):
+                    p["status"] = "accepted" if b["id"] == WEAK_DONE.get(track) else _status(st, tier, i, rng)
+            rec = b["problems"]["learn"] + b["problems"]["practice"]
+            b["open"] = st != "solid" and all(state(f"{track}:{n}") == "solid" for n in b["needs"])
+            b["done"] = st == "solid" or (bool(rec) and all(p["status"] == "accepted" for p in rec))
+        for p in s["checkpoint"]:
+            p["status"] = "accepted" if m["reached"] else "unseen"
+        s["solid"] = sum(b["state"] == "solid" for b in s["blocks"])
+    for goal in full["goals"]:
+        goal["reached"] = reached.get(goal["id"], False)
+    path = [b for s in full["stages"] for b in s["blocks"]]
+    here = next((b for b in path if not b["done"]), None)
+    full["next"] = None
+    if here:
+        todo = [p for p in here["problems"]["learn"] + here["problems"]["practice"] if p["status"] != "accepted"]
+        full["next"] = {"block_id": here["id"], "code": here["code"], "short": here["short"], "step": here["step"],
+                        "slug": todo[0]["slug"] if todo else None, "pool": todo[0]["pool"] if todo else None,
+                        "why": ("the first block on the path with a recommended problem not solved yet" if todo else
+                                "the first block on the path not done yet; it has no problems: read its propositions")}
+    upto = here["step"] if here else len(path) + 1
+    full["review"] = [b["code"] for b in path if b["step"] < upto and b["state"] == "weak"][:8]
+    full["personal"] = True
+    full["totals"].update(solid=sum(b["state"] == "solid" for b in path), done=sum(b["done"] for b in path))
+    return full
+
+
 def main() -> None:
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)          # read-only: nothing is ever written to the database
     con.row_factory = sqlite3.Row
@@ -361,13 +426,17 @@ def main() -> None:
         for b in g["blocks"]:
             b.pop("pos", None)
     files = {"tracks.json": tracks, "graph-sql.json": graphs["sql"], "graph-dsa.json": graphs["dsa"],
-             "block-sample.json": block_sample(con, graphs["sql"]), "trace-sample.json": trace}
+             "block-sample.json": block_sample(con, graphs["sql"]), "trace-sample.json": trace,
+             "roadmap-sql.json": roadmap_fixture(con, "sql", graphs["sql"]),
+             "roadmap-dsa.json": roadmap_fixture(con, "dsa", graphs["dsa"])}
     for name, payload in files.items():
         (OUT / name).write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n")
         print(f"{name:20} {len(json.dumps(payload)):>8} bytes")
     for t in tracks:
         print(t["id"], t["blocks"], "blocks", len(graphs[t["id"]]["edges"]), "edges", t["states"], "milestones",
               " ".join(f"{m['id']}:{m['solid']}/{m['blocks']}{'+' if m['reached'] else ''}" for m in graphs[t["id"]]["milestones"]))
+        r = files[f"roadmap-{t['id']}.json"]
+        print("  roadmap", r["goal"], r["totals"], "next", (r["next"] or {}).get("code"), "review", r["review"])
 
 
 if __name__ == "__main__":

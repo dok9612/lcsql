@@ -13,6 +13,8 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 # schema.sql declares them too (for a new database); `connect` adds them to an old one. New tables need no entry.
 ADDED_COLUMNS = [
     ("block", "milestone", "TEXT NOT NULL DEFAULT ''"),
+    ("problem", "asks", "REAL NOT NULL DEFAULT 0"),
+    ("problem", "planned", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

@@ -114,7 +114,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-[hidden] { display: none !important; }
+/* hidden="until-found" keeps its own behaviour (the content stays findable; js/roadmap.js collapses stages with it) */
+[hidden]:not([hidden="until-found"]) { display: none !important; }
 
 h1, h2, h3, h4, p, ul, ol, dl, dd, figure, pre { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
@@ -207,6 +208,7 @@ kbd {
   & > i { display: block; float: left; height: 100%; background: var(--st-solid); }
   & > i.bad { background: var(--st-weak); }
   & > i.p { background: var(--st, var(--text-2)); }
+  & > i.done { background: color-mix(in oklab, var(--st-solid) 42%, transparent); }   /* done on a roadmap, not solid yet */
 }
 
 .empty {
@@ -425,6 +427,9 @@ kbd {
   & .lg-sec > h3:first-child { margin-top: var(--sp-3); }
   & .lg-ms { display: grid; grid-template-columns: auto 1fr auto; gap: 5px var(--sp-2); align-items: center; color: var(--text-2);
     margin-bottom: var(--sp-2); & b { color: var(--text); font-weight: 600; } }
+  & .lg-step { display: inline-grid; place-items: center; min-width: 22px; height: 16px; padding: 0 4px; border-radius: 8px;
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: 700 10px/1 var(--font-mono);
+    &.here { background: var(--accent); border-color: var(--accent); color: var(--accent-text); } }
   & .lg-seg { cursor: default; &:hover { background: none; } }
   & .lg-swatches { display: inline-flex; gap: 3px; & i { width: 10px; height: 10px; border-radius: 50%; background: var(--ms-c); } }
 }
@@ -599,11 +604,23 @@ marker path { fill: var(--edge-hi); }
 
 /* milestone focus: what lies outside the chosen milestone steps back. The links that cross into it (what it stands
    on, what it feeds) stay faintly; a hovered or selected block and its neighbours stay; a trace wins. */
-.map-world.ms-focus:not(.tracing) {
+.map-world.ms-focus:not(.tracing, .routed) {
   & .block:not(.ms-in, .hl) { opacity: .2; }
   & .edge:not(.ms-in, .ms-touch, .hl) { opacity: .05; }
   & .edge.ms-touch:not(.hl) { opacity: .3; }
 }
+
+/* a roadmap's path (Show on map), lightly: the step in each block's badge, the rest steps back, "you are here" ringed */
+.map-world.routed {
+  & .block:not(.on-route) { opacity: .22; }
+  & .edge { opacity: .12; }
+}
+.block.on-route .b-badge {
+  display: block; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border-strong), 0 0 0 3px var(--bg);
+}
+.block.route-done .b-badge { color: var(--text-3); }
+.block.route-here { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--accent); z-index: 1; }
+.block.route-here .b-badge { background: var(--accent); color: var(--accent-text); box-shadow: 0 0 0 2px var(--bg); }
 
 /* trace mode */
 .tracing .block:not(.on-path) { opacity: .26; }
@@ -798,6 +815,26 @@ svg.graph {
 .gbadge text { font: 700 10.5px/1 var(--font-mono); fill: var(--accent-text); text-anchor: middle; }
 .gnode.suspect.fade { opacity: .25; }
 
+/* a roadmap's path (Show on map; graph-route.js): off the path steps back, each step carries its number (a done
+   one quieter), a thin line runs through the steps in each stage's milestone colour, "you are here" is ringed */
+.graph.routed .gnode:not(.on-route) { opacity: .13; }
+.graph.routed .gedge { opacity: .05; }
+.groute .route-line {
+  fill: none; stroke: var(--ms-c, var(--accent)); stroke-width: 1.6px; stroke-linejoin: round; stroke-linecap: round;
+  opacity: .78; vector-effect: non-scaling-stroke; pointer-events: none;
+}
+.gnode.on-route .gbadge { display: inline; }
+.gnode.on-route .gbadge rect { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1px; }
+.gnode.on-route .gbadge text { fill: var(--text); }
+.gnode.route-done .gbadge text { fill: var(--text-3); }
+.gnode.route-here .gbadge rect { fill: var(--accent); stroke: var(--bg); stroke-width: 1.5px; }
+.gnode.route-here .gbadge text { fill: var(--accent-text); }
+.gnode.route-here .sus-ring { display: inline; stroke: var(--accent); stroke-width: 3.5px; }
+.gnode.route-here .pulse {
+  stroke: var(--accent); stroke-width: 2px; transform-box: fill-box; transform-origin: center;
+  @media (prefers-reduced-motion: no-preference) { display: inline; opacity: 0; animation: g-pulse 1.5s var(--ease) 3; }
+}
+
 /* hover card */
 .gtip {
   position: fixed; inset: 0 auto auto 0; margin: 0; z-index: 20;
@@ -869,8 +906,11 @@ svg.graph {
   }
 }
 
+.map-stage { container: mapstage / inline-size; }
 .map-readout {
-  position: absolute; right: var(--sp-3); bottom: var(--sp-3); z-index: 5; max-width: min(56%, 620px);
+  position: absolute; right: var(--sp-3); bottom: var(--sp-3); z-index: 5;
+  max-width: min(calc(100% - 476px), 620px);          /* beside the floating tools, never over them */
+  @container mapstage (width < 780px) { bottom: 54px; max-width: calc(100% - 24px); }
   padding: 5px var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius);
   background: color-mix(in oklab, var(--surface) 94%, transparent); box-shadow: var(--shadow-1);
   font-size: var(--fs-sm); color: var(--text-2); pointer-events: none;
@@ -890,6 +930,25 @@ svg.graph {
   & .mf-name b { color: var(--text); font-weight: 650; }
   & .mf-n { font: var(--fs-xs)/1 var(--font-mono); color: var(--text-3); }
   & .btn { border-radius: 999px; }
+}
+
+/* a roadmap's path on the map: the way back to the roadmap, which goal, where you are, the way out */
+.path-bar {
+  position: absolute; left: var(--sp-3); top: var(--sp-3); z-index: 6; max-width: calc(100% - 24px);
+  display: flex; align-items: center; gap: var(--sp-2); padding: 3px;
+  border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-2);
+  font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap;
+  & .btn { border-radius: 999px; }
+  & .pb-what { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+  & .pb-what b { color: var(--text); font-weight: 650; overflow: hidden; text-overflow: ellipsis; }
+  & .pb-n { color: var(--text-3); }
+  & .pb-here {
+    display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 9px; border: 0; border-radius: 999px;
+    background: none; color: var(--text-2); cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--accent);
+    & b { color: var(--text); }
+    &:hover { background: var(--accent-soft); color: var(--text); }
+  }
+  & .rm-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 }
 
 .map-msg { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: var(--sp-3);
@@ -947,6 +1006,206 @@ svg.graph {
   }
 }
 
+/* ───────────────────────── roadmap (js/roadmap.js) ───────────────────────── */
+
+.roadmap-view {
+  position: relative;                /* the containing block of what is positioned inside (.sr-only): it scrolls too */
+  overflow: auto; overscroll-behavior: contain; background: var(--bg); scrollbar-gutter: stable;
+  overflow-anchor: none;             /* js/roadmap.js keeps the view in place itself while stages above are built */
+  container: roadmap / inline-size;
+}
+.rm-in { width: min(100%, 960px); margin-inline: auto; padding-inline: var(--sp-5); }
+
+/* the header stays while the path scrolls: the view switch, the goals, Show on map; then the title and the summary */
+.rm-top {
+  position: sticky; top: 0; z-index: 4;
+  background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-1);
+  & > .rm-in { display: grid; gap: 6px; padding-block: var(--sp-2); }
+}
+.rm-row { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.rm-row > .btn, .rm-switch { flex: none; }
+.rm-grow { flex: 1 0 0; }
+.rm-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-3); min-width: 0; }
+.rm-title { font-size: var(--fs-md); font-weight: 700; white-space: nowrap; &:focus:not(:focus-visible) { outline: none; } }
+.rm-switch {
+  display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); overflow: hidden;
+  & .btn { border: 0; border-radius: 0; min-height: 28px; }
+  & .btn + .btn { border-left: 1px solid var(--border); }
+  & .btn:focus-visible { outline-offset: -2px; }
+  /* not colour alone: the current view is also underlined */
+  & .btn[aria-pressed="true"] { text-decoration: underline 2px var(--accent); text-underline-offset: 5px; cursor: default; }
+}
+
+/* the goals as tabs: one row (it scrolls when narrow); the current one underlined, never by colour alone */
+.rm-goals { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.rm-goal {
+  position: relative; flex: none; display: grid; gap: 2px; min-width: 104px; padding: 4px 10px 6px;
+  border-radius: var(--radius) var(--radius) 0 0; color: var(--text-2);
+  &:hover { background: var(--surface-3); color: var(--text); text-decoration: none; }
+  &:focus-visible { outline-offset: -2px; }
+  & .rm-g1 { display: flex; align-items: center; gap: 6px; min-height: 14px; font-size: var(--fs-xs); white-space: nowrap; }
+  & .rm-g2 { font-size: var(--fs-md); font-weight: 600; white-space: nowrap; }
+  & .rm-greached { color: var(--st-solid); font-weight: 650; }
+  & .rm-gnext { color: var(--accent); font-weight: 650; }
+  &[aria-current="page"] {
+    color: var(--text);
+    &::after { content: ""; position: absolute; inset: auto 6px -1px; border-block-end: 3px solid var(--accent); }
+  }
+}
+
+.rm-row2 { font-size: var(--fs-sm); color: var(--text-2); column-gap: 10px; }
+.rm-sum {
+  display: contents;                 /* its parts wrap as parts of the row, beside the title */
+  & b { color: var(--text); font-variant-numeric: tabular-nums; }
+  & .rm-meter { width: 80px; height: 5px; border-radius: 3px; }
+  & .rm-done { color: var(--st-solid); font-weight: 600; }
+}
+.rm-herelink {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 var(--sp-2) 0 7px;
+  border: 0; border-radius: 999px; background: none; color: var(--text-2); cursor: pointer; font: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  &:hover { background: var(--accent-soft); color: var(--text); }
+}
+.rm-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.rm-review {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  & .rm-rlab { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--st-weak); }
+  & .rm-rcode {
+    min-height: 22px; padding: 0 6px; border: 1px dashed var(--st-weak); border-radius: var(--radius-sm); background: var(--st-weak-bg);
+    color: var(--text); font: 700 var(--fs-xs)/1 var(--font-mono); cursor: pointer;
+    &:hover { border-style: solid; }
+  }
+}
+
+.rm-body {
+  display: grid; gap: var(--sp-4); align-content: start; padding-block: var(--sp-4) var(--sp-6);
+  transition: opacity var(--dur) var(--ease);
+  &.loading { opacity: .55; }
+}
+.rm-msg { display: grid; justify-items: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-4); text-align: center; color: var(--text-2);
+  & p { max-width: 60ch; text-wrap: pretty; } }
+.rm-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: center; }
+.rm-note { font-size: var(--fs-sm); color: var(--text-3); }
+
+/* a stage: its milestone's colour on the edge; the heading is the toggle (marker right before the label) */
+.rm-stage {
+  border: 1px solid var(--border); border-left: 3px solid var(--ms-c, var(--accent)); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: var(--shadow-1);
+}
+.rm-shead { display: grid; gap: 4px; padding: var(--sp-3) var(--sp-4); }
+.rm-shead h3 { font-size: var(--fs-lg); font-weight: 650; line-height: 1.3; }
+.rm-toggle {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); width: 100%; padding: 2px 0;
+  border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-sm);
+  & .rm-kicker { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+  & .ms-tag { font-size: var(--fs-sm); }
+  & .rm-reached { font-size: var(--fs-sm); font-weight: 650; color: var(--st-solid); }
+  & .rm-isgoal { font-size: var(--fs-xs); font-weight: 650; color: var(--text-2); border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 7px; }
+  &:hover .rm-sname { text-decoration: underline; text-underline-offset: 3px; }
+}
+.rm-chev {
+  width: 12px; flex: none; color: var(--text-3);
+  &::before { content: "▸"; display: inline-block; @media (prefers-reduced-motion: no-preference) { transition: rotate var(--dur) var(--ease); } }
+}
+.rm-toggle[aria-expanded="true"] .rm-chev::before { rotate: 90deg; }
+.rm-smeta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-3); padding-left: 20px; font-size: var(--fs-sm); color: var(--text-2);
+  & b { color: var(--text); font-variant-numeric: tabular-nums; }
+  & .rm-meter { width: 110px; height: 5px; border-radius: 3px; }
+}
+/* hidden="until-found" draws nothing of its own box: the padding lives on the wrapper inside */
+.rm-sin { display: grid; gap: var(--sp-3); padding: 0 var(--sp-4) var(--sp-4); }
+.rm-desc { color: var(--text-2); max-width: 80ch; text-wrap: pretty; }
+.rm-endpoint { color: var(--text); max-width: 80ch; text-wrap: pretty; }
+.rm-lab { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+
+/* one row per block, in step order */
+.rm-steps { display: grid; border: 1px solid var(--border); border-radius: var(--radius); overflow: clip; }
+.rm-step {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0 var(--sp-2);
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-2); background: var(--surface); cursor: pointer;
+  transition: background var(--dur) var(--ease);
+  & + .rm-step { border-top: 1px solid var(--border); }
+  &:hover { background: var(--surface-2); }
+  &.done:not(.here, .sel) .rm-n { color: var(--st-solid); }
+  &.here { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  /* the block shown in the side panel: an outline, not colour alone */
+  &.sel { outline: 2px solid var(--text); outline-offset: -2px; }
+  &.flash { animation: rm-flash 1.4s var(--ease); }
+}
+@keyframes rm-flash { from { background-color: color-mix(in oklab, var(--accent) 30%, var(--surface)); } }
+.rm-n { padding-top: 3px; text-align: right; font: 700 var(--fs-md)/1.2 var(--font-mono); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.rm-step.here .rm-n { color: var(--accent); }
+.rm-step.here :is(.rm-meta, .rm-note, .rm-tl) { color: var(--text-2); }     /* faint text keeps its contrast on the tint */
+.rm-b { display: grid; gap: 5px; min-width: 0; }
+.rm-l1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); }
+.rm-pick {
+  display: inline-flex; align-items: baseline; gap: var(--sp-2); min-width: 0; padding: 1px 5px; margin: -1px -5px;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  & .rm-code { font: 700 var(--fs-md)/1.3 var(--font-mono); }
+  & .rm-short { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; }
+  &:hover .rm-short { text-decoration: underline; text-underline-offset: 3px; }
+  &[aria-current="true"] { background: var(--surface-3); }
+}
+.rm-donetag { font-size: var(--fs-xs); font-weight: 650; color: var(--st-solid); }
+.rm-open {
+  display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text-2);
+  &::before { content: ""; width: 12px; height: 4px; border-radius: 2px 2px 0 0; background: var(--accent); }
+}
+.rm-here {
+  padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-text);
+  font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+}
+.rm-meta {
+  display: flex; flex-wrap: wrap; gap: 2px var(--sp-3); font-size: var(--fs-sm); color: var(--text-3);
+  & .rm-ch i { display: inline-block; width: 5px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; background: oklch(.68 .13 var(--ch-h, 250)); }
+}
+.rm-what { color: var(--text); max-width: 82ch; text-wrap: pretty; }
+.rm-probs { display: grid; gap: 6px; margin-top: 2px; }
+.rm-tier { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-2); align-items: start; }
+.rm-tl { padding-top: 6px; font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+.rm-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+
+/* a problem: status, number, title, difficulty; premium and the unseen pool are quiet words */
+.rm-prob {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; padding: 0 6px 0 5px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-size: var(--fs-sm);
+  & .num { font: 500 var(--fs-xs)/1 var(--font-mono); color: var(--text-2); }
+  & .ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .pool, & .prem { flex: none; padding: 0 4px; border-radius: var(--radius-sm); font-size: 10px; line-height: 1.5; color: var(--text-3); border: 1px solid var(--border); }
+  & .pool { border-style: dashed; }
+  & .diff {
+    flex: none; display: grid; place-items: center; width: 17px; height: 17px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    font: 700 10px/1 var(--font-mono); color: var(--text-2);
+  }
+  & .diff[data-d="M"] { background: var(--surface-3); }
+  & .diff[data-d="H"] { background: var(--text-2); border-color: var(--text-2); color: var(--surface); }
+  &:hover { border-color: var(--accent); background: var(--accent-soft); text-decoration: none; }
+  &.pool-unseen { border-style: dashed; }
+  &.next { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+}
+
+.rm-cont { display: grid; justify-items: start; gap: 4px; margin-top: var(--sp-2); }
+.rm-go { max-width: 100%; min-height: 34px; padding: 6px 14px; justify-content: flex-start; white-space: normal; text-align: left; line-height: 1.3;
+  &:hover { text-decoration: none; } }
+.rm-why { font-size: var(--fs-sm); color: var(--text-2); text-wrap: pretty; }
+
+/* the checkpoint: blind on purpose (no block is named) */
+.rm-cp {
+  display: grid; gap: 6px; padding: var(--sp-3); border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2);
+  & h4 { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-md); font-weight: 650; }
+  & h4 .n { font: 500 var(--fs-xs)/1 var(--font-mono); color: var(--text-3); }
+  & .rm-cp-why { font-size: var(--fs-sm); color: var(--text-2); }
+}
+
+@container roadmap (width < 620px) {
+  .rm-in { padding-inline: var(--sp-3); }
+  .rm-tier { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .rm-tl { padding-top: 0; }
+  .rm-step { grid-template-columns: 24px minmax(0, 1fr); }
+  .rm-shead, .rm-sin { padding-inline: var(--sp-3); }
+}
+
 /* ───────────────────────── side panel ───────────────────────── */
 
 .panel {
@@ -977,7 +1236,7 @@ svg.graph {
 .tabpanels > [role="tabpanel"] { grid-area: 1 / 1; min-height: 0; min-width: 0; }
 
 /* Block tab */
-.blockpane { height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.blockpane { position: relative; height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }   /* positioned: .sr-only inside scrolls with it */
 .bp { padding: var(--sp-3) var(--sp-4) var(--sp-6); display: grid; gap: var(--sp-4); align-content: start;
   transition: opacity var(--dur); &.loading { opacity: .55; } }
 
@@ -1014,7 +1273,21 @@ svg.graph {
   &[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 }
 
-/* the overview's first card: the next milestone (or the one in focus), edged in its colour */
+/* the overview's first card: the next step on the roadmap, edged in the accent */
+.next-card {
+  padding: var(--sp-3); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius);
+  background: var(--surface-2);
+  & .links { margin-inline: calc(-1 * var(--sp-2)); }
+  & .problems { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: clip; }
+  & .nc-open { justify-self: start; font-size: var(--fs-sm); font-weight: 600; }
+  & .nc-done { color: var(--text); }
+  & > h3 .n { text-transform: none; letter-spacing: 0; }
+  & .nc-review { font-size: var(--fs-sm); color: var(--text-2);
+    & .lab { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--st-weak); }
+    & a { font: 700 var(--fs-sm) var(--font-mono); } }
+}
+
+/* the overview's milestone card: the next milestone (or the one in focus), edged in its colour */
 .ms-card {
   padding: var(--sp-3); border: 1px solid var(--border); border-left: 3px solid var(--ms-c); border-radius: var(--radius);
   background: var(--surface-2);

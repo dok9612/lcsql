@@ -46,7 +46,8 @@ export function createGraphControls(bar, actions, graph) {
   function sync() {
     const s = graph.state;
     const why = s.tracing ? ['off in a trace', 'A trace is drawn on the blocks.']
-      : s.hasProps ? null : ['none yet', 'This track has no propositions yet: its curriculum is not authored.'];
+      : s.routing ? ['off', 'A roadmap’s path is drawn on the blocks: Hide path to see the propositions.']
+        : s.hasProps ? null : ['none yet', 'This track has no propositions yet: its curriculum is not authored.'];
     const props = groups.level.get('props');
     groups.level.get(why ? 'blocks' : s.level).checked = true;
     props.disabled = !!why;

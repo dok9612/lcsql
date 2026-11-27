@@ -1,0 +1,3962 @@
+{
+ "track": {
+  "id": "sql",
+  "name": "SQL",
+  "goal": "Solve any LeetCode SQL problem in PostgreSQL by deriving the query, and explain its grain, join cardinality, NULL handling and ties.",
+  "lang": "postgresql"
+ },
+ "goal": "m4",
+ "goals": [
+  {
+   "id": "m1",
+   "name": "Fundamentals",
+   "bar": "Pick three unseen Easy problems among the cold problems of the m1 blocks: you get each Accepted in PostgreSQL within 10 minutes, by the second submit at the latest, and before running each query you say in one sentence what one row of its result stands for (its grain).",
+   "reached": true
+  },
+  {
+   "id": "m2",
+   "name": "Screening",
+   "bar": "Given three unseen Mediums from the cold problems of the m1 and m2 blocks, you get at least two Accepted within 20 minutes each, and before running each query you say how each of its joins changes the number of rows and what it prints for an entity that has no rows.",
+   "reached": false
+  },
+  {
+   "id": "m3",
+   "name": "Fair chance",
+   "bar": "Across four unseen Mediums drawn from the cold problems of the m1 to m3 blocks, you get at least three Accepted within 20 minutes each, with NULLs, ties, empty groups and integer division handled before the first submit and not after a wrong answer.",
+   "reached": false
+  },
+  {
+   "id": "m4",
+   "name": "Confident",
+   "bar": "You pass the cold problems of every block: any unseen Medium Accepted within 15 minutes, and at least one of two unseen Hards within 35 minutes each, explaining before the first submit the query's grain, join cardinality, NULL handling and ties.",
+   "reached": false
+  }
+ ],
+ "personal": true,
+ "stages": [
+  {
+   "milestone": {
+    "id": "m1",
+    "name": "Fundamentals",
+    "description": "The base everything else stands on: what one row of a result stands for, row filters and NULL, the shape of the output, aggregates and grouping, the inner and the outer join, and the string functions. The plain Easy problems fall out.",
+    "bar": "Pick three unseen Easy problems among the cold problems of the m1 blocks: you get each Accepted in PostgreSQL within 10 minutes, by the second submit at the latest, and before running each query you say in one sentence what one row of its result stands for (its grain).",
+    "pos": 0,
+    "reached": true
+   },
+   "blocks": [
+    {
+     "step": 1,
+     "id": "sql:S1.1",
+     "code": "S1.1",
+     "short": "Row filter",
+     "name": "Row filter: keep the rows a condition makes TRUE",
+     "chapter": "1",
+     "chapter_name": "Selecting, filtering, NULL",
+     "level": 0,
+     "effort": 1,
+     "weight": 0.9278,
+     "what": "A row filter is the WHERE clause: a condition that is evaluated separately for each row and keeps the row exactly when it comes out TRUE.",
+     "needs": [],
+     "problems": {
+      "learn": [
+       {
+        "slug": "recyclable-and-low-fat-products",
+        "num": 1757,
+        "title": "Recyclable and Low Fat Products",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.042517,
+        "pool": "learn",
+        "status": "accepted"
+       },
+       {
+        "slug": "big-countries",
+        "num": 595,
+        "title": "Big Countries",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.023302,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "not-boring-movies",
+        "num": 620,
+        "title": "Not Boring Movies",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.005736,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 6,
+      "cold_held_back": 2
+     },
+     "minutes": 55,
+     "state": "solid",
+     "p": 0.85,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 2,
+     "id": "sql:S9.3",
+     "code": "S9.3",
+     "short": "Rebuild strings",
+     "name": "Rebuild a string: case, slice, concatenate",
+     "chapter": "9",
+     "chapter_name": "Text",
+     "level": 0,
+     "effort": 1,
+     "weight": 0.0761,
+     "what": "Rebuilding a string computes a new text value for each row out of existing ones: change the case, cut a piece at a fixed position, glue pieces together, replace or trim characters, measure the length.",
+     "needs": [],
+     "problems": {
+      "learn": [
+       {
+        "slug": "fix-names-in-a-table",
+        "num": 1667,
+        "title": "Fix Names in a Table",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "fix-product-name-format",
+        "num": 1543,
+        "title": "Fix Product Name Format",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "invalid-tweets-ii",
+        "num": 3150,
+        "title": "Invalid Tweets II",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "first-letter-capitalization",
+        "num": 3368,
+        "title": "First Letter Capitalization",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       }
+      ],
+      "total": 5,
+      "cold_held_back": 1
+     },
+     "minutes": 100,
+     "state": "solid",
+     "p": 0.81,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 3,
+     "id": "sql:S1.2",
+     "code": "S1.2",
+     "short": "NULL is unknown",
+     "name": "NULL is unknown: test it with IS NULL",
+     "chapter": "1",
+     "chapter_name": "Selecting, filtering, NULL",
+     "level": 1,
+     "effort": 2,
+     "weight": 0.3799,
+     "what": "NULL marks a cell whose value is missing or unknown, and a comparison with it yields UNKNOWN, a third truth value that is neither TRUE nor FALSE.",
+     "needs": [
+      "S1.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "find-customer-referee",
+        "num": 584,
+        "title": "Find Customer Referee",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.035538,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "books-with-null-ratings",
+        "num": 3358,
+        "title": "Books with NULL Ratings",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       }
+      ],
+      "total": 2,
+      "cold_held_back": 0
+     },
+     "minutes": 40,
+     "state": "solid",
+     "p": 0.82,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 4,
+     "id": "sql:S1.3",
+     "code": "S1.3",
+     "short": "Shape the output",
+     "name": "Shape the output: columns, DISTINCT, ORDER BY, LIMIT",
+     "chapter": "1",
+     "chapter_name": "Selecting, filtering, NULL",
+     "level": 1,
+     "effort": 1,
+     "weight": 0.3748,
+     "what": "Shaping the output is the last part of a query: SELECT computes and names the columns of each row that survived the filter, then DISTINCT removes repeated result rows, ORDER BY puts them in a stated order and LIMIT keeps a leading slice.",
+     "needs": [
+      "S1.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "article-views-i",
+        "num": 1148,
+        "title": "Article Views I",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.035055,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "sort-the-olympic-table",
+        "num": 2377,
+        "title": "Sort the Olympic Table",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       }
+      ],
+      "total": 2,
+      "cold_held_back": 0
+     },
+     "minutes": 40,
+     "state": "solid",
+     "p": 0.85,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 5,
+     "id": "sql:S2.0",
+     "code": "S2.0",
+     "short": "One value from many",
+     "name": "Aggregate: many rows in, one value out",
+     "chapter": "2",
+     "chapter_name": "Grouping and aggregation",
+     "level": 1,
+     "effort": 1,
+     "weight": 0.0,
+     "what": "An aggregate function reduces a bag of rows to one value: it evaluates its argument on every row and combines the results by counting, adding, averaging or taking the least or greatest (STRING_AGG, BIT_AND and BIT_OR combine as text and as…",
+     "needs": [
+      "S1.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "class-performance",
+        "num": 2989,
+        "title": "Class Performance",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "calculate-compressed-mean",
+        "num": 2985,
+        "title": "Calculate Compressed Mean",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       },
+       {
+        "slug": "bitwise-user-permissions-analysis",
+        "num": 3204,
+        "title": "Bitwise User Permissions Analysis",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 3,
+      "cold_held_back": 0
+     },
+     "minutes": 85,
+     "state": "solid",
+     "p": 0.84,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 6,
+     "id": "sql:S3.1",
+     "code": "S3.1",
+     "short": "Inner join",
+     "name": "Inner join: enrich matched rows",
+     "chapter": "3",
+     "chapter_name": "Joins and missing matches",
+     "level": 1,
+     "effort": 2,
+     "weight": 0.0805,
+     "what": "An inner join of two tables returns one row for every pair of rows, one from each table, on which the ON condition is TRUE, and that row carries the columns of both.",
+     "needs": [
+      "S1.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "product-sales-analysis-i",
+        "num": 1068,
+        "title": "Product Sales Analysis I",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.007527,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [],
+      "total": 1,
+      "cold_held_back": 0
+     },
+     "minutes": 25,
+     "state": "solid",
+     "p": 0.92,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 7,
+     "id": "sql:S2.1",
+     "code": "S2.1",
+     "short": "Group by grain",
+     "name": "One row per key: GROUP BY the grain",
+     "chapter": "2",
+     "chapter_name": "Grouping and aggregation",
+     "level": 2,
+     "effort": 2,
+     "weight": 0.0312,
+     "what": "GROUP BY splits the rows that passed WHERE into groups, one for each distinct value of the key (a column, several columns, or an expression), and the result has one row per group with every aggregate computed inside it.",
+     "needs": [
+      "S2.0"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "find-followers-count",
+        "num": 1729,
+        "title": "Find Followers Count",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.002923,
+        "pool": "learn",
+        "status": "accepted"
+       },
+       {
+        "slug": "find-total-time-spent-by-each-employee",
+        "num": 1741,
+        "title": "Find Total Time Spent by Each Employee",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "project-employees-i",
+        "num": 1075,
+        "title": "Project Employees I",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "warehouse-manager",
+        "num": 1571,
+        "title": "Warehouse Manager",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-latest-salaries",
+        "num": 2668,
+        "title": "Find Latest Salaries",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 9,
+      "cold_held_back": 3
+     },
+     "minutes": 85,
+     "state": "solid",
+     "p": 0.86,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 8,
+     "id": "sql:S2.2",
+     "code": "S2.2",
+     "short": "What to count",
+     "name": "Count the right noun: rows, values, or distinct values",
+     "chapter": "2",
+     "chapter_name": "Grouping and aggregation",
+     "level": 3,
+     "effort": 2,
+     "weight": 0.0459,
+     "what": "Counting the right noun is choosing between COUNT(*), COUNT(x) and COUNT(DISTINCT x) by asking what one counted thing is: a row, a row that has a value in x, or a different value of x.",
+     "needs": [
+      "S2.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "number-of-unique-subjects-taught-by-each-teacher",
+        "num": 2356,
+        "title": "Number of Unique Subjects Taught by Each Teacher",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.004298,
+        "pool": "learn",
+        "status": "accepted"
+       },
+       {
+        "slug": "daily-leads-and-partners",
+        "num": 1693,
+        "title": "Daily Leads and Partners",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "unique-orders-and-customers-per-month",
+        "num": 1565,
+        "title": "Unique Orders and Customers Per Month",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       },
+       {
+        "slug": "reported-posts",
+        "num": 1113,
+        "title": "Reported Posts",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "unseen",
+        "status": "unseen"
+       }
+      ],
+      "total": 6,
+      "cold_held_back": 2
+     },
+     "minutes": 70,
+     "state": "solid",
+     "p": 0.94,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 9,
+     "id": "sql:S2.3",
+     "code": "S2.3",
+     "short": "Filter groups",
+     "name": "Filter groups with HAVING",
+     "chapter": "2",
+     "chapter_name": "Grouping and aggregation",
+     "level": 3,
+     "effort": 2,
+     "weight": 0.2911,
+     "what": "HAVING is a filter on groups: it is evaluated after GROUP BY and keeps a group exactly when its condition, written with aggregates of that group, is TRUE.",
+     "needs": [
+      "S2.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "duplicate-emails",
+        "num": 182,
+        "title": "Duplicate Emails",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.024084,
+        "pool": "learn",
+        "status": "accepted"
+       },
+       {
+        "slug": "classes-with-at-least-5-students",
+        "num": 596,
+        "title": "Classes With at Least 5 Students",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.003143,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "find-expensive-cities",
+        "num": 2987,
+        "title": "Find Expensive Cities",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       }
+      ],
+      "total": 6,
+      "cold_held_back": 2
+     },
+     "minutes": 55,
+     "state": "solid",
+     "p": 0.94,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 10,
+     "id": "sql:S3.2",
+     "code": "S3.2",
+     "short": "Keep every entity",
+     "name": "Population-preserving LEFT JOIN: keep every entity, count its matches",
+     "chapter": "3",
+     "chapter_name": "Joins and missing matches",
+     "level": 4,
+     "effort": 3,
+     "weight": 1.0,
+     "what": "a LEFT JOIN b ON c returns the rows of the inner join and, for each row of a that has no partner, one more row holding that row's columns with NULL in every column of b.",
+     "needs": [
+      "S1.2",
+      "S2.2",
+      "S3.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "combine-two-tables",
+        "num": 175,
+        "title": "Combine Two Tables",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.058787,
+        "pool": "learn",
+        "status": "accepted"
+       },
+       {
+        "slug": "replace-employee-id-with-the-unique-identifier",
+        "num": 1378,
+        "title": "Replace Employee ID With The Unique Identifier",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.012414,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "employee-bonus",
+        "num": 577,
+        "title": "Employee Bonus",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.017734,
+        "pool": "practice",
+        "status": "accepted"
+       },
+       {
+        "slug": "top-travellers",
+        "num": 1407,
+        "title": "Top Travellers",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       },
+       {
+        "slug": "products-worth-over-invoices",
+        "num": 1677,
+        "title": "Product's Worth Over Invoices",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 18,
+      "cold_held_back": 7
+     },
+     "minutes": 85,
+     "state": "solid",
+     "p": 0.95,
+     "open": false,
+     "done": true
+    }
+   ],
+   "checkpoint": [
+    {
+     "slug": "number-of-comments-per-post",
+     "num": 1241,
+     "title": "Number of Comments per Post",
+     "diff": "E",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "accepted"
+    },
+    {
+     "slug": "concatenate-the-name-and-the-profession",
+     "num": 2504,
+     "title": "Concatenate the Name and the Profession",
+     "diff": "E",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "accepted"
+    },
+    {
+     "slug": "find-books-with-no-available-copies",
+     "num": 3570,
+     "title": "Find Books with No Available Copies",
+     "diff": "E",
+     "premium": 0,
+     "asks": 0.0,
+     "status": "accepted"
+    },
+    {
+     "slug": "find-customers-with-positive-revenue-this-year",
+     "num": 1821,
+     "title": "Find Customers With Positive Revenue this Year",
+     "diff": "E",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "accepted"
+    },
+    {
+     "slug": "the-number-of-rich-customers",
+     "num": 2082,
+     "title": "The Number of Rich Customers",
+     "diff": "E",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "accepted"
+    }
+   ],
+   "minutes": 715,
+   "total": 10,
+   "solid": 10
+  },
+  {
+   "milestone": {
+    "id": "m2",
+    "name": "Screening",
+    "description": "You pass an online assessment or a phone screen: the patterns asked most often (the owner's list of the 41 most-asked problems is the reference), that is conditional aggregation and rates, self-joins, anti- and semi-joins, staged queries, the first, last or top row per group, the N-th highest and ranking, with dates as windows and buckets.",
+    "bar": "Given three unseen Mediums from the cold problems of the m1 and m2 blocks, you get at least two Accepted within 20 minutes each, and before running each query you say how each of its joins changes the number of rows and what it prints for an entity that has no rows.",
+    "pos": 1,
+    "reached": false
+   },
+   "blocks": [
+    {
+     "step": 11,
+     "id": "sql:S3.4",
+     "code": "S3.4",
+     "short": "Has a match",
+     "name": "Semi-join: keep rows that have a match, never multiplied",
+     "chapter": "3",
+     "chapter_name": "Joins and missing matches",
+     "level": 2,
+     "effort": 2,
+     "weight": 0.051,
+     "what": "A semi-join keeps each row of one table for which at least one matching row is found in another, written as a WHERE test (EXISTS, or IN over a subquery): the row comes out once however many matches it has, and no column of the other table…",
+     "needs": [
+      "S1.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "tree-node",
+        "num": 608,
+        "title": "Tree Node",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       },
+       {
+        "slug": "second-degree-follower",
+        "num": 614,
+        "title": "Second Degree Follower",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "binary-tree-nodes",
+        "num": 3054,
+        "title": "Binary Tree Nodes",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 3,
+      "cold_held_back": 0
+     },
+     "minutes": 100,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 12,
+     "id": "sql:S5.1",
+     "code": "S5.1",
+     "short": "Classify rows",
+     "name": "Classify each row with CASE",
+     "chapter": "5",
+     "chapter_name": "Conditional logic and metrics",
+     "level": 2,
+     "effort": 2,
+     "weight": 0.2338,
+     "what": "A CASE expression computes one value for a row by testing conditions in the order written and returning the result attached to the first one that is TRUE (the ELSE result, or NULL, when none is).",
+     "needs": [
+      "S1.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "triangle-judgement",
+        "num": 610,
+        "title": "Triangle Judgement",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.02187,
+        "pool": "learn",
+        "status": "accepted"
+       },
+       {
+        "slug": "calculate-special-bonus",
+        "num": 1873,
+        "title": "Calculate Special Bonus",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "classifying-triangles-by-lengths",
+        "num": 3053,
+        "title": "Classifying Triangles by Lengths",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 4,
+      "cold_held_back": 1
+     },
+     "minutes": 55,
+     "state": "solid",
+     "p": 0.86,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 13,
+     "id": "sql:S10.5",
+     "code": "S10.5",
+     "short": "Stack results",
+     "name": "Combine result sets: UNION ALL keeps every row, UNION removes duplicates, INTERSECT and EXCEPT compare rows",
+     "chapter": "10",
+     "chapter_name": "Set operations and reshaping",
+     "level": 2,
+     "effort": 2,
+     "weight": 0.0236,
+     "what": "A set operation combines the results of two or more SELECTs that have the same number of columns into one result: UNION ALL returns every row of every SELECT, UNION the same rows with duplicates removed, INTERSECT the distinct rows found i…",
+     "needs": [
+      "S1.3"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "monthly-transactions-ii",
+        "num": 1205,
+        "title": "Monthly Transactions II",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "failed"
+       }
+      ],
+      "practice": [],
+      "total": 1,
+      "cold_held_back": 0
+     },
+     "minutes": 40,
+     "state": "weak",
+     "p": 0.22,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 14,
+     "id": "sql:S4.1",
+     "code": "S4.1",
+     "short": "Two roles",
+     "name": "One table in two roles",
+     "chapter": "4",
+     "chapter_name": "Self-joins and recursive walks",
+     "level": 3,
+     "effort": 2,
+     "weight": 0.8093,
+     "what": "A self-join reads one table twice under two aliases, each alias standing for one role its rows play (the employee and the manager, the start row and the end row, the first and the second operand), and joins the two readings on the column t…",
+     "needs": [
+      "S2.1",
+      "S3.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "employees-earning-more-than-their-managers",
+        "num": 181,
+        "title": "Employees Earning More Than Their Managers",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.032992,
+        "pool": "learn",
+        "status": "accepted"
+       },
+       {
+        "slug": "average-time-of-process-per-machine",
+        "num": 1661,
+        "title": "Average Time of Process per Machine",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.025722,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "managers-with-at-least-5-direct-reports",
+        "num": 570,
+        "title": "Managers with at Least 5 Direct Reports",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.01699,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 5,
+      "cold_held_back": 1
+     },
+     "minutes": 70,
+     "state": "solid",
+     "p": 0.96,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 15,
+     "id": "sql:S7.1",
+     "code": "S7.1",
+     "short": "Stage by grain",
+     "name": "Staged query: one grain per subquery or CTE",
+     "chapter": "7",
+     "chapter_name": "Staged queries: subqueries and CTEs",
+     "level": 3,
+     "effort": 3,
+     "weight": 0.0627,
+     "what": "A staged query computes its answer in steps: an inner SELECT (a scalar subquery, a derived table in FROM, or a CTE named with WITH) produces a table with one stated grain, and the outer query reads that table as if it were stored.",
+     "needs": [
+      "S2.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "the-winner-university",
+        "num": 2072,
+        "title": "The Winner University",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "average-salary-departments-vs-company",
+        "num": 615,
+        "title": "Average Salary: Departments VS Company",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-overbooked-employees",
+        "num": 3611,
+        "title": "Find Overbooked Employees",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       },
+       {
+        "slug": "maximize-items",
+        "num": 3052,
+        "title": "Maximize Items",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 6,
+      "cold_held_back": 2
+     },
+     "minutes": 145,
+     "state": "shaky",
+     "p": 0.72,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 16,
+     "id": "sql:S7.3",
+     "code": "S7.3",
+     "short": "First/last event",
+     "name": "First or last event time per entity",
+     "chapter": "7",
+     "chapter_name": "Staged queries: subqueries and CTEs",
+     "level": 3,
+     "effort": 1,
+     "weight": 0.1919,
+     "what": "An entity's first (or last) event time is the MIN (or MAX) of the time column over that entity's qualifying rows, returned as one row per entity.",
+     "needs": [
+      "S2.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "game-play-analysis-i",
+        "num": 511,
+        "title": "Game Play Analysis I",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.017953,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "the-latest-login-in-2020",
+        "num": 1890,
+        "title": "The Latest Login in 2020",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "bikes-last-time-used",
+        "num": 2687,
+        "title": "Bikes Last Time Used ",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       }
+      ],
+      "total": 3,
+      "cold_held_back": 0
+     },
+     "minutes": 55,
+     "state": "shaky",
+     "p": 0.7,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 17,
+     "id": "sql:S8.2",
+     "code": "S8.2",
+     "short": "Date windows",
+     "name": "Date windows, period buckets and dates as text",
+     "chapter": "8",
+     "chapter_name": "Dates and first-event reasoning",
+     "level": 3,
+     "effort": 2,
+     "weight": 0.1167,
+     "what": "A date window is a condition that keeps the rows whose instant lies between two stated ends; a period bucket is an expression that gives every instant of one period (a day, a month, a week) the same value, so that rows can be grouped by pe…",
+     "needs": [
+      "S2.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "convert-date-format",
+        "num": 1853,
+        "title": "Convert Date Format",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       },
+       {
+        "slug": "friday-purchases-i",
+        "num": 2993,
+        "title": "Friday Purchases I",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "user-activity-for-the-past-30-days-i",
+        "num": 1141,
+        "title": "User Activity for the Past 30 Days I",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.010917,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 4,
+      "cold_held_back": 1
+     },
+     "minutes": 70,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 18,
+     "id": "sql:S2.4",
+     "code": "S2.4",
+     "short": "Top group",
+     "name": "Top group by an aggregate, ties included",
+     "chapter": "2",
+     "chapter_name": "Grouping and aggregation",
+     "level": 4,
+     "effort": 2,
+     "weight": 0.2888,
+     "what": "The top group by an aggregate is a group whose figure is the greatest (or the least) among all groups, and several groups can share that figure.",
+     "needs": [
+      "S1.3",
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "customer-placing-the-largest-number-of-orders",
+        "num": 586,
+        "title": "Customer Placing the Largest Number of Orders",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.010541,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "movie-rating",
+        "num": 1341,
+        "title": "Movie Rating",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.016472,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "sales-analysis-i",
+        "num": 1082,
+        "title": "Sales Analysis I",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "winning-candidate",
+        "num": 574,
+        "title": "Winning Candidate",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 10,
+      "cold_held_back": 3
+     },
+     "minutes": 100,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 19,
+     "id": "sql:S4.2",
+     "code": "S4.2",
+     "short": "Key neighbors",
+     "name": "Neighbors by key arithmetic: id + 1, date + 1 day",
+     "chapter": "4",
+     "chapter_name": "Self-joins and recursive walks",
+     "level": 4,
+     "effort": 2,
+     "weight": 0.4203,
+     "what": "A key-arithmetic self-join pairs each row with the row whose key is exactly one step away, by writing the step into the join condition (b.id = a.id + 1, b.day = a.day + 1, b.yr = a.yr + 1).",
+     "needs": [
+      "S4.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "rising-temperature",
+        "num": 197,
+        "title": "Rising Temperature",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.039316,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "consecutive-available-seats",
+        "num": 603,
+        "title": "Consecutive Available Seats",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "suspicious-bank-accounts",
+        "num": 1843,
+        "title": "Suspicious Bank Accounts",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "unseen",
+        "status": "unseen"
+       }
+      ],
+      "total": 5,
+      "cold_held_back": 2
+     },
+     "minutes": 70,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 20,
+     "id": "sql:S5.2",
+     "code": "S5.2",
+     "short": "Many metrics",
+     "name": "Conditional aggregation: many metrics in one pass",
+     "chapter": "5",
+     "chapter_name": "Conditional logic and metrics",
+     "level": 4,
+     "effort": 3,
+     "weight": 0.3233,
+     "what": "Conditional aggregation puts the condition on the aggregate instead of in WHERE: a CASE turns each row into its contribution (the amount or nothing, 1 or 0, +x or −x), or FILTER (WHERE c) hands one aggregate only the rows where c holds, an…",
+     "needs": [
+      "S2.2",
+      "S5.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "capital-gainloss",
+        "num": 1393,
+        "title": "Capital Gain/Loss",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       },
+       {
+        "slug": "odd-and-even-transactions",
+        "num": 3220,
+        "title": "Odd and Even Transactions",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "monthly-transactions-i",
+        "num": 1193,
+        "title": "Monthly Transactions I",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.030241,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "highest-salaries-difference",
+        "num": 2853,
+        "title": "Highest Salaries Difference",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "apples-oranges",
+        "num": 1445,
+        "title": "Apples & Oranges",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 14,
+      "cold_held_back": 4
+     },
+     "minutes": 145,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 21,
+     "id": "sql:S5.4",
+     "code": "S5.4",
+     "short": "Right denominator",
+     "name": "Ratio with the right denominator",
+     "chapter": "5",
+     "chapter_name": "Conditional logic and metrics",
+     "level": 4,
+     "effort": 2,
+     "weight": 0.0813,
+     "what": "A ratio divides one aggregate by another, each computed over its own population; when the base the question names (all users, the distinct users, the rows of two kinds out of three) is not the set of rows in the numerator's group, the base…",
+     "needs": [
+      "S2.2",
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "percentage-of-users-attended-a-contest",
+        "num": 1633,
+        "title": "Percentage of Users Attended a Contest",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.007605,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "friend-requests-i-overall-acceptance-rate",
+        "num": 597,
+        "title": "Friend Requests I: Overall Acceptance Rate",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "unseen",
+        "status": "unseen"
+       },
+       {
+        "slug": "user-activity-for-the-past-30-days-ii",
+        "num": 1142,
+        "title": "User Activity for the Past 30 Days II",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "unseen",
+        "status": "unseen"
+       }
+      ],
+      "total": 5,
+      "cold_held_back": 2
+     },
+     "minutes": 55,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 22,
+     "id": "sql:S6.3",
+     "code": "S6.3",
+     "short": "Has them all",
+     "name": "Has all of a set: relational division",
+     "chapter": "6",
+     "chapter_name": "Joins + aggregates without fan-out",
+     "level": 4,
+     "effort": 2,
+     "weight": 0.0613,
+     "what": "Relational division finds the entities that are matched with every member of a required set: an entity qualifies exactly when the number of distinct required members among its rows equals the number of members of the required set.",
+     "needs": [
+      "S2.2",
+      "S2.3",
+      "S3.1",
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "customers-who-bought-all-products",
+        "num": 1045,
+        "title": "Customers Who Bought All Products",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.005736,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "find-top-scoring-students",
+        "num": 3182,
+        "title": "Find Top Scoring Students",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-candidates-for-data-scientist-position-ii",
+        "num": 3278,
+        "title": "Find Candidates for Data Scientist Position II",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-top-scoring-students-ii",
+        "num": 3188,
+        "title": "Find Top Scoring Students II",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 5,
+      "cold_held_back": 1
+     },
+     "minutes": 145,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 23,
+     "id": "sql:S7.2",
+     "code": "S7.2",
+     "short": "Empty gives NULL",
+     "name": "Aggregating nothing gives NULL: a row, not no rows",
+     "chapter": "7",
+     "chapter_name": "Staged queries: subqueries and CTEs",
+     "level": 4,
+     "effort": 2,
+     "weight": 0.0358,
+     "what": "An aggregate without GROUP BY always returns one row, and over zero rows that row holds NULL (0 for COUNT); a scalar subquery whose SELECT returns no row likewise stands for NULL.",
+     "needs": [
+      "S1.2",
+      "S10.5",
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "biggest-single-number",
+        "num": 619,
+        "title": "Biggest Single Number",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [],
+      "total": 1,
+      "cold_held_back": 0
+     },
+     "minutes": 25,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 24,
+     "id": "sql:S7.4",
+     "code": "S7.4",
+     "short": "Rows at max",
+     "name": "Rows holding the group's max: aggregate, then join back",
+     "chapter": "7",
+     "chapter_name": "Staged queries: subqueries and CTEs",
+     "level": 4,
+     "effort": 3,
+     "weight": 0.2361,
+     "what": "The rows holding a group's maximum (or minimum) are the rows whose value equals the MAX (or MIN) of their group; they are fetched by computing the extreme per group as a stage and joining the original rows to it on group key and value, whi…",
+     "needs": [
+      "S1.3",
+      "S3.1",
+      "S7.1",
+      "S7.3"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "department-highest-salary",
+        "num": 184,
+        "title": "Department Highest Salary",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.013015,
+        "pool": "learn",
+        "status": "unseen"
+       },
+       {
+        "slug": "product-sales-analysis-iii",
+        "num": 1070,
+        "title": "Product Sales Analysis III",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.009066,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "the-most-recent-orders-for-each-product",
+        "num": 1549,
+        "title": "The Most Recent Orders for Each Product",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "maximum-transaction-each-day",
+        "num": 1831,
+        "title": "Maximum Transaction Each Day",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "the-first-day-of-the-maximum-recorded-degree-in-each-city",
+        "num": 2314,
+        "title": "The First Day of the Maximum Recorded Degree in Each City",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 20,
+      "cold_held_back": 7
+     },
+     "minutes": 160,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 25,
+     "id": "sql:S7.5",
+     "code": "S7.5",
+     "short": "Per-row group value",
+     "name": "Group value on every row: window aggregate",
+     "chapter": "7",
+     "chapter_name": "Staged queries: subqueries and CTEs",
+     "level": 4,
+     "effort": 3,
+     "weight": 0.1271,
+     "what": "A window aggregate, AGG(x) OVER (PARTITION BY k), computes the aggregate over all rows that share the current row's k and writes the result on every one of those rows, collapsing none.",
+     "needs": [
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "primary-department-for-each-employee",
+        "num": 1789,
+        "title": "Primary Department for Each Employee",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.007527,
+        "pool": "learn",
+        "status": "unseen"
+       },
+       {
+        "slug": "investments-in-2016",
+        "num": 585,
+        "title": "Investments in 2016",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.004359,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "active-businesses",
+        "num": 1126,
+        "title": "Active Businesses",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "calculate-salaries",
+        "num": 1468,
+        "title": "Calculate Salaries",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "election-results",
+        "num": 2820,
+        "title": "Election Results",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 9,
+      "cold_held_back": 3
+     },
+     "minutes": 145,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 26,
+     "id": "sql:S10.2",
+     "code": "S10.2",
+     "short": "Symmetric pairs",
+     "name": "Symmetric pairs: count both sides",
+     "chapter": "10",
+     "chapter_name": "Set operations and reshaping",
+     "level": 4,
+     "effort": 2,
+     "weight": 0.1146,
+     "what": "A symmetric pair is a link between two entities that belongs to both of them equally but is stored once, as one row (a, b).",
+     "needs": [
+      "S10.5",
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "friend-requests-ii-who-has-the-most-friends",
+        "num": 602,
+        "title": "Friend Requests II: Who Has the Most Friends",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.010722,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "countries-you-can-safely-invest-in",
+        "num": 1501,
+        "title": "Countries You Can Safely Invest In",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "league-statistics",
+        "num": 1841,
+        "title": "League Statistics",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "the-airport-with-the-most-traffic",
+        "num": 2112,
+        "title": "The Airport With the Most Traffic",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 10,
+      "cold_held_back": 5
+     },
+     "minutes": 130,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 27,
+     "id": "sql:S14.1",
+     "code": "S14.1",
+     "short": "Keep one survivor",
+     "name": "Dedup: keep one survivor per group",
+     "chapter": "14",
+     "chapter_name": "Modifying data and routines",
+     "level": 4,
+     "effort": 2,
+     "weight": 0.1209,
+     "what": "Deduplicating a table means deleting rows until exactly one row, the survivor, is left for each value of the duplicated column(s); the survivor is fixed by a stated ordering, such as the smallest id.",
+     "needs": [
+      "S4.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "delete-duplicate-emails",
+        "num": 196,
+        "title": "Delete Duplicate Emails",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.011307,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [],
+      "total": 1,
+      "cold_held_back": 0
+     },
+     "minutes": 25,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 28,
+     "id": "sql:S3.3",
+     "code": "S3.3",
+     "short": "Unmatched rows",
+     "name": "Anti-join: rows with no match",
+     "chapter": "3",
+     "chapter_name": "Joins and missing matches",
+     "level": 5,
+     "effort": 2,
+     "weight": 0.6875,
+     "what": "The anti-join of a against b keeps each row of a for which no row of b satisfies the match condition, and returns it as it is, with no column of b.",
+     "needs": [
+      "S3.2",
+      "S3.4"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "customer-who-visited-but-did-not-make-any-transactions",
+        "num": 1581,
+        "title": "Customer Who Visited but Did Not Make Any Transactions",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.031908,
+        "pool": "learn",
+        "status": "unseen"
+       },
+       {
+        "slug": "sales-person",
+        "num": 607,
+        "title": "Sales Person",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.002923,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "customers-who-never-order",
+        "num": 183,
+        "title": "Customers Who Never Order",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.026331,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "employees-whose-manager-left-the-company",
+        "num": 1978,
+        "title": "Employees Whose Manager Left the Company",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.003143,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "sellers-with-no-sales",
+        "num": 1607,
+        "title": "Sellers With No Sales",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 10,
+      "cold_held_back": 4
+     },
+     "minutes": 85,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 29,
+     "id": "sql:S5.3",
+     "code": "S5.3",
+     "short": "Rate as average",
+     "name": "Rate as the average of a 0/1 flag",
+     "chapter": "5",
+     "chapter_name": "Conditional logic and metrics",
+     "level": 5,
+     "effort": 2,
+     "weight": 0.293,
+     "what": "A rate over a group's own rows is the mean of a flag that is 1 on the rows where the condition holds and 0 on all the other rows: AVG(flag) = (rows where it holds) / (rows in the group).",
+     "needs": [
+      "S5.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "queries-quality-and-percentage",
+        "num": 1211,
+        "title": "Queries Quality and Percentage",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.011997,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "confirmation-rate",
+        "num": 1934,
+        "title": "Confirmation Rate",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.011113,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "trips-and-users",
+        "num": 262,
+        "title": "Trips and Users",
+        "diff": "H",
+        "premium": 0,
+        "asks": 0.004298,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-books-with-polarized-opinions",
+        "num": 3642,
+        "title": "Find Books with Polarized Opinions",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 7,
+      "cold_held_back": 2
+     },
+     "minutes": 130,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 30,
+     "id": "sql:S7.6",
+     "code": "S7.6",
+     "short": "As-of value",
+     "name": "As-of value: last change at or before the cutoff, else the default",
+     "chapter": "7",
+     "chapter_name": "Staged queries: subqueries and CTEs",
+     "level": 5,
+     "effort": 3,
+     "weight": 0.184,
+     "what": "The as-of value of an entity at a cutoff t is the value set by its latest change dated at or before t, or a stated default when it has no such change.",
+     "needs": [
+      "S3.2",
+      "S7.4"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "product-price-at-a-given-date",
+        "num": 1164,
+        "title": "Product Price at a Given Date",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.017212,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [],
+      "total": 1,
+      "cold_held_back": 0
+     },
+     "minutes": 40,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 31,
+     "id": "sql:S11.1",
+     "code": "S11.1",
+     "short": "Rank with ties",
+     "name": "Rank rows: ROW_NUMBER, RANK or DENSE_RANK by the tie rule",
+     "chapter": "11",
+     "chapter_name": "Ranking",
+     "level": 5,
+     "effort": 2,
+     "weight": 0.1694,
+     "what": "A ranking function gives each row a number from its place in a stated ordering of the rows, written f() OVER (ORDER BY ...): ROW_NUMBER numbers the rows 1, 2, 3 with no repeats, RANK gives tied rows the same number and then skips, DENSE_RA…",
+     "needs": [
+      "S1.3",
+      "S7.5"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "rank-scores",
+        "num": 178,
+        "title": "Rank Scores",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.015849,
+        "pool": "learn",
+        "status": "unseen"
+       },
+       {
+        "slug": "premier-league-table-ranking",
+        "num": 3246,
+        "title": "Premier League Table Ranking",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "the-change-in-global-rankings",
+        "num": 2175,
+        "title": "The Change in Global Rankings",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "arrange-table-by-gender",
+        "num": 2308,
+        "title": "Arrange Table by Gender",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "premier-league-table-ranking-iii",
+        "num": 3322,
+        "title": "Premier League Table Ranking III",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 7,
+      "cold_held_back": 2
+     },
+     "minutes": 145,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 32,
+     "id": "sql:S8.1",
+     "code": "S8.1",
+     "short": "From first event",
+     "name": "Measure from each entity's first event",
+     "chapter": "8",
+     "chapter_name": "Dates and first-event reasoning",
+     "level": 6,
+     "effort": 3,
+     "weight": 0.2508,
+     "what": "A first-event measure takes each entity's first event as its anchor, one row per entity, and computes relative to it: a property of that first event, or what the entity did at a stated distance from it.",
+     "needs": [
+      "S5.3",
+      "S7.4"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "immediate-food-delivery-ii",
+        "num": 1174,
+        "title": "Immediate Food Delivery II",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.009738,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "game-play-analysis-iv",
+        "num": 550,
+        "title": "Game Play Analysis IV",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.013721,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "game-play-analysis-v",
+        "num": 1097,
+        "title": "Game Play Analysis V",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-covid-recovery-patients",
+        "num": 3586,
+        "title": "Find COVID Recovery Patients",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 6,
+      "cold_held_back": 2
+     },
+     "minutes": 145,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 33,
+     "id": "sql:S11.2",
+     "code": "S11.2",
+     "short": "Nth highest",
+     "name": "Nth highest: DENSE_RANK, and NULL when there is none",
+     "chapter": "11",
+     "chapter_name": "Ranking",
+     "level": 6,
+     "effort": 2,
+     "weight": 0.9656,
+     "what": "The N-th highest value of a column is the N-th entry when its distinct non-NULL values are listed from largest to smallest; when the column has fewer than N such values it does not exist, and the answer is then a single NULL.",
+     "needs": [
+      "S11.1",
+      "S7.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "second-highest-salary",
+        "num": 176,
+        "title": "Second Highest Salary",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.074313,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "nth-highest-salary",
+        "num": 177,
+        "title": "Nth Highest Salary",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.016009,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 2,
+      "cold_held_back": 0
+     },
+     "minutes": 70,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 34,
+     "id": "sql:S11.3",
+     "code": "S11.3",
+     "short": "Per-group top N",
+     "name": "Top N per group: rank in the partition, filter outside",
+     "chapter": "11",
+     "chapter_name": "Ranking",
+     "level": 6,
+     "effort": 3,
+     "weight": 0.2208,
+     "what": "Top N per group keeps, in every group separately, the rows whose rank under a stated ordering is at most N (or exactly k): a ranking function with PARTITION BY the group in one stage, a filter on the rank in the next.",
+     "needs": [
+      "S11.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "second-highest-salary-ii",
+        "num": 3338,
+        "title": "Second Highest Salary II",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "department-top-three-salaries",
+        "num": 185,
+        "title": "Department Top Three Salaries",
+        "diff": "H",
+        "premium": 0,
+        "asks": 0.020649,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "the-most-recent-three-orders",
+        "num": 1532,
+        "title": "The Most Recent Three Orders",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-third-transaction",
+        "num": 2986,
+        "title": "Find Third Transaction",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 10,
+      "cold_held_back": 2
+     },
+     "minutes": 145,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    }
+   ],
+   "checkpoint": [
+    {
+     "slug": "products-with-three-or-more-orders-in-two-consecutive-years",
+     "num": 2292,
+     "title": "Products With Three or More Orders in Two Consecutive Years",
+     "diff": "M",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "customer-order-frequency",
+     "num": 1511,
+     "title": "Customer Order Frequency",
+     "diff": "E",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "immediate-food-delivery-i",
+     "num": 1173,
+     "title": "Immediate Food Delivery I",
+     "diff": "E",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "employees-with-missing-information",
+     "num": 1965,
+     "title": "Employees With Missing Information",
+     "diff": "E",
+     "premium": 0,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "evaluate-boolean-expression",
+     "num": 1440,
+     "title": "Evaluate Boolean Expression",
+     "diff": "M",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    }
+   ],
+   "minutes": 2400,
+   "total": 24,
+   "solid": 2
+  },
+  {
+   "milestone": {
+    "id": "m3",
+    "name": "Fair chance",
+    "description": "A fair chance in an onsite loop at a strong company: almost every common Medium, adding ordered windows (LAG and LEAD, running and rolling aggregates), gaps and islands, scaffolds and spines, range joins, aggregation without fan-out, pivots, elapsed time and text patterns.",
+    "bar": "Across four unseen Mediums drawn from the cold problems of the m1 to m3 blocks, you get at least three Accepted within 20 minutes each, with NULLs, ties, empty groups and integer division handled before the first submit and not after a wrong answer.",
+    "pos": 2,
+    "reached": false
+   },
+   "blocks": [
+    {
+     "step": 35,
+     "id": "sql:S8.3",
+     "code": "S8.3",
+     "short": "Elapsed time",
+     "name": "Elapsed time: the difference of two instants in a chosen unit",
+     "chapter": "8",
+     "chapter_name": "Dates and first-event reasoning",
+     "level": 1,
+     "effort": 2,
+     "weight": 0.0,
+     "what": "Elapsed time is the distance from one instant to another counted in a chosen unit: the difference of two DATE values is a whole number of calendar days, and the difference of two TIMESTAMP values is an interval that EXTRACT(EPOCH FROM ...)…",
+     "needs": [
+      "S1.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "second-day-verification",
+        "num": 3172,
+        "title": "Second Day Verification",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "failed"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "users-that-actively-request-confirmation-messages",
+        "num": 1939,
+        "title": "Users That Actively Request Confirmation Messages",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 2,
+      "cold_held_back": 0
+     },
+     "minutes": 40,
+     "state": "weak",
+     "p": 0.2,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 36,
+     "id": "sql:S9.1",
+     "code": "S9.1",
+     "short": "Whole words",
+     "name": "Match a word, not a substring",
+     "chapter": "9",
+     "chapter_name": "Text",
+     "level": 1,
+     "effort": 2,
+     "weight": 0.0498,
+     "what": "A word match tests whether a token occurs in a text as a whole word, bounded on each side by a separator or by an end of the text, as opposed to occurring anywhere inside it.",
+     "needs": [
+      "S1.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "patients-with-a-condition",
+        "num": 1527,
+        "title": "Patients With a Condition",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.004655,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "count-occurrences-in-text",
+        "num": 2738,
+        "title": "Count Occurrences in Text",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "accepted"
+       }
+      ],
+      "total": 3,
+      "cold_held_back": 1
+     },
+     "minutes": 55,
+     "state": "solid",
+     "p": 0.84,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 37,
+     "id": "sql:S9.2",
+     "code": "S9.2",
+     "short": "Anchored regex",
+     "name": "Regex with explicit boundaries: the whole string or a delimited part",
+     "chapter": "9",
+     "chapter_name": "Text",
+     "level": 1,
+     "effort": 2,
+     "weight": 0.0312,
+     "what": "A regular expression describes a set of strings one element at a time, and s ~ p is TRUE as soon as some part of s fits p; the pattern itself therefore has to state where that part begins and ends: with ^ and $ for the two ends of the stri…",
+     "needs": [
+      "S1.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "find-users-with-valid-e-mails",
+        "num": 1517,
+        "title": "Find Users With Valid E-Mails",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.002923,
+        "pool": "learn",
+        "status": "accepted"
+       },
+       {
+        "slug": "find-products-with-valid-serial-numbers",
+        "num": 3465,
+        "title": "Find Products with Valid Serial Numbers",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "find-products-with-three-consecutive-digits",
+        "num": 3415,
+        "title": "Find Products with Three Consecutive Digits ",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-invalid-ip-addresses",
+        "num": 3451,
+        "title": "Find Invalid IP Addresses",
+        "diff": "H",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 6,
+      "cold_held_back": 2
+     },
+     "minutes": 100,
+     "state": "solid",
+     "p": 0.82,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 38,
+     "id": "sql:S9.4",
+     "code": "S9.4",
+     "short": "Extract a part",
+     "name": "Extract a part whose position varies",
+     "chapter": "9",
+     "chapter_name": "Text",
+     "level": 1,
+     "effort": 2,
+     "weight": 0.0,
+     "what": "Extracting a variable-position part computes, as a value, a piece of a string that is located by what surrounds it (a delimiter or a pattern) and not by a fixed character position.",
+     "needs": [
+      "S9.3"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "find-all-unique-email-domains",
+        "num": 3059,
+        "title": "Find All Unique Email Domains",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "find-trending-hashtags",
+        "num": 3087,
+        "title": "Find Trending Hashtags",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 2,
+      "cold_held_back": 0
+     },
+     "minutes": 55,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 39,
+     "id": "sql:S3.5",
+     "code": "S3.5",
+     "short": "All combinations",
+     "name": "Cross join: every combination of two row sets",
+     "chapter": "3",
+     "chapter_name": "Joins and missing matches",
+     "level": 2,
+     "effort": 2,
+     "weight": 0.021,
+     "what": "A cross join pairs every row of one table with every row of another: it is the join with no condition, n x m rows.",
+     "needs": [
+      "S3.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "all-valid-triplets-that-can-represent-a-country",
+        "num": 1623,
+        "title": "All Valid Triplets That Can Represent a Country",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "accepted"
+       }
+      ],
+      "practice": [],
+      "total": 2,
+      "cold_held_back": 1
+     },
+     "minutes": 25,
+     "state": "solid",
+     "p": 0.9,
+     "open": false,
+     "done": true
+    },
+    {
+     "step": 40,
+     "id": "sql:S10.1",
+     "code": "S10.1",
+     "short": "Columns to rows",
+     "name": "Unpivot: columns into rows",
+     "chapter": "10",
+     "chapter_name": "Set operations and reshaping",
+     "level": 3,
+     "effort": 2,
+     "weight": 0.0459,
+     "what": "Unpivoting rewrites a table in which one row stores k values of the same kind in k columns as a table with one row per value: (key, which column, value).",
+     "needs": [
+      "S1.2",
+      "S10.5"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "rearrange-products-table",
+        "num": 1795,
+        "title": "Rearrange Products Table",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.004298,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [],
+      "total": 2,
+      "cold_held_back": 1
+     },
+     "minutes": 25,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 41,
+     "id": "sql:S14.2",
+     "code": "S14.2",
+     "short": "Update with CASE",
+     "name": "Update in place with CASE",
+     "chapter": "14",
+     "chapter_name": "Modifying data and routines",
+     "level": 3,
+     "effort": 1,
+     "weight": 0.0549,
+     "what": "An UPDATE whose SET expression is a CASE over the row's current values gives every row its new value from its own old value, all in one statement.",
+     "needs": [
+      "S5.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "swap-sex-of-employees",
+        "num": 627,
+        "title": "Swap Sex of Employees",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [],
+      "total": 1,
+      "cold_held_back": 0
+     },
+     "minutes": 25,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 42,
+     "id": "sql:S4.3",
+     "code": "S4.3",
+     "short": "Pairs of rows",
+     "name": "Pairs from one table: each pair once (a < b) or in both orders (a <> b)",
+     "chapter": "4",
+     "chapter_name": "Self-joins and recursive walks",
+     "level": 4,
+     "effort": 3,
+     "weight": 0.2144,
+     "what": "Every pair of rows of one table is the table joined to itself: the condition a.id < b.id keeps each unordered pair of different rows exactly once, a.id <> b.id keeps it in both orders, and a further equality on a shared column is added whe…",
+     "needs": [
+      "S3.5",
+      "S4.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "shortest-distance-in-a-line",
+        "num": 613,
+        "title": "Shortest Distance in a Line",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "strong-friendship",
+        "num": 1949,
+        "title": "Strong Friendship",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "all-the-pairs-with-the-maximum-number-of-common-followers",
+        "num": 1951,
+        "title": "All the Pairs With the Maximum Number of Common Followers",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "symmetric-coordinates",
+        "num": 2978,
+        "title": "Symmetric Coordinates",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 12,
+      "cold_held_back": 6
+     },
+     "minutes": 115,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 43,
+     "id": "sql:S6.4",
+     "code": "S6.4",
+     "short": "Aggregate first",
+     "name": "Aggregate, then join: no fan-out",
+     "chapter": "6",
+     "chapter_name": "Joins + aggregates without fan-out",
+     "level": 4,
+     "effort": 3,
+     "weight": 0.069,
+     "what": "Aggregating before joining reduces a table that has many rows per key to one row per key, in a subquery or CTE, so that the join which follows finds at most one match per key and repeats nothing.",
+     "needs": [
+      "S3.1",
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "bank-account-summary-ii",
+        "num": 1587,
+        "title": "Bank Account Summary II",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "failed"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "list-the-products-ordered-in-a-period",
+        "num": 1327,
+        "title": "List the Products Ordered in a Period",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "accepted-candidates-from-the-interviews",
+        "num": 2041,
+        "title": "Accepted Candidates From the Interviews",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 4,
+      "cold_held_back": 1
+     },
+     "minutes": 70,
+     "state": "weak",
+     "p": 0.32,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 44,
+     "id": "sql:S10.3",
+     "code": "S10.3",
+     "short": "Group to list",
+     "name": "Collapse a group into a list",
+     "chapter": "10",
+     "chapter_name": "Set operations and reshaping",
+     "level": 4,
+     "effort": 1,
+     "weight": 0.0312,
+     "what": "STRING_AGG is the aggregate that joins the non-NULL values of a group into one string, with the separator given as its second argument and in the order stated inside the call.",
+     "needs": [
+      "S1.3",
+      "S2.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "group-sold-products-by-the-date",
+        "num": 1484,
+        "title": "Group Sold Products By The Date",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.002923,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "find-cities-in-each-state",
+        "num": 3198,
+        "title": "Find Cities in Each State",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "build-the-equation",
+        "num": 2118,
+        "title": "Build the Equation",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 3,
+      "cold_held_back": 0
+     },
+     "minutes": 85,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 45,
+     "id": "sql:S6.1",
+     "code": "S6.1",
+     "short": "Scaffold keys",
+     "name": "Scaffold every expected key, then LEFT JOIN the facts",
+     "chapter": "6",
+     "chapter_name": "Joins + aggregates without fan-out",
+     "level": 5,
+     "effort": 3,
+     "weight": 0.4031,
+     "what": "A scaffold is a row set built to contain every key the output must show (each combination of two lists, each of a fixed set of categories), whether or not any fact row has that key; the facts are LEFT JOINed onto it and aggregated per scaf…",
+     "needs": [
+      "S10.5",
+      "S3.2",
+      "S3.5",
+      "S5.1",
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "students-and-examinations",
+        "num": 1280,
+        "title": "Students and Examinations",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.034782,
+        "pool": "learn",
+        "status": "failed"
+       },
+       {
+        "slug": "count-salary-categories",
+        "num": 1907,
+        "title": "Count Salary Categories",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.002923,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "user-purchase-platform",
+        "num": 1127,
+        "title": "User Purchase Platform",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "create-a-session-bar-chart",
+        "num": 1435,
+        "title": "Create a Session Bar Chart",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 6,
+      "cold_held_back": 2
+     },
+     "minutes": 115,
+     "state": "weak",
+     "p": 0.22,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 46,
+     "id": "sql:S6.2",
+     "code": "S6.2",
+     "short": "Range join",
+     "name": "Range join: match on an interval instead of an equal key",
+     "chapter": "6",
+     "chapter_name": "Joins + aggregates without fan-out",
+     "level": 5,
+     "effort": 2,
+     "weight": 0.1823,
+     "what": "A range join matches rows on where a value falls instead of on an equal key: a point inside a period (x BETWEEN start AND end), two periods that overlap (a.start <= b.end AND b.start <= a.end), or a one-sided bound (b.time >= a.time).",
+     "needs": [
+      "S3.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "average-selling-price",
+        "num": 1251,
+        "title": "Average Selling Price",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.01705,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "find-cutoff-score-for-each-school",
+        "num": 1988,
+        "title": "Find Cutoff Score for Each School",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "the-number-of-passengers-in-each-bus-i",
+        "num": 2142,
+        "title": "The Number of Passengers in Each Bus I",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "total-sales-amount-by-year",
+        "num": 1384,
+        "title": "Total Sales Amount by Year",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 7,
+      "cold_held_back": 2
+     },
+     "minutes": 130,
+     "state": "unseen",
+     "p": 0.5,
+     "open": true,
+     "done": false
+    },
+    {
+     "step": 47,
+     "id": "sql:S6.5",
+     "code": "S6.5",
+     "short": "All, none, only",
+     "name": "All, none, only: quantifiers over an entity's rows",
+     "chapter": "6",
+     "chapter_name": "Joins + aggregates without fan-out",
+     "level": 5,
+     "effort": 3,
+     "weight": 0.0796,
+     "what": "A quantified condition says that some row, no row or every row of an entity satisfies a test; it is decided per entity by grouping the entity's rows and comparing the number of rows that pass (or violate) the test with 0 in HAVING, or by t…",
+     "needs": [
+      "S2.3",
+      "S5.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "loan-types",
+        "num": 2990,
+        "title": "Loan Types",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "sales-analysis-iii",
+        "num": 1084,
+        "title": "Sales Analysis III",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-the-quiet-students-in-all-exams",
+        "num": 1412,
+        "title": "Find the Quiet Students in All Exams",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 5,
+      "cold_held_back": 2
+     },
+     "minutes": 85,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 48,
+     "id": "sql:S10.4",
+     "code": "S10.4",
+     "short": "Rows to columns",
+     "name": "Pivot: rows into columns",
+     "chapter": "10",
+     "chapter_name": "Set operations and reshaping",
+     "level": 5,
+     "effort": 2,
+     "weight": 0.1196,
+     "what": "Pivoting turns the distinct values of one column into output columns: grouped by the row key, each output column is an aggregate that looks only at the group's rows carrying that column's value.",
+     "needs": [
+      "S5.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "reformat-department-table",
+        "num": 1179,
+        "title": "Reformat Department Table",
+        "diff": "E",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "students-report-by-geography",
+        "num": 618,
+        "title": "Students Report By Geography",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 4,
+      "cold_held_back": 2
+     },
+     "minutes": 70,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 49,
+     "id": "sql:S12.2",
+     "code": "S12.2",
+     "short": "Running aggregate",
+     "name": "Running aggregate: the total, count or maximum so far",
+     "chapter": "12",
+     "chapter_name": "Ordered windows",
+     "level": 5,
+     "effort": 2,
+     "weight": 0.1784,
+     "what": "A running aggregate is a window aggregate (SUM, COUNT, MAX, MIN, AVG) whose OVER clause has an ORDER BY, so that each row gets the aggregate of the rows from the start of its partition up to itself in that order.",
+     "needs": [
+      "S7.5"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "last-person-to-fit-in-the-bus",
+        "num": 1204,
+        "title": "Last Person to Fit in the Bus",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.016692,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "account-balance",
+        "num": 2066,
+        "title": "Account Balance",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "the-number-of-seniors-and-juniors-to-join-the-company",
+        "num": 2004,
+        "title": "The Number of Seniors and Juniors to Join the Company",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "the-number-of-seniors-and-juniors-to-join-the-company-ii",
+        "num": 2010,
+        "title": "The Number of Seniors and Juniors to Join the Company II",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 7,
+      "cold_held_back": 2
+     },
+     "minutes": 160,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 50,
+     "id": "sql:S12.1",
+     "code": "S12.1",
+     "short": "Neighbor rows",
+     "name": "Previous or next row: LAG / LEAD",
+     "chapter": "12",
+     "chapter_name": "Ordered windows",
+     "level": 6,
+     "effort": 2,
+     "weight": 0.6139,
+     "what": "LAG(x, n) and LEAD(x, n) are window functions that give each row the value of x from the row n positions before it or after it, positions being counted inside the row's partition sorted by the window's ORDER BY.",
+     "needs": [
+      "S1.2",
+      "S11.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "consecutive-numbers",
+        "num": 180,
+        "title": "Consecutive Numbers",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.045792,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "exchange-seats",
+        "num": 626,
+        "title": "Exchange Seats",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.011628,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-active-users",
+        "num": 2688,
+        "title": "Find Active Users",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "server-utilization-time",
+        "num": 3126,
+        "title": "Server Utilization Time",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 9,
+      "cold_held_back": 3
+     },
+     "minutes": 130,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 51,
+     "id": "sql:S12.3",
+     "code": "S12.3",
+     "short": "Rolling window",
+     "name": "Rolling window: last N rows or last N days",
+     "chapter": "12",
+     "chapter_name": "Ordered windows",
+     "level": 6,
+     "effort": 3,
+     "weight": 0.0958,
+     "what": "A rolling window is a window aggregate whose frame is bounded on both sides relative to the current row: by a number of rows (ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) or by a distance in the ORDER BY value (RANGE BETWEEN INTERVAL '6 days'…",
+     "needs": [
+      "S12.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "restaurant-growth",
+        "num": 1321,
+        "title": "Restaurant Growth",
+        "diff": "M",
+        "premium": 0,
+        "asks": 0.008963,
+        "pool": "learn",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-cumulative-salary-of-an-employee",
+        "num": 579,
+        "title": "Find Cumulative Salary of an Employee",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "rolling-average-steps",
+        "num": 2854,
+        "title": "Rolling Average Steps",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-bursty-behavior",
+        "num": 3089,
+        "title": "Find Bursty Behavior",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 5,
+      "cold_held_back": 1
+     },
+     "minutes": 145,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 52,
+     "id": "sql:S12.4",
+     "code": "S12.4",
+     "short": "Gaps and islands",
+     "name": "Gaps and islands: row number minus a running count marks each run",
+     "chapter": "12",
+     "chapter_name": "Ordered windows",
+     "level": 6,
+     "effort": 4,
+     "weight": 0.0312,
+     "what": "An island is a maximal run of rows that are consecutive in a counter (ids, calendar days, positions in an order) and all of the kind asked about; the breaks between islands are the gaps.",
+     "needs": [
+      "S11.1",
+      "S2.3"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "human-traffic-of-stadium",
+        "num": 601,
+        "title": "Human Traffic of Stadium",
+        "diff": "H",
+        "premium": 0,
+        "asks": 0.002923,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "active-users",
+        "num": 1454,
+        "title": "Active Users",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "report-contiguous-dates",
+        "num": 1225,
+        "title": "Report Contiguous Dates",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "consecutive-available-seats-ii",
+        "num": 3140,
+        "title": "Consecutive Available Seats II",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 10,
+      "cold_held_back": 3
+     },
+     "minutes": 160,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 53,
+     "id": "sql:S15.1",
+     "code": "S15.1",
+     "short": "Spine",
+     "name": "Spine: generate every date or number of a range, then LEFT JOIN",
+     "chapter": "15",
+     "chapter_name": "Series, sessions, percentiles, growth",
+     "level": 6,
+     "effort": 2,
+     "weight": 0.1134,
+     "what": "A spine is a generated table with exactly one row for every value of a range (every integer from a to b, every day or month between two dates), produced by generate_series because the values need not exist in any table.",
+     "needs": [
+      "S6.1",
+      "S8.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "find-the-missing-ids",
+        "num": 1613,
+        "title": "Find the Missing IDs",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       },
+       {
+        "slug": "friday-purchases-ii",
+        "num": 2994,
+        "title": "Friday Purchases II ",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "number-of-transactions-per-visit",
+        "num": 1336,
+        "title": "Number of Transactions per Visit",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "unseen",
+        "status": "unseen"
+       }
+      ],
+      "total": 5,
+      "cold_held_back": 2
+     },
+     "minutes": 130,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    }
+   ],
+   "checkpoint": [
+    {
+     "slug": "biggest-window-between-visits",
+     "num": 1709,
+     "title": "Biggest Window Between Visits",
+     "diff": "M",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "count-the-number-of-experiments",
+     "num": 1990,
+     "title": "Count the Number of Experiments",
+     "diff": "M",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "shortest-distance-in-a-plane",
+     "num": 612,
+     "title": "Shortest Distance in a Plane",
+     "diff": "M",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "leetflex-banned-accounts",
+     "num": 1747,
+     "title": "Leetflex Banned Accounts",
+     "diff": "M",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "game-play-analysis-iii",
+     "num": 534,
+     "title": "Game Play Analysis III",
+     "diff": "M",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    }
+   ],
+   "minutes": 1870,
+   "total": 19,
+   "solid": 3
+  },
+  {
+   "milestone": {
+    "id": "m4",
+    "name": "Confident",
+    "description": "Confident at FAANG / Anthropic level: the rare and hard patterns too (recursive walks, carried state, dynamic SQL, functions, percentiles, string splitting, relative rank, sessions and merged ranges), proven on unseen problems.",
+    "bar": "You pass the cold problems of every block: any unseen Medium Accepted within 15 minutes, and at least one of two unseen Hards within 35 minutes each, explaining before the first submit the query's grain, join cardinality, NULL handling and ties.",
+    "pos": 3,
+    "reached": false
+   },
+   "blocks": [
+    {
+     "step": 54,
+     "id": "sql:S9.5",
+     "code": "S9.5",
+     "short": "String to rows",
+     "name": "Split a string into rows",
+     "chapter": "9",
+     "chapter_name": "Text",
+     "level": 3,
+     "effort": 4,
+     "weight": 0.0,
+     "what": "Splitting a string into rows turns a delimited string of k tokens into k rows, each holding a position n from 1 to k and the n-th token, so that the number of rows follows the number of tokens in each cell.",
+     "needs": [
+      "S2.1",
+      "S9.4"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "find-trending-hashtags-ii",
+        "num": 3103,
+        "title": "Find Trending Hashtags II ",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "first-letter-capitalization-ii",
+        "num": 3374,
+        "title": "First Letter Capitalization II",
+        "diff": "H",
+        "premium": 0,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 2,
+      "cold_held_back": 0
+     },
+     "minutes": 100,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 55,
+     "id": "sql:S4.4",
+     "code": "S4.4",
+     "short": "Recursive walk",
+     "name": "Recursive walk: seed rows, a step, repeat until nothing new",
+     "chapter": "4",
+     "chapter_name": "Self-joins and recursive walks",
+     "level": 4,
+     "effort": 4,
+     "weight": 0.0338,
+     "what": "A recursive walk follows the links of a relation (report to manager, giver to receiver, node to node) step after step from a set of starting rows, with a recursive CTE: its seed SELECT gives the starting rows, its step SELECT joins the lin…",
+     "needs": [
+      "S10.5",
+      "S4.1",
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "all-people-report-to-the-given-manager",
+        "num": 1270,
+        "title": "All People Report to the Given Manager",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "ceo-subordinate-hierarchy",
+        "num": 3236,
+        "title": "CEO Subordinate Hierarchy",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "find-circular-gift-exchange-chains",
+        "num": 3401,
+        "title": "Find Circular Gift Exchange Chains",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 4,
+      "cold_held_back": 1
+     },
+     "minutes": 130,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 56,
+     "id": "sql:S14.3",
+     "code": "S14.3",
+     "short": "Stored routine",
+     "name": "Stored routine: a function that wraps a query",
+     "chapter": "14",
+     "chapter_name": "Modifying data and routines",
+     "level": 4,
+     "effort": 2,
+     "weight": 0.0473,
+     "what": "A stored routine is a named piece of code kept in the database and run by name with arguments; here it is a function written in PL/pgSQL.",
+     "needs": [
+      "S1.3",
+      "S7.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "the-number-of-users-that-are-eligible-for-discount",
+        "num": 2205,
+        "title": "The Number of Users That Are Eligible for Discount",
+        "diff": "E",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [],
+      "total": 2,
+      "cold_held_back": 1
+     },
+     "minutes": 25,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 57,
+     "id": "sql:S10.6",
+     "code": "S10.6",
+     "short": "Dynamic SQL",
+     "name": "Dynamic SQL: build the statement text from data, then EXECUTE it in a function",
+     "chapter": "10",
+     "chapter_name": "Set operations and reshaping",
+     "level": 6,
+     "effort": 4,
+     "weight": 0.0,
+     "what": "Dynamic SQL is a statement whose text is produced at run time: a query builds the text as a string from data, and EXECUTE, in the body of a PL/pgSQL function, runs that string as a statement.",
+     "needs": [
+      "S10.1",
+      "S10.3",
+      "S10.4",
+      "S14.3",
+      "S9.3"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "dynamic-pivoting-of-a-table",
+        "num": 2252,
+        "title": "Dynamic Pivoting of a Table",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "dynamic-unpivoting-of-a-table",
+        "num": 2253,
+        "title": "Dynamic Unpivoting of a Table",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 2,
+      "cold_held_back": 0
+     },
+     "minutes": 100,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 58,
+     "id": "sql:S11.4",
+     "code": "S11.4",
+     "short": "Relative rank",
+     "name": "Relative rank: position as a share of the partition",
+     "chapter": "11",
+     "chapter_name": "Ranking",
+     "level": 6,
+     "effort": 2,
+     "weight": 0.0,
+     "what": "A relative rank states a row's place as a share of its partition instead of as a count: PERCENT_RANK and CUME_DIST return a fraction between 0 and 1, NTILE(n) a bucket number from 1 to n.",
+     "needs": [
+      "S11.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "compute-the-rank-as-a-percentage",
+        "num": 2346,
+        "title": "Compute the Rank as a Percentage",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "top-percentile-fraud",
+        "num": 3055,
+        "title": "Top Percentile Fraud",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "premier-league-table-ranking-ii",
+        "num": 3252,
+        "title": "Premier League Table Ranking II",
+        "diff": "M",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 3,
+      "cold_held_back": 0
+     },
+     "minutes": 100,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 59,
+     "id": "sql:S12.5",
+     "code": "S12.5",
+     "short": "Carry state",
+     "name": "Carry state from row to row",
+     "chapter": "12",
+     "chapter_name": "Ordered windows",
+     "level": 6,
+     "effort": 5,
+     "weight": 0.0,
+     "what": "A carried state is a value that each row computes from the state left by the previous row and its own input columns: state(n) = f(state(n - 1), row n).",
+     "needs": [
+      "S11.1",
+      "S12.2",
+      "S4.4"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "the-number-of-passengers-in-each-bus-ii",
+        "num": 2153,
+        "title": "The Number of Passengers in Each Bus II",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [],
+      "total": 1,
+      "cold_held_back": 0
+     },
+     "minutes": 55,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 60,
+     "id": "sql:S15.4",
+     "code": "S15.4",
+     "short": "Flag, then sum",
+     "name": "Flag, then running sum: groups that start on a condition",
+     "chapter": "15",
+     "chapter_name": "Series, sessions, percentiles, growth",
+     "level": 7,
+     "effort": 3,
+     "weight": 0.0306,
+     "what": "Flag-then-sum labels groups of consecutive rows that are defined by where each group starts: every row gets 1 if it starts a new group (by a test against the previous row, or against all the rows before it) and 0 otherwise, and the running…",
+     "needs": [
+      "S12.1",
+      "S12.2",
+      "S5.1"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "consecutive-transactions-with-increasing-amounts",
+        "num": 2701,
+        "title": "Consecutive Transactions with Increasing Amounts",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [
+       {
+        "slug": "merge-overlapping-events-in-the-same-hall",
+        "num": 2494,
+        "title": "Merge Overlapping Events in the Same Hall",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       },
+       {
+        "slug": "employee-task-duration-and-concurrent-tasks",
+        "num": 3156,
+        "title": "Employee Task Duration and Concurrent Tasks",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "practice",
+        "status": "unseen"
+       }
+      ],
+      "total": 4,
+      "cold_held_back": 1
+     },
+     "minutes": 145,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 61,
+     "id": "sql:S15.5",
+     "code": "S15.5",
+     "short": "Percentiles",
+     "name": "Median and percentiles: the value at a position computed from the group's size",
+     "chapter": "15",
+     "chapter_name": "Series, sessions, percentiles, growth",
+     "level": 7,
+     "effort": 3,
+     "weight": 0.0476,
+     "what": "The median of n values in sorted order is the value at position (n + 1) / 2 when n is odd and the average of the values at positions n / 2 and n / 2 + 1 when n is even; a percentile is likewise the value at a position computed from a share…",
+     "needs": [
+      "S11.3",
+      "S12.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "median-employee-salary",
+        "num": 569,
+        "title": "Median Employee Salary",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [],
+      "total": 2,
+      "cold_held_back": 1
+     },
+     "minutes": 55,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    },
+    {
+     "step": 62,
+     "id": "sql:S15.6",
+     "code": "S15.6",
+     "short": "Period growth",
+     "name": "Period-over-period growth",
+     "chapter": "15",
+     "chapter_name": "Series, sessions, percentiles, growth",
+     "level": 7,
+     "effort": 2,
+     "weight": 0.0052,
+     "what": "Period-over-period growth is the change of a per-period total relative to the total of the period immediately before it, for the same entity: (current - previous) / previous.",
+     "needs": [
+      "S12.1",
+      "S8.2"
+     ],
+     "problems": {
+      "learn": [
+       {
+        "slug": "year-on-year-growth-rate",
+        "num": 3214,
+        "title": "Year on Year Growth Rate",
+        "diff": "H",
+        "premium": 1,
+        "asks": 0.0,
+        "pool": "learn",
+        "status": "unseen"
+       }
+      ],
+      "practice": [],
+      "total": 1,
+      "cold_held_back": 0
+     },
+     "minutes": 55,
+     "state": "unseen",
+     "p": 0.5,
+     "open": false,
+     "done": false
+    }
+   ],
+   "checkpoint": [
+    {
+     "slug": "change-null-values-in-a-table-to-the-previous-value",
+     "num": 2388,
+     "title": "Change Null Values in a Table to the Previous Value",
+     "diff": "M",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "the-users-that-are-eligible-for-discount",
+     "num": 2230,
+     "title": "The Users That Are Eligible for Discount",
+     "diff": "E",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "find-median-given-frequency-of-numbers",
+     "num": 571,
+     "title": "Find Median Given Frequency of Numbers",
+     "diff": "H",
+     "premium": 1,
+     "asks": 0.0,
+     "status": "unseen"
+    },
+    {
+     "slug": "analyze-organization-hierarchy",
+     "num": 3482,
+     "title": "Analyze Organization Hierarchy",
+     "diff": "H",
+     "premium": 0,
+     "asks": 0.0,
+     "status": "unseen"
+    }
+   ],
+   "minutes": 900,
+   "total": 9,
+   "solid": 0
+  }
+ ],
+ "next": {
+  "block_id": "sql:S3.4",
+  "code": "S3.4",
+  "short": "Has a match",
+  "step": 11,
+  "slug": "tree-node",
+  "pool": "learn",
+  "why": "the first block on the path with a recommended problem not solved yet"
+ },
+ "totals": {
+  "blocks": 62,
+  "problems": 203,
+  "minutes": 5885,
+  "solid": 15,
+  "done": 15
+ },
+ "review": []
+}

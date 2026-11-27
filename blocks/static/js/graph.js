@@ -8,7 +8,8 @@
  *
  * Colour by and arrange by 'milestone' are kept as chosen, but a track without milestones is shown by mastery and
  * arranged freely (state.colour and state.arrange report what is shown). setMilestoneFocus(id) steps back every node
- * outside that milestone.
+ * outside that milestone. setRoute(route, {frame, inset}) draws a roadmap's path (graph-route.js); like a trace it
+ * shows the blocks level and suspends the milestone focus while it is drawn.
  */
 import { openBlocks, chapterHue } from './map.js';
 import { milestoneInfo } from './ui.js';
@@ -20,13 +21,14 @@ import { createTooltip, blockCard, propCard } from './tooltip.js';
 import { declutter, placeLabel, placeGuide } from './graph-labels.js';
 import { skeleton, buildNodes, buildEdges, buildHulls, buildGuides, nodeClass, nodeLabel, paintHull, GLYPH } from './graph-dom.js';
 import { drawTrace, emphasize } from './graph-trace.js';
+import { drawRoute } from './graph-route.js';
 
 const FULL_LABELS = { blocks: 0.42, props: 1.05 };         // below this zoom only the labels that matter are shown
 const f1 = (v) => v.toFixed(1);
 
 export function createGraph(host, hooks = {}) {
   const store = hooks.store ?? { get: (k, fallback) => fallback, set() {} };
-  const { root, world, gHulls, gGuides, gEdges, gTrace, gNodes } = skeleton();
+  const { root, world, gHulls, gGuides, gEdges, gRoute, gTrace, gNodes } = skeleton();
   host.append(root);
   const tip = createTooltip(host.parentNode);              // beside the surface, so a press on the card is not a pan
   const pick = (key, allowed) => { const v = store.get(`graph.${key}`, allowed[0]); return allowed.includes(v) ? v : allowed[0]; };
@@ -53,6 +55,8 @@ export function createGraph(host, hooks = {}) {
   let roving = null;                                       // node id with tabindex 0
   let trace = null;
   let tracePaths = [];
+  let route = null;                                        // a roadmap's path: {steps, stages, here, ids: Set}
+  let routeLines = [];
   let matches = new Set();
   let guides = [];
   let pins = {};
@@ -73,7 +77,7 @@ export function createGraph(host, hooks = {}) {
   let hullEls = [];
   let guideEls = [];
 
-  const shownLevel = () => (level === 'props' && propsData.props.length && !trace ? 'props' : 'blocks');
+  const shownLevel = () => (level === 'props' && propsData.props.length && !trace && !route ? 'props' : 'blocks');
   const nodeOf = (id) => model?.byId.get(id) ?? null;
   const linkShown = (l) => !(needsOnly && (l.kind === 'helps' || l.kind === 'relates'));
   const focusNodes = () => {
@@ -147,9 +151,10 @@ export function createGraph(host, hooks = {}) {
     if (!b) return null;
     const { w, h } = vp.size();
     const left = (inset.left ?? 0) + (guides[0]?.y != null ? 30 : 0);   // room for the row labels
+    const top = inset.top ?? 0;                              // a bar floating over the map
     const bottom = inset.bottom ?? 46;                       // the floating tools
-    const k = Math.min((w - left - pad * 2) / Math.max(60, b.x1 - b.x0), (h - bottom - pad * 2) / Math.max(60, b.y1 - b.y0), maxK);
-    return { k, x: left + (w - left) / 2 - ((b.x0 + b.x1) / 2) * k, y: (h - bottom) / 2 - ((b.y0 + b.y1) / 2) * k };
+    const k = Math.min((w - left - pad * 2) / Math.max(60, b.x1 - b.x0), (h - top - bottom - pad * 2) / Math.max(60, b.y1 - b.y0), maxK);
+    return { k, x: left + (w - left) / 2 - ((b.x0 + b.x1) / 2) * k, y: top + (h - top - bottom) / 2 - ((b.y0 + b.y1) / 2) * k };
   }
 
   function fit(ids, { glide = true, ...opts } = {}) {
@@ -344,6 +349,9 @@ export function createGraph(host, hooks = {}) {
     for (const p of tracePaths) {
       p.el.setAttribute('d', p.nodes.map((n, i) => `${i ? 'L' : 'M'}${f1(n.px)} ${f1(n.py)}`).join(''));
     }
+    for (const p of routeLines) {
+      p.el.setAttribute('d', p.nodes.map((n, i) => `${i ? 'L' : 'M'}${f1(n.px)} ${f1(n.py)}`).join(''));
+    }
     if (carded && tip.key === carded.id) tip.move(anchorOf(carded));
   }
 
@@ -366,16 +374,18 @@ export function createGraph(host, hooks = {}) {
     const forced = new Set(focusNodes());
     if (model.level === 'blocks' && nodeOf(selected)) forced.add(nodeOf(selected));
     if (trace) for (const id of traceIds()) if (nodeOf(id)) forced.add(nodeOf(id));
+    if (route?.here && nodeOf(route.here)) forced.add(nodeOf(route.here));
     declutter({
       model, view: vp.view, els, guideEls, forced, matches, chosen: model.level === 'blocks' ? selected : selectedProp,
       glyphs: shownColour() === 'mastery' && model.level === 'blocks', fullAt: FULL_LABELS[model.level],
-      muted: focusing() ? (n) => n.block.milestone !== msFocus : null,
+      muted: route ? (n) => !route.ids.has(n.blockId) : focusing() ? (n) => n.block.milestone !== msFocus : null,
     });
   }
 
-  /* ── milestone focus: what lies outside the chosen milestone steps back (a trace, drawn over everything, wins) ── */
+  /* ── milestone focus: what lies outside the chosen milestone steps back (a trace or a path, drawn over
+     everything, wins) ── */
 
-  const focusing = () => !!msFocus && !trace && !!model?.nodes.some((n) => n.block.milestone === msFocus);
+  const focusing = () => !!msFocus && !trace && !route && !!model?.nodes.some((n) => n.block.milestone === msFocus);
 
   function applyFocus() {
     if (!model) return;
@@ -410,7 +420,7 @@ export function createGraph(host, hooks = {}) {
     if (!model) return;
     for (const node of lit) node.classList.remove('hl');
     lit = [];
-    const focus = trace ? [] : focusNodes();
+    const focus = trace || route ? [] : focusNodes();
     root.classList.toggle('dim', focus.length > 0);
     root.classList.toggle('needs-only', needsOnly);
     const mark = (node) => { if (node) { node.classList.add('hl'); lit.push(node); } };
@@ -491,8 +501,10 @@ export function createGraph(host, hooks = {}) {
 
   const traceIds = () => (trace ? [trace.data.origin, ...trace.data.suspects.flatMap((s) => s.path ?? [s.block_id])] : []);
 
+  /** The trace and the roadmap's path, drawn over the nodes (the trace clears every badge, so it goes first). */
   function showTrace() {
     tracePaths = drawTrace({ root, gTrace, els, nodeOf }, model.level === 'blocks' ? trace : null);
+    routeLines = drawRoute({ root, gRoute, els, nodeOf }, model.level === 'blocks' ? route : null);
     render();
   }
 
@@ -502,6 +514,17 @@ export function createGraph(host, hooks = {}) {
     if (!model) return;
     if (shownLevel() !== was) rebuild(); else { showTrace(); paint(); applyFocus(); }
     if (data && frameIt) fit([...new Set(traceIds())], { inset });
+    hooks.onState?.();
+  }
+
+  /* ── a roadmap's path ── */
+
+  function setRoute(data, { frame: frameIt = false, inset } = {}) {
+    const was = shownLevel();
+    route = data ? { ...data, ids: new Set(data.steps.map((s) => s.id)) } : null;
+    if (!model) return;
+    if (shownLevel() !== was) rebuild(); else { showTrace(); paint(); applyFocus(); }
+    if (route && frameIt && route.ids.size) fit([...route.ids], { inset });
     hooks.onState?.();
   }
 
@@ -630,7 +653,8 @@ export function createGraph(host, hooks = {}) {
         n.block = blocks.get(n.blockId);
         n.open = open.has(n.blockId);
         const { g, glyph } = els.get(n.id);
-        const keep = ['hl', 'label-off', 'label-in', 'on-path', 'suspect', 'trace-origin', 'ai-pick', 'fade', 'ms-in'].filter((c) => g.classList.contains(c));
+        const keep = ['hl', 'label-off', 'label-in', 'on-path', 'suspect', 'trace-origin', 'ai-pick', 'fade', 'ms-in',
+          'on-route', 'route-done', 'route-here'].filter((c) => g.classList.contains(c));
         g.setAttribute('class', `${nodeClass(n, matches.has(n.blockId))} ${keep.join(' ')}`);
         g.setAttribute('aria-label', nodeLabel(n, graph.milestones));
         glyph.setAttribute('d', GLYPH[n.block.state] ?? '');
@@ -658,6 +682,7 @@ export function createGraph(host, hooks = {}) {
     setGraph,
     setSelected,
     setTrace,
+    setRoute,
     emphasize: (suspectId) => emphasize({ els }, trace, tracePaths, suspectId),
     fit: () => fit(null),
     fitTo: (ids, opts) => fit(ids, opts),
@@ -672,6 +697,7 @@ export function createGraph(host, hooks = {}) {
       paint();
     },
     spotlightOpen(on) { root.classList.toggle('spot-open', !!on); },
+    focus() { if (roving && els.get(roving)) els.get(roving).g.focus({ preventScroll: true }); },
     setMatches(ids) {
       matches = new Set(ids);
       for (const n of model?.nodes ?? []) els.get(n.id).g.classList.toggle('match', matches.has(n.blockId));
@@ -701,7 +727,7 @@ export function createGraph(host, hooks = {}) {
     get state() {
       const own = model?.level === 'props' ? selectedProp : selected;
       return {
-        level, colour: shownColour(), arrange: shownMode(), hasProps: propsData.props.length > 0, tracing: !!trace,
+        level, colour: shownColour(), arrange: shownMode(), hasProps: propsData.props.length > 0, tracing: !!trace, routing: !!route,
         hasMilestones: hasMilestones(), pinned: Object.keys(pins).length, selectedPinned: own && pins[own] ? own : null,
       };
     },

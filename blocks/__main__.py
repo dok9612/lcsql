@@ -8,6 +8,8 @@
   uv run python -m blocks history         import your past attempts and solution files from the lc app (safe to repeat)
   uv run python -m blocks testbank        load the open DSA test cases from the lc app (--limit N per problem, 0 = all)
   uv run python -m blocks recredit [sql]  replay your attempts against the current curriculum (load does this too)
+  uv run python -m blocks roadmap sql     the recommended path to the next goal, with your progress (--goal m4)
+  uv run python -m blocks roadmap sql --md   write the generic roadmap to docs/roadmaps/sql.md (--out FILE)
 """
 from __future__ import annotations
 
@@ -40,6 +42,7 @@ def cmd_serve(a) -> int:
 def cmd_init(a) -> int:
     con = db.connect()
     print("problems from lc cache:", importer.import_lc_cache(con))
+    print("interview asks:", importer.import_asks(con))
     for f in sorted(config.CURRICULA.glob("*/curriculum.json")):
         print("curriculum:", curriculum.load_file(con, f))
     _rebuild(con)
@@ -67,6 +70,7 @@ def cmd_sync(a) -> int:
 
 def cmd_history(a) -> int:
     con = db.connect()
+    print("interview asks:", importer.import_asks(con))
     print("solutions:", importer.import_solutions(con))
     print("history:", importer.import_history(con))
     return 0
@@ -76,6 +80,32 @@ def cmd_recredit(a) -> int:
     from . import engine
     con = db.connect()
     print("history re-credited:", engine.recredit(con, a.track))
+    return 0
+
+
+def cmd_roadmap(a) -> int:
+    from pathlib import Path
+
+    from . import roadmap
+    con = db.connect()
+    if a.md:
+        out = Path(a.out) if a.out else config.ROOT / "docs" / "roadmaps" / f"{a.track}.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(roadmap.to_markdown(con, a.track))
+        print(f"wrote {out}")
+        return 0
+    rm = roadmap.roadmap(con, a.track, a.goal)
+    print(f"{rm['track']['name']} roadmap to {rm['goal'] or 'the end'}: {rm['totals']['solid']} of "
+          f"{rm['totals']['blocks']} blocks solid, about {rm['totals']['minutes'] // 60} h of work in all")
+    marks = {"solid": "ok", "shaky": "~ ", "weak": "! ", "unseen": "  "}
+    for s in rm["stages"]:
+        m = s["milestone"]
+        print(f"\n{m['id']} {m['name']}: {s['solid']}/{s['total']} solid, about {s['minutes'] // 60} h")
+        for b in s["blocks"]:
+            here = "   <- you are here" if rm["next"] and rm["next"]["block_id"] == b["id"] else ""
+            print(f"  {b['step']:3} [{marks[b['state']]}] {b['code']:7} {b['short']}{here}")
+        if s["checkpoint"]:
+            print("      checkpoint (blind): " + ", ".join(str(p["num"]) for p in s["checkpoint"]))
     return 0
 
 
@@ -98,6 +128,8 @@ def main(argv=None) -> int:
     s = sub.add_parser("validate"); s.add_argument("file"); s.set_defaults(fn=cmd_validate)
     s = sub.add_parser("sync"); s.add_argument("track"); s.add_argument("--limit", type=int, default=0); s.set_defaults(fn=cmd_sync)
     sub.add_parser("history").set_defaults(fn=cmd_history)
+    s = sub.add_parser("roadmap"); s.add_argument("track"); s.add_argument("--goal"); s.add_argument("--md", action="store_true")
+    s.add_argument("--out"); s.set_defaults(fn=cmd_roadmap)
     s = sub.add_parser("recredit"); s.add_argument("track", nargs="?"); s.set_defaults(fn=cmd_recredit)
     s = sub.add_parser("testbank"); s.add_argument("--limit", type=int, default=60); s.set_defaults(fn=cmd_testbank)
     a = p.parse_args(argv)

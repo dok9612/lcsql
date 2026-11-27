@@ -1,10 +1,13 @@
 /* fixtures.js: answers the map's endpoints from /static/fixtures/*.json when the page URL has ?fixtures=1.
  * Loaded only then (api.js imports it on demand). The files are written by scripts/make_fixtures.py in the
  * contract's shapes; this module only routes paths to them and fakes the few writes so every state can be seen:
- *   ?fixtures=1          graph, props (none), block, trace, chat and AI status come from here; other paths go to the server
+ *   ?fixtures=1          graph, props (none), block, trace, roadmap, chat and AI status come from here; other paths go to
+ *                        the server. The roadmap files hold the whole path (the last goal): a nearer goal is the same
+ *                        path cut after its stage, with `next`, `review` and the totals worked out again as the server does.
  *   ?fixtures=1&ai=off   /api/ai/status says unavailable
  *   ?fixtures=1&milestones=off   every track as one without milestones (docs/CONTRACT.md section 8: none in
- *                        /api/graph, `milestone` '' on blocks, null in /api/block and {reached: null, next: null} in /api/tracks)
+ *                        /api/graph, `milestone` '' on blocks, null in /api/block and {reached: null, next: null} in
+ *                        /api/tracks; section 10: one stage, no goals, `goal` null, in /api/roadmap)
  */
 
 const BASE = '/static/fixtures/';
@@ -26,9 +29,9 @@ async function file(name) {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ok = (data) => ({ data });
 
-function notFound(message) {
+function notFound(message, status = 404) {
   const err = new Error(message);
-  err.status = 404;
+  err.status = status;
   throw err;
 }
 
@@ -75,6 +78,51 @@ async function block(id) {
   };
 }
 
+/** `next`, `review` and the totals of a path, as blocks/roadmap.py works them out. */
+function walk(stages) {
+  const path = stages.flatMap((s) => s.blocks);
+  const here = path.find((b) => !b.done) ?? null;
+  const todo = here ? [...here.problems.learn, ...here.problems.practice].find((p) => p.status !== 'accepted') : null;
+  const upto = here ? here.step : path.length + 1;
+  return {
+    next: here ? {
+      block_id: here.id, code: here.code, short: here.short, step: here.step, slug: todo?.slug ?? null, pool: todo?.pool ?? null,
+      why: todo ? 'the first block on the path with a recommended problem not solved yet'
+        : 'the first block on the path not done yet; it has no problems: read its propositions',
+    } : null,
+    review: path.filter((b) => b.step < upto && b.state === 'weak').map((b) => b.code).slice(0, 8),
+    totals: {
+      blocks: path.length,
+      problems: path.reduce((n, b) => n + b.problems.learn.length + b.problems.practice.length, 0)
+        + stages.reduce((n, s) => n + s.checkpoint.length, 0),
+      minutes: stages.reduce((n, s) => n + s.minutes, 0),
+      solid: path.filter((b) => b.state === 'solid').length,
+      done: path.filter((b) => b.done).length,
+    },
+  };
+}
+
+async function roadmap(track, goal) {
+  if (!track) notFound('Say which track: /api/roadmap?track=sql&goal=m2', 400);
+  if (!['sql', 'dsa'].includes(track)) notFound(`No such track: ${track}`);
+  const full = await file(`roadmap-${track}.json`);
+  if (noMilestones || !full.goals.length) {                // one stage: every block, in the order of the path
+    const blocks = full.stages.flatMap((s) => s.blocks);
+    const checkpoint = full.stages.flatMap((s) => s.checkpoint).slice(0, 5);
+    const stage = {
+      milestone: { id: '', name: full.track.name, description: '', bar: '', pos: 0, reached: false },
+      blocks, checkpoint, minutes: full.stages.reduce((n, s) => n + s.minutes, 0),
+      solid: blocks.filter((b) => b.state === 'solid').length, total: blocks.length,
+    };
+    return { ...full, goal: null, goals: [], stages: [stage], ...walk([stage]) };
+  }
+  const ids = full.goals.map((g) => g.id);
+  const want = goal ?? (full.goals.find((g) => !g.reached) ?? full.goals.at(-1)).id;
+  if (!ids.includes(want)) notFound(`No such goal in ${track}: ${want} (the goals are ${ids.join(', ')})`);
+  const stages = full.stages.slice(0, ids.indexOf(want) + 1);
+  return { ...full, goal: want, stages, ...walk(stages) };
+}
+
 async function trace(id) {
   const t = await file('trace-sample.json');
   if (Number(id) !== t.id) notFound(`No trace ${id} in the fixtures (only ${t.id}).`);
@@ -98,6 +146,7 @@ export async function handle(method, path, body) {
     if (p === '/api/tracks') return ok(await tracks());
     if (p === '/api/graph') return ok(await graph(url.searchParams.get('track')));
     if (p === '/api/props') return ok({ props: [], chains: [] });          // the fixtures carry no propositions graph
+    if (p === '/api/roadmap') return ok(await roadmap(url.searchParams.get('track'), url.searchParams.get('goal') || null));
     if ((m = /^\/api\/block\/(.+)$/.exec(p))) return ok(await block(decodeURIComponent(m[1])));
     if ((m = /^\/api\/trace\/(\d+)$/.exec(p))) return ok(await trace(m[1]));
     if ((m = /^\/api\/chat\/(.+)$/.exec(p))) return ok([]);

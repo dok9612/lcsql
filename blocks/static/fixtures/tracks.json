@@ -2,15 +2,15 @@
  {
   "id": "sql",
   "name": "SQL",
-  "goal": "Solve any LeetCode SQL problem in MySQL by deriving the query, and explain its grain, join cardinality, NULL handling and ties.",
-  "blocks": 63,
+  "goal": "Solve any LeetCode SQL problem in PostgreSQL by deriving the query, and explain its grain, join cardinality, NULL handling and ties.",
+  "blocks": 62,
   "problems": 323,
   "labelled": 323,
   "states": {
    "solid": 15,
    "shaky": 2,
    "weak": 4,
-   "unseen": 42
+   "unseen": 41
   },
   "milestone": {
    "reached": "m1",
@@ -20,15 +20,15 @@
  {
   "id": "dsa",
   "name": "DSA",
-  "goal": "Solve an unseen LeetCode medium by recognising its technique and deriving the solution.",
-  "blocks": 149,
+  "goal": "Solve an unseen LeetCode Algorithms problem of interview difficulty in Python: recognise from the statement which idea it turns on, derive a solution that is Accepted within interview time, and explain why it is correct and what its time and space complexity are. Concurrency, SQL and system design are out of scope.",
+  "blocks": 152,
   "problems": 3705,
-  "labelled": 3193,
+  "labelled": 3187,
   "states": {
-   "solid": 36,
-   "shaky": 9,
-   "weak": 5,
-   "unseen": 99
+   "solid": 34,
+   "shaky": 10,
+   "weak": 7,
+   "unseen": 101
   },
   "milestone": {
    "reached": null,
