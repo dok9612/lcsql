@@ -15,6 +15,10 @@ ADDED_COLUMNS = [
     ("block", "milestone", "TEXT NOT NULL DEFAULT ''"),
     ("problem", "asks", "REAL NOT NULL DEFAULT 0"),
     ("problem", "planned", "INTEGER NOT NULL DEFAULT 0"),
+    ("attempt", "grade", "TEXT NOT NULL DEFAULT ''"),
+    ("attempt", "miss", "TEXT NOT NULL DEFAULT ''"),
+    ("attempt", "help", "TEXT NOT NULL DEFAULT ''"),
+    ("attempt", "graded", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

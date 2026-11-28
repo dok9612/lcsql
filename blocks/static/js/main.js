@@ -1,17 +1,20 @@
-/* main.js: the page. Hash routes (#/sql, #/sql/b/S3.2, #/sql/t/12, #/sql/roadmap, #/sql/roadmap/m2, #/sql/path/m2,
- * #/p/<slug>), the top bar, and the wiring between the map (two views of it: the node graph and the blocks in rows),
- * the roadmap, the side panel, the trace card and the workspace. `map` is whichever map view is showing; both answer
- * the same calls.
+/* main.js: the page. Hash routes: #/ opens the path of the last track; #/<track>/roadmap[/<goal>] is the Path page
+ * (what to do next); #/<track> is the Map, #/<track>/b/<code> a block of it, #/<track>/b/<code>/p<N> that block with
+ * one proposition in focus, #/<track>/t/<id> a failure's trace, #/<track>/path[/<goal>] the path drawn on the map;
+ * #/<track>/journey is the Journey page (how the solves went, the climb, what to solve again); #/p/<slug> is a
+ * problem's workspace. This file holds the top bar (track, the three views, Continue, search, the AI model) and the
+ * wiring between the map (two layouts of it: the web of nodes and the grid of blocks; `map` is whichever shows, both
+ * answer the same calls), the path, the journey, the side panel, the trace card and the workspace.
  *
- * Milestones (a track that has them): the top bar's strip has one toggle per milestone. Choosing one focuses the
- * map on it (every block outside steps back) until the learner leaves the focus: the same toggle, the focus bar on
- * the map, or Esc. The focus is remembered per track (localStorage `blocks.msFocus.<track>`); nothing is focused
- * until the learner chooses. A track without milestones shows none of this.
+ * What the page knows about the learner comes from four payloads per track: /api/graph (blocks, their standing, what
+ * is done and open), /api/props (propositions and their reasoning steps), /api/roadmap (the path and its next step:
+ * the Continue button and every "next" on the page come from it) and /api/climb (how far each proposition and block
+ * has climbed). They are fetched again after every attempt and every change of a grade.
  *
- * Roadmap (/api/roadmap, docs/CONTRACT.md section 10): #/<track>/roadmap[/<goal>] is the third view (js/roadmap.js);
- * a block chosen there shows in the side panel and the roadmap stays. "Show on map" opens #/<track>/path[/<goal>]:
- * the graph with the path drawn on it (as a trace is: #/<track>/t/<id>), until "Back to roadmap", "Hide path" or
- * Esc. With nothing selected, the side panel starts with the next step of the track's default roadmap.
+ * Milestones (a track that has them): the map's bar has one toggle per milestone. Choosing one focuses the map on it
+ * (every block outside steps back, and the fitted view frames it) until the learner leaves the focus: the same
+ * toggle, the focus bar on the map, or Esc. The focus is remembered per track (localStorage
+ * `blocks.msFocus.<track>`). A track without milestones shows none of this.
  */
 import { api } from './api.js';
 import { el, fill, toast, STATE, stateDot, announce, ago, milestoneInfo, milestoneColour, msTag, msBar } from './ui.js';
@@ -21,8 +24,10 @@ import { createGraphControls } from './graph-controls.js';
 import { createTooltip } from './tooltip.js';
 import { renderBlock, renderOverview, renderBlockError } from './panel.js';
 import { createChat } from './chat.js';
+import { createAIPicker } from './ai-picker.js';
+import { createSearch } from './search.js';
 import { renderTraceCard, verdictLabel } from './trace.js';
-import { createRoadmap } from './roadmap.js';
+import { createRoadmap, nextProblem } from './roadmap.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -52,6 +57,8 @@ const S = {
   view: null,
   spot: false,
   msFocus: null,          // the milestone id the map is focused on, or null
+  climb: null,            // the /api/climb payload of the track: how far each proposition and block has climbed
+  again: null,            // {track: [...]}: the journey's "solve again" rows, for the Path page; dropped when the record moves
   home: null,             // the loaded track's default roadmap, for the side panel's "Next step": {data} | {error}
   roadmap: null,          // the /api/roadmap payload drawn in the Roadmap view
   mapPath: null,          // the payload whose path is drawn on the map (#/<track>/path/<goal>)
@@ -60,7 +67,9 @@ const S = {
 
 const codeOf = (id) => id.split(':').slice(1).join(':');
 const trackOf = (id) => id.split(':')[0];
-const blockHash = (id) => `#/${trackOf(id)}/b/${encodeURIComponent(codeOf(id))}`;
+/** The page of a block; with `prop` (a proposition's id) that proposition is in focus: #/sql/b/S2.1/p7 */
+const blockHash = (id, prop = null) => `#/${trackOf(id)}/b/${encodeURIComponent(codeOf(id))}${prop ? `/${prop.split('/').pop()}` : ''}`;
+const journeyHash = (track) => `#/${track}/journey`;
 const apiId = (id) => encodeURIComponent(id).replace(/%3A/gi, ':');
 const roadmapHash = (track, goal) => `#/${track}/roadmap${goal ? `/${encodeURIComponent(goal)}` : ''}`;
 const pathHash = (track, goal) => `#/${track}/path${goal ? `/${encodeURIComponent(goal)}` : ''}`;
@@ -81,8 +90,13 @@ function parseRoute() {
   }
   if (parts[0] === 'p' && parts[1]) return { view: 'problem', slug: parts[1] };
   if (parts[1] === 'roadmap') return { view: 'roadmap', track: parts[0], goal: parts[2] ?? null };
-  const r = { view: 'map', track: parts[0] ?? null, block: null, trace: null, path: null };
-  if (parts[1] === 'b' && parts[2]) r.block = parts.slice(2).join('/');
+  if (parts[1] === 'journey') return { view: 'journey', track: parts[0] };
+  const r = { view: 'map', track: parts[0] ?? null, block: null, prop: null, trace: null, path: null, bare: !parts.length };
+  if (parts[1] === 'b' && parts[2]) {
+    const rest = parts.slice(2);
+    if (rest.length > 1 && /^p\d+$/.test(rest.at(-1))) r.prop = rest.pop();     // a proposition of the block, in focus
+    r.block = rest.join('/');
+  }
   if (parts[1] === 't' && /^\d+$/.test(parts[2] ?? '')) r.trace = Number(parts[2]);
   if (parts[1] === 'path') r.path = { goal: parts[2] ?? null };
   return r;
@@ -108,10 +122,12 @@ async function onRoute() {
   const r = parseRoute();
   const seq = ++routeSeq;
   const prior = document.activeElement;
-  const onTrack = r.view === 'map' || r.view === 'roadmap';
+  const onTrack = r.view === 'map' || r.view === 'roadmap' || r.view === 'journey';
   if (onTrack && (!r.track || (S.tracks.length && !S.tracks.some((t) => t.id === r.track)))) {
     if (r.track) toast(`There is no track called “${r.track}”.`, { kind: 'error' });
-    go(r.view === 'roadmap' ? roadmapHash(defaultTrack()) : `#/${defaultTrack()}`, { replace: true });
+    // the app opens on the path: what to do next (the map is one click away)
+    go(r.bare || r.view === 'roadmap' ? roadmapHash(defaultTrack()) : r.view === 'journey' ? journeyHash(defaultTrack())
+      : `#/${defaultTrack()}`, { replace: true });
     return;
   }
   S.route = r;
@@ -123,9 +139,12 @@ async function onRoute() {
     showView('roadmap', () => roadmapView.busy(track, name));
   }
   renderTracks();
+  renderNav();
   if (track !== S.track || !S.graph) await loadTrack(track);
   if (seq !== routeSeq) return;
   if (!r.path) clearPath();
+  renderNav();
+  renderContinue();
 
   if (r.view === 'problem') {
     document.title = `${r.slug} · blocks`;
@@ -137,6 +156,13 @@ async function onRoute() {
   if (r.view === 'roadmap') {
     closeTrace();
     await openRoadmap(r.goal, seq, { prior });
+    renderNav();                             // the goal it opened on
+    chat.sync();
+    return;
+  }
+  if (r.view === 'journey') {
+    closeTrace();
+    await openJourney(seq);
     chat.sync();
     return;
   }
@@ -153,7 +179,10 @@ async function onRoute() {
       return;
     }
     if (r.path) await openPath(r.path.goal, seq, { prior });   // the selection stays: blocks are looked at on the path
-    else select(id, { reveal: true });
+    else {
+      S.prop = id && r.prop ? `${id}/${r.prop}` : null;
+      select(id, { reveal: true });
+    }
   }
   if (seq !== routeSeq) return;
   renderStrip();
@@ -171,6 +200,7 @@ function showView(view, update) {
     $('map-view').hidden = view !== 'map';
     $('work-view').hidden = view !== 'problem';
     $('roadmap-view').hidden = view !== 'roadmap';
+    $('journey-view').hidden = view !== 'journey';
     update?.();
   };
   if (S.view === 'roadmap' && view !== 'roadmap') roadmapLeft = { data: roadmapView.data, top: $('roadmap-view').scrollTop };
@@ -206,11 +236,14 @@ async function loadTrack(track) {
   S.msFocus = null;
   S.home = null;
   S.roadmap = null;
+  S.climb = null;
+  renderBlockTab();                        // the old track's panel does not linger while the new one loads
   try {
-    [S.graph, S.props, S.home] = await Promise.all([
+    [S.graph, S.props, S.home, S.climb] = await Promise.all([
       api.get(`/api/graph?track=${encodeURIComponent(track)}`),
       api.get(`/api/props?track=${encodeURIComponent(track)}`).catch(() => null),     // the graph works without them
       homeRoadmap(track),                                                            // and without a roadmap
+      api.get(`/api/climb?track=${encodeURIComponent(track)}`).catch(() => null),     // and without the climb
     ]);
   } catch (err) {
     mapMessage(`The map could not be loaded: ${err.message}`, [
@@ -234,9 +267,17 @@ async function loadTrack(track) {
 
 function applyGraph() {
   if (S.msFocus && !milestoneInfo(S.graph).byId.has(S.msFocus)) S.msFocus = null;   // the curriculum changed under it
-  map.setMilestoneFocus(S.msFocus);
-  map.setGraph(S.graph, S.props ?? undefined);
-  if (S.selected) map.setSelected(S.selected, { prop: S.prop });
+  try {                                    // a fault in drawing the map must not take the panel and the other views with it
+    map.setMilestoneFocus(S.msFocus);
+    map.setGraph(S.graph, S.props ?? undefined);
+    map.setClimb?.(S.climb);
+    if (S.selected) map.setSelected(S.selected, { prop: S.prop });
+  } catch (err) {
+    console.error(err);
+    mapMessage(`The map could not be drawn: ${err.message}`, [
+      el('button.btn', { type: 'button', onclick: () => location.reload() }, 'Reload')]);
+  }
+  renderContinue();
   renderProgress();
   renderMilestones();
   renderFocusBar();
@@ -251,7 +292,16 @@ function renderLegend() {
   const info = milestoneInfo(S.graph);
   $('legend-ms').hidden = !info.has;
   $('legend-milestones').replaceChildren(...info.list.flatMap((m, i) => [
-    msTag(m.id, i), el('span', el('b', m.name), ` · ${m.solid}/${m.blocks} solid`), el('span.ms-status', MS_STATUS[info.status(m.id)] ?? '')]));
+    msTag(m.id, i), el('span', el('b', m.name), ` · ${m.done ?? m.solid}/${m.blocks} done`), el('span.ms-status', MS_STATUS[info.status(m.id)] ?? '')]));
+}
+
+/** The zoom readout: what it shows is also what it is called (its press goes back to 100%). */
+function showZoom(k) {
+  const pct = `${Math.round(k * 100)}%`;
+  const node = $('zoom-val');
+  node.textContent = pct;
+  node.setAttribute('aria-label', `${pct} zoom: back to 100%`);
+  node.title = 'Back to 100%';
 }
 
 /* Bring the view that is showing up to date with everything the page knows (after a track load or a view switch). */
@@ -262,7 +312,7 @@ function syncView() {
   map.spotlightOpen(S.spot);
   if (S.trace && S.route.trace != null) lightTrace();
   if (S.mapPath && S.route.path) lightPath({ frame: true });
-  $('zoom-val').textContent = `${Math.round(map.view.k * 100)}%`;
+  showZoom(map.view.k);
   controls.sync();
 }
 
@@ -275,6 +325,7 @@ function setMapMode(mode) {
   $('map').hidden = mapMode !== 'blocks';
   $('graph-bar').hidden = mapMode !== 'graph' || !$('map-msg').hidden;
   $('graph-actions').hidden = mapMode !== 'graph';
+  $('needs-only-box').hidden = mapMode === 'graph';
   $('view-graph').setAttribute('aria-pressed', String(mapMode === 'graph'));
   $('view-blocks').setAttribute('aria-pressed', String(mapMode === 'blocks'));
   syncView();
@@ -285,21 +336,27 @@ async function refreshGraph() {
   if (!S.track) return;
   const track = S.track;
   forgetRoadmaps();                        // the states moved: every roadmap is asked for again
+  S.again = null;
   try {
-    const [graph, tracks, home] = await Promise.all([
+    const [graph, tracks, home, props, climb] = await Promise.all([
       api.get(`/api/graph?track=${encodeURIComponent(track)}`),
       api.get('/api/tracks').catch(() => S.tracks),
       homeRoadmap(track),
+      api.get(`/api/props?track=${encodeURIComponent(track)}`).catch(() => S.props),   // their problem counts move too
+      api.get(`/api/climb?track=${encodeURIComponent(track)}`).catch(() => S.climb),
     ]);
     if (track !== S.track) return;
     S.graph = graph;
     S.tracks = tracks;
     S.home = home;
+    S.props = props;
+    S.climb = climb;
     applyGraph();
     renderTracks();
     if (S.trace && S.route.trace != null) map.setTrace(S.trace, { ai: S.trace.ai?.block_id });
     if (S.selected) loadDetail(S.selected, { quiet: true });
     if (S.route.view === 'roadmap') openRoadmap(S.route.goal, routeSeq, { keep: true });
+    if (S.route.view === 'journey') openJourney(routeSeq, { keep: true });
     if (S.route.view === 'map' && S.route.path) openPath(S.route.path.goal, routeSeq, { refresh: true });
     chat.sync();
   } catch (err) {
@@ -350,7 +407,7 @@ const chapterIndex = () => new Map((S.graph?.chapters ?? []).map((c, i) => [c.id
 async function openRoadmap(goal, seq, { prior = null, keep = false } = {}) {
   const track = S.track;
   const name = S.graph?.track.name ?? S.tracks.find((t) => t.id === track)?.name ?? track;
-  document.title = `Roadmap · ${name} · blocks`;
+  document.title = `Path · ${name} · blocks`;
   const ready = roadmaps.data.get(roadmapKey(track, goal));
   if (!ready && !keep) await showView('roadmap', () => roadmapView.busy(track, name));
   let d;
@@ -359,9 +416,9 @@ async function openRoadmap(goal, seq, { prior = null, keep = false } = {}) {
   } catch (err) {
     if (seq !== routeSeq) return;
     const actions = err.status === 404 && goal
-      ? [el('a.btn', { href: roadmapHash(track) }, 'Show the roadmap to your next goal')]
+      ? [el('a.btn', { href: roadmapHash(track) }, 'Show the path to your next goal')]
       : [el('button.btn', { type: 'button', onclick: () => { forgetRoadmaps(); onRoute(); } }, 'Try again')];
-    await showView('roadmap', () => roadmapView.message(`The roadmap could not be loaded: ${err.message}`, actions));
+    await showView('roadmap', () => roadmapView.message(`The path could not be loaded: ${err.message}`, actions));
     return;
   }
   if (seq !== routeSeq) return;
@@ -369,10 +426,17 @@ async function openRoadmap(goal, seq, { prior = null, keep = false } = {}) {
   S.goalOf[track] = d.goal ?? null;
   const back = roadmapLeft?.data === d ? roadmapLeft.top : null;         // coming back to the same roadmap: as it was
   roadmapLeft = null;
-  await showView('roadmap', () => roadmapView.show(d, {
-    selected: S.selected, chapters: chapterIndex(), scroll: keep ? 'keep' : back ?? 'here',
-  }));
+  const options = (scroll) => ({
+    selected: S.selected, chapters: chapterIndex(), scroll, climb: S.climb, again: S.again?.[track] ?? null,
+  });
+  await showView('roadmap', () => roadmapView.show(d, options(keep ? 'keep' : back ?? 'here')));
   if (prior && focusLost(prior)) roadmapView.focusHere();
+  if (!S.again?.[track]) {                 // what to solve again comes with the journey: asked once, shown when it arrives
+    api.get(`/api/journey?track=${encodeURIComponent(track)}`).then((j) => {
+      (S.again ??= {})[track] = j.again ?? [];
+      if (seq === routeSeq && S.roadmap === d && S.route.view === 'roadmap') roadmapView.show(d, options('keep'));
+    }).catch(() => {});
+  }
 }
 
 function showOnMap() {
@@ -439,8 +503,8 @@ function renderPathBar() {
   const goal = (d.goals ?? []).find((g) => g.id === d.goal);
   const n = d.next;
   fill(bar,
-    el('a.btn.small.primary', { href: roadmapHash(S.track, d.goal), title: 'The roadmap, as you left it' },
-      el('span', { 'aria-hidden': 'true' }, '‹'), 'Back to roadmap'),
+    el('a.btn.small.primary', { href: roadmapHash(S.track, d.goal), title: 'The path, as you left it' },
+      el('span', { 'aria-hidden': 'true' }, '‹'), 'Back to the path'),
     el('span.pb-what', 'Path to ', goal ? [msTag(goal.id, info.pos.get(goal.id)), el('b', goal.name)] : el('b', `the end of ${d.track?.name ?? 'the track'}`),
       el('span.pb-n', ` · ${d.totals?.blocks ?? 0} steps`)),
     n ? el('button.pb-here', {
@@ -451,14 +515,84 @@ function renderPathBar() {
     el('button.btn.small.ghost', { type: 'button', title: 'Leave the path on the map (Esc)', onclick: leavePath }, 'Hide path'));
 }
 
+/* ───────────────────────── journey ───────────────────────── */
+
+let journeyView = null;            // the page of journey.js, made the first time it is opened
+
+/** How the solves went, how far the climb has got, what to solve again (#/<track>/journey). */
+async function openJourney(seq, { keep = false } = {}) {
+  const track = S.track;
+  document.title = `Journey · ${S.graph?.track.name ?? track} · blocks`;
+  const host = $('journey-view');
+  try {
+    if (!journeyView) {
+      const { createJourney } = await import('./journey.js');
+      journeyView = createJourney(host, { onGrade: gradeAttempt, blockHref: (code) => `#/${S.track}/b/${encodeURIComponent(code)}` });
+    }
+    if (!keep) journeyView.showLoading?.();
+    const [data, climb] = await Promise.all([
+      api.get(`/api/journey?track=${encodeURIComponent(track)}`),
+      S.climb ?? api.get(`/api/climb?track=${encodeURIComponent(track)}`),
+    ]);
+    if (seq !== routeSeq) return;
+    S.climb = climb;
+    (S.again ??= {})[track] = data.again ?? [];
+    journeyView.show(data, climb);
+    if (!keep && nothingFocused()) journeyView.focusTop?.();
+  } catch (err) {
+    if (seq !== routeSeq) return;
+    if (journeyView?.showError) journeyView.showError(`The journey could not be loaded: ${err.message}`, () => onRoute());
+    else fill(host, el('div.rm-in', el('p.empty', `The journey could not be shown: ${err.message}`)));
+  }
+}
+
+/** Say how a solve went (or change it): the grade is stored, the evidence is derived again, every view follows. */
+async function gradeAttempt(attemptId, body) {
+  const out = await api.post(`/api/attempt/${attemptId}/grade`, body);
+  await refreshGraph();
+  return out;
+}
+
 /* ───────────────────────── top bar ───────────────────────── */
+
+/* The three views of a track: the path (what to do next), the map (everything and how it is linked), the journey
+   (how it went). The current one carries aria-current; the map's link remembers the block that was open. */
+function renderNav() {
+  const track = (S.route.view === 'problem' ? S.track : S.route.track) ?? S.track ?? defaultTrack();
+  const set = (id, href, on) => {
+    const a = $(id);
+    a.setAttribute('href', href);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  };
+  set('nav-path', roadmapHash(track, S.goalOf[track]), S.route.view === 'roadmap');
+  set('nav-map', S.selected && trackOf(S.selected) === track ? blockHash(S.selected, S.prop) : `#/${track}`, S.route.view === 'map');
+  set('nav-journey', journeyHash(track), S.route.view === 'journey');
+}
+
+/* The one button that is always there: the next problem on the path (or, when its block has none, the block). */
+function renderContinue() {
+  const a = $('continue');
+  const d = S.home?.data;
+  const n = d?.next;
+  a.hidden = !n;
+  if (!n) return;
+  const p = nextProblem(d);
+  const here = p ? S.route.view === 'problem' && S.route.slug === p.slug : S.route.view === 'map' && S.selected === n.block_id;
+  a.setAttribute('href', p ? `#/p/${encodeURIComponent(p.slug)}` : blockHash(n.block_id));
+  if (here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  const what = p ? `${p.num ? `${p.num}. ` : ''}${p.title || p.slug}` : `read ${n.short || n.code}`;
+  a.title = `The next step on your path: ${n.code}${n.short ? ` ${n.short}` : ''}\n${what}`;
+  fill(a, el('span.c-go', here ? 'You are on' : 'Continue'), el('span.c-what', el('b', n.code), ' ', what),
+    el('span.c-arrow', { 'aria-hidden': 'true' }, '→'));
+}
 
 function renderTracks() {
   const current = S.route.view === 'problem' ? S.track : S.route.track;
   const stage = (ms) => (ms?.reached || ms?.next
     ? `\nMilestones: ${ms.reached ? `${ms.reached} reached` : 'none reached yet'}${ms.next ? `, next ${ms.next}` : ', every one reached'}` : '');
   $('tracks').replaceChildren(...S.tracks.map((t) => el('a', {
-    href: S.route.view === 'roadmap' ? roadmapHash(t.id) : `#/${t.id}`, 'aria-current': t.id === current ? 'page' : null,
+    href: S.route.view === 'roadmap' ? roadmapHash(t.id) : S.route.view === 'journey' ? journeyHash(t.id) : `#/${t.id}`,
+    'aria-current': t.id === current ? 'page' : null,
     title: `${t.name}: ${t.blocks} blocks, ${t.labelled} labelled problems${stage(t.milestone)}\n${t.goal}`,
   }, t.name)));
 }
@@ -517,7 +651,7 @@ function setMsFocus(id) {
     announce('Every block is shown again.');
     return;
   }
-  announce(`The map is focused on ${m.id}, ${m.name}: ${m.solid} of ${m.blocks} blocks solid. The blocks outside it step back.`);
+  announce(`The map is focused on ${m.id}, ${m.name}: ${m.done ?? m.solid} of ${m.blocks} blocks done. The blocks outside it step back.`);
   if (S.route.view === 'map' && S.route.trace == null && !S.route.path) {
     const ids = S.graph.blocks.filter((b) => b.milestone === next).map((b) => b.id);
     if (ids.length) map.fitTo(ids, { maxK: 1 });
@@ -536,8 +670,8 @@ function msCard(id) {
   return [
     el('div.gtip-head', msTag(m.id, info.pos.get(id)), el('b', m.name), MS_STATUS[status] ? el('span.ms-status', MS_STATUS[status]) : null),
     m.description ? el('p.gtip-def', m.description) : null,
-    el('div.mst-progress', msBar(m), el('span', el('b', m.solid), ` of ${m.blocks} solid`)),
-    el('div.gtip-foot', ['shaky', 'weak', 'unseen'].map((s) => `${m[s]} ${s}`).join(' · ')),
+    el('div.mst-progress', msBar(m), el('span', el('b', m.done ?? m.solid), ` of ${m.blocks} done`)),
+    el('div.gtip-foot', 'How its blocks stand: ' + ['solid', 'shaky', 'weak', 'unseen'].map((s) => `${m[s]} ${s}`).join(' · ')),
     el('div.gtip-notes', S.msFocus === id ? 'The map is focused on it. Choose it again, or press Esc, to show every block.'
       : 'Choose it (click or Enter) to focus the map on it: the blocks outside it step back.'),
   ];
@@ -564,10 +698,10 @@ function renderMilestones() {
     const status = info.status(m.id);
     seg.dataset.status = status;
     seg.setAttribute('aria-pressed', String(S.msFocus === m.id));
-    seg.setAttribute('aria-label', `${m.id} ${m.name}: ${m.solid} of ${m.blocks} blocks solid`
+    seg.setAttribute('aria-label', `${m.id} ${m.name}: ${m.done ?? m.solid} of ${m.blocks} blocks done`
       + `${status === 'reached' ? ', reached' : status === 'next' ? ', the next milestone' : ''}`);
     seg.querySelector('.ms-done').hidden = status !== 'reached';
-    seg.querySelector('.meter i').style.width = `${m.blocks ? Math.round((100 * m.solid) / m.blocks) : 0}%`;
+    seg.querySelector('.meter i').style.width = `${m.blocks ? Math.round((100 * (m.done ?? m.solid)) / m.blocks) : 0}%`;
   }
   if (msTip.key) msTip.refresh();
 }
@@ -600,7 +734,7 @@ function renderFocusBar() {
   if (bar.hidden) return;
   fill(bar, msTag(m.id, info.pos.get(m.id)),
     el('span.mf-name', el('b', m.name), ' in focus'),
-    el('span.mf-n', { title: `${m.solid} of its ${m.blocks} blocks are solid` }, `${m.solid}/${m.blocks} solid`),
+    el('span.mf-n', { title: `${m.done ?? m.solid} of its ${m.blocks} blocks are done; ${m.solid} of them stand solid` }, `${m.done ?? m.solid}/${m.blocks} done`),
     el('button.btn.small', {
       type: 'button', title: 'Leave the focus (Esc)',
       onclick: (e) => {
@@ -621,92 +755,49 @@ async function refreshAI() {
   const node = $('ai-status');
   node.dataset.ai = S.ai.available ? 'on' : 'off';
   const text = S.ai.available
-    ? `AI available: ${[S.ai.provider, S.ai.model].filter(Boolean).join(' · ')}`
+    ? `AI: ${[S.ai.provider, S.ai.model, S.ai.effort].filter(Boolean).join(' · ')}`
     : `AI unavailable: ${S.ai.why || 'no provider'}`;
-  node.title = `${text}\nClick to open Ask AI`;
+  node.title = `${text}\nClick to choose the AI model`;
   node.setAttribute('aria-label', text);
   chat.setStatus(S.ai);
   if (S.trace) renderTrace();
 }
 
 /* search: code first, then words in the label and the name */
-function setupSearch() {
-  const input = $('search');
-  const list = $('search-list');
-  let hits = [];
-  let active = 0;
+let search = null;                 // js/search.js: blocks at once from the loaded map, problems and propositions from /api/search
 
-  const close = () => {
-    list.hidden = true;
-    input.setAttribute('aria-expanded', 'false');
-    input.removeAttribute('aria-activedescendant');
-    graphView.setMatches([]);
-  };
-  const pick = (b) => {
-    close();
-    input.value = '';
-    input.blur();
-    if (S.route.view === 'roadmap') {              // the roadmap stays: the block shows in the panel and on the path
-      select(b.id);
-      openPanel();
-      setTab('block');
-      const shown = roadmapView.data;
-      if (shown && !roadmapView.reveal(b.id)) {
-        const ms = milestoneInfo(S.graph).byId.get(b.milestone);
-        const goal = shown.goals?.find((g) => g.id === shown.goal);
-        toast(`${b.code} is not on the path to ${goal ? `${goal.id} ${goal.name}` : 'this goal'}${ms ? `: it belongs to ${ms.id} ${ms.name}` : ''}. It is open in the side panel.`);
-      }
-      return;
-    }
-    go(blockHash(b.id));
-    if (S.route.view === 'map') map.reveal(b.id, { center: true, minK: 0.85 });
+/** A block picked in the search box: open it where the page is (on the path it shows in the panel and its row). */
+function openFoundBlock(b) {
+  if (S.route.view === 'roadmap') {
+    select(b.id);
     openPanel();
     setTab('block');
-  };
-  const paint = () => {
-    list.replaceChildren(...(hits.length
-      ? hits.map((b, i) => el('li', { role: 'option', id: `hit-${i}`, 'aria-selected': String(i === active), onpointerdown: (e) => { e.preventDefault(); pick(b); } },
-        stateDot(b.state), el('span.mono', b.code), el('span.s-name', b.short ? `${b.short} · ${b.name}` : b.name)))
-      : [el('li.none', { role: 'option', 'aria-disabled': 'true' }, 'No block matches.')]));
-    list.hidden = false;
-    input.setAttribute('aria-expanded', 'true');
-    if (hits.length) input.setAttribute('aria-activedescendant', `hit-${active}`);
-    list.children[active]?.scrollIntoView({ block: 'nearest' });
-  };
-  const run = () => {
-    const q = input.value.trim().toLowerCase();
-    if (!q || !S.graph) { close(); return; }
-    const words = q.split(/\s+/);
-    const scored = [];
-    for (const b of S.graph.blocks) {
-      const code = b.code.toLowerCase();
-      const hay = `${code} ${b.short} ${b.name}`.toLowerCase();
-      if (!words.every((w) => hay.includes(w))) continue;
-      const wordStart = `${b.short} ${b.name}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(words[0]));
-      const rank = code === q ? 0 : code.startsWith(q) ? 1 : wordStart ? 2 : code.includes(q) ? 3 : 4;
-      scored.push([rank, b]);
+    const shown = roadmapView.data;
+    if (shown && !roadmapView.reveal(b.id)) {
+      const ms = milestoneInfo(S.graph).byId.get(b.milestone);
+      const goal = shown.goals?.find((g) => g.id === shown.goal);
+      toast(`${b.code} is not on the path to ${goal ? `${goal.id} ${goal.name}` : 'this goal'}${ms ? `: it belongs to ${ms.id} ${ms.name}` : ''}. It is open in the side panel.`);
     }
-    scored.sort((a, b) => a[0] - b[0] || a[1].level - b[1].level || a[1].code.localeCompare(b[1].code, undefined, { numeric: true }));
-    hits = scored.slice(0, 9).map((x) => x[1]);
-    graphView.setMatches(scored.map((x) => x[1].id));         // the graph labels what matches while you type
-    active = 0;
-    paint();
-  };
-  input.addEventListener('input', run);
-  input.addEventListener('focus', () => { if (input.value.trim()) run(); });
-  input.addEventListener('blur', () => setTimeout(close, 80));
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      if (!list.hidden) close(); else { input.value = ''; input.blur(); }
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (!list.hidden && hits[active]) pick(hits[active]);
-    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !list.hidden && hits.length) {
-      e.preventDefault();
-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
-      paint();
-    }
+    return;
+  }
+  go(blockHash(b.id));
+  if (S.route.view === 'map') map.reveal(b.id, { center: true, minK: 0.85 });
+  openPanel();
+  setTab('block');
+}
+
+function setupSearch() {
+  search = createSearch({
+    input: $('search'),
+    list: $('search-list'),
+    track: () => S.track,
+    graph: () => S.graph,
+    onMatches: (ids) => graphView.setMatches(ids),            // the map labels what matches while you type
+    onPick: (hit) => {
+      if (hit.kind === 'block') openFoundBlock(hit.item);
+      else if (hit.kind === 'problem') go(`#/p/${encodeURIComponent(hit.slug)}`);
+      else { go(`#/${hit.track}/b/${encodeURIComponent(hit.block)}/${hit.label}`); openPanel(); setTab('block'); }
+    },
   });
 }
 
@@ -748,7 +839,8 @@ function setupPanel() {
     setTab(order[next], { focus: true });          // selection follows focus: showing a tab is instant
   });
   $('panel-toggle').addEventListener('click', () => openPanel($('shell').dataset.panel === 'closed'));
-  $('ai-status').addEventListener('click', () => { openPanel(); setTab('ask'); refreshAI(); chat.focus(); });
+  $('ai-status').setAttribute('aria-haspopup', 'dialog');
+  $('ai-status').addEventListener('click', (e) => aiPicker.toggle(e.currentTarget));
 
   const shell = $('shell');
   const handle = $('resizer');
@@ -784,11 +876,22 @@ function setupPanel() {
     setWidth(next);
   });
 
-  openPanel(store.get('panel', true));
+  openPanel(store.get('panel', !matchMedia('(width < 900px)').matches));   // in a narrow window it lies over the page: closed until asked for
   setTab(store.get('tab', 'block') === 'ask' ? 'ask' : 'block');
 }
 
-const panelCtx = () => ({ graph: S.graph, open: map.open, memory, focus: S.msFocus, onFocus: toggleFocus, roadmap: S.home });
+const panelCtx = () => ({
+  graph: S.graph, open: map.open, memory, focus: S.msFocus, onFocus: toggleFocus, roadmap: S.home,
+  climb: S.climb, prop: S.prop,                                  // the climb, and the proposition in focus
+  onFocusProp: (prop) => {
+    if (!S.selected) return;
+    if (S.route.view === 'map' && S.route.trace == null && !S.route.path) { go(blockHash(S.selected, prop)); return; }
+    S.prop = prop;                              // on the path, a trace or a drawn path: in place, the page stays
+    map.setSelected(S.selected, { prop });
+    renderBlockTab();
+    showProp();
+  },
+});
 
 /* In the Roadmap view a link to a block in the side panel shows that block and its row: the roadmap stays. */
 function setupPanelLinks() {
@@ -804,11 +907,45 @@ function setupPanelLinks() {
     select(id);
     roadmapView.reveal(id);
   });
+  // What the pointer (or the keyboard focus) is on in the panel is lit on the map: a row that names a block, a
+  // proposition, a premise in another block.
+  const pane = $('blockpane');
+  const targetOf = (e) => e.target.closest?.('[data-point-block], [data-point-prop]') ?? null;
+  const point = (node) => {
+    if (node === pointedRow) return;
+    pointedRow = node;
+    map.setPoint?.(node ? { block: node.dataset.pointBlock ?? S.selected, prop: node.dataset.pointProp ?? null } : null);
+  };
+  pane.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') point(targetOf(e)); });
+  pane.addEventListener('pointerleave', () => point(null));
+  pane.addEventListener('focusin', (e) => { if (e.target.matches?.(':focus-visible')) point(targetOf(e)); });
+  pane.addEventListener('focusout', () => point(null));
+}
+
+let pointedRow = null;             // the element of the panel the map is pointing at
+function clearPoint() {
+  pointedRow = null;
+  blocksView.setPoint(null);
+  graphView.setPoint(null);
+}
+
+/* The other way: what the pointer is on in the map is marked in the panel (its row under Builds on or Unlocks, its
+   proposition). */
+function markInPanel(at) {
+  const pane = $('blockpane');
+  for (const node of pane.querySelectorAll('.hot')) node.classList.remove('hot');
+  if (!at) return;
+  for (const node of pane.querySelectorAll('[data-point-block], [data-point-prop]')) {
+    const prop = node.dataset.pointProp;
+    const block = node.dataset.pointBlock;
+    if (at.prop ? prop === at.prop : block === at.block && !prop) node.classList.add('hot');
+  }
 }
 
 function renderBlockTab() {
   const pane = $('blockpane');
   $('tab-block-code').textContent = S.selected ? codeOf(S.selected) : '';
+  clearPoint();                                 // the row it came from is about to be replaced
   if (!S.selected) renderOverview(pane, panelCtx());
   else if (S.detail?.id === S.selected) {
     const top = pane.scrollTop;
@@ -842,7 +979,7 @@ function showProp() {
   const row = [...$('blockpane').querySelectorAll('.prop')].find((r) => r.dataset.id === S.prop);
   if (!row) return;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  row.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  row.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });   // its head clears the jump bar (scroll-margin)
   row.classList.remove('picked');
   requestAnimationFrame(() => row.classList.add('picked'));
 }
@@ -858,13 +995,16 @@ function select(id, { reveal = false } = {}) {
     detailSeq++;
     S.detail = null;
     renderBlockTab();
+    if (changed) $('blockpane').scrollTop = 0;   // the overview opens at its top, not where the block was scrolled
   } else if (changed || S.detail?.id !== id) {
     $('tab-block-code').textContent = codeOf(id);
     loadDetail(id);
   } else {
+    renderBlockTab();                      // the same block: the proposition in focus may have changed
     showProp();
   }
   showReadout(null);
+  renderNav();
   chat.sync();
 }
 
@@ -911,10 +1051,6 @@ function renderStrip() {
 function setupMapTools() {
   $('view-graph').addEventListener('click', () => setMapMode('graph'));
   $('view-blocks').addEventListener('click', () => setMapMode('blocks'));
-  $('view-roadmap').addEventListener('click', () => {
-    const track = S.track ?? defaultTrack();
-    go(roadmapHash(track, S.route.path ? S.route.path.goal ?? S.mapPath?.goal : S.goalOf[track]));
-  });
   $('zoom-in').addEventListener('click', () => map.zoomBy(1.25));
   $('zoom-out').addEventListener('click', () => map.zoomBy(0.8));
   $('zoom-fit').addEventListener('click', () => map.fit());
@@ -1051,8 +1187,10 @@ async function mountWorkspace(slug) {
   try {
     const handle = await mod.mount(host, slug, {
       onAttempt,
+      onProblem: (problem) => { if (S.workSlug === slug) followTrack(problem?.track); },
       openTrace: (id) => go(`#/${S.track ?? defaultTrack()}/t/${id}`),
       openBlock: (globalId) => { go(blockHash(globalId)); openPanel(); setTab('block'); },
+      openProp: (propId) => { go(blockHash(propId.slice(0, propId.lastIndexOf('/')), propId)); openPanel(); setTab('block'); },
     });
     if (S.workSlug !== slug) { handle?.unmount?.(); return; }
     S.workspace = handle ?? null;
@@ -1061,6 +1199,19 @@ async function mountWorkspace(slug) {
     console.error(err);
     workspaceMissing(slug, 'The workspace could not start', err.message);
   }
+}
+
+/** A problem belongs to a track. Opened from a link or the address bar while the other track is loaded, the bar,
+ *  the side panel, the search and the chat must follow it: the AI is sent the map of the track on screen. */
+async function followTrack(track) {
+  if (!track || track === S.track || !S.tracks.some((t) => t.id === track)) return;
+  const seq = routeSeq;
+  await loadTrack(track);
+  if (seq !== routeSeq) return;
+  renderTracks();
+  renderNav();
+  renderContinue();
+  chat.sync();
 }
 
 function unmountWorkspace() {
@@ -1095,13 +1246,14 @@ const viewHooks = {
       return;
     }
     if (!id && !S.selected) { if (S.spot) setSpot(false); return; }
-    const hash = id ? blockHash(id) : `#/${S.track}`;
-    if (location.hash === hash) select(id);      // the same block again: another of its propositions
+    const hash = id ? blockHash(id, prop) : `#/${S.track}`;
+    if (location.hash === hash) select(id);      // the same block and proposition again
     else go(hash, { replace: via === 'key' && !activate });
     if (id && (via === 'pointer' || activate)) { openPanel(); if (prop) setTab('block'); }
   },
   onHover: (block) => showReadout(block),
-  onView: (view) => { $('zoom-val').textContent = `${Math.round(view.k * 100)}%`; },
+  onPoint: (at) => markInPanel(at),
+  onView: (view) => showZoom(view.k),
 };
 const blocksView = createMap($('map'), viewHooks);
 const graphView = createGraph($('graph'), {
@@ -1110,7 +1262,16 @@ const graphView = createGraph($('graph'), {
   onState: () => controls.sync(),
   definition: (id) => api.get(`/api/block/${apiId(id)}`).then((d) => d.definition),
 });
-const controls = createGraphControls($('graph-bar'), $('graph-actions'), graphView);
+// "needs only" lives in the web's View menu; the grid keeps the checkbox at the bottom (one stored choice per track)
+const needsOnly = {
+  get: () => $('needs-only').checked,
+  set: (on) => {
+    $('needs-only').checked = !!on;
+    map.setNeedsOnly(!!on);
+    if (S.track) store.set(`needsOnly.${S.track}`, !!on);
+  },
+};
+const controls = createGraphControls($('graph-bar'), $('graph-actions'), graphView, { needsOnly });
 let mapMode = 'graph';
 let map = graphView;
 
@@ -1121,6 +1282,8 @@ const roadmapView = createRoadmap($('roadmap-view'), {
   goalHref: (goal) => roadmapHash(S.track ?? defaultTrack(), goal),
 });
 
+const aiPicker = createAIPicker({ onChange: () => refreshAI() });   // refreshAI updates the bar, the chat and the trace card
+
 const chat = createChat($('chat'), {
   focus: () => {
     const b = S.selected ? S.graph?.blocks.find((x) => x.id === S.selected) : null;
@@ -1129,10 +1292,12 @@ const chat = createChat($('chat'), {
       block: b ? { id: b.id, code: b.code, state: b.state } : null,
       trace: S.route.trace != null && S.trace ? { id: S.trace.id, label: `trace ${S.trace.id}` } : null,
       slug: S.route.view === 'problem' ? S.route.slug : null,
+      prop: b && S.prop?.startsWith(`${b.id}/`) ? { id: S.prop, label: S.prop.split('/').pop() } : null,   // the proposition in focus
     };
   },
   codes: () => new Map((S.graph?.blocks ?? []).map((b) => [b.code, b.id])),
   recheck: refreshAI,
+  pickModel: (anchor) => aiPicker.toggle(anchor),
 });
 
 document.addEventListener('keydown', (e) => {
@@ -1153,8 +1318,7 @@ document.addEventListener('keydown', (e) => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === '/') {
     e.preventDefault();
-    $('search').focus();
-    $('search').select();
+    search?.focus();
     return;
   }
   if (S.route.view !== 'map' || e.target.closest?.('.panel')) return;

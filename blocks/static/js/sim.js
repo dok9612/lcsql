@@ -59,32 +59,61 @@ export function createSim(nodes, links, options = {}) {
 
   const sim = { nodes, links, alpha: 1, alphaTarget: 0, options: o, groups, flow: Infinity, age: 0 };
 
+  /* Only pairs closer than `cell` can push each other (the charge fades out at chargeRange, a collision needs the
+     circles to touch), so the nodes are put in a grid of that size and each one meets the nodes of its own and the
+     eight cells around it: the same forces as every pair against every pair, in a fraction of the time. */
+  const AHEAD = [[1, -1], [1, 0], [1, 1], [0, 1]];
+  const cell = Math.max(o.chargeRange, 80);
+  const grid = new Map();
   function pairs(a) {
+    if (n < 240) {                                            // few nodes: the grid costs more than it saves
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) push(i, j, a);
+      return;
+    }
+    if (grid.size > 4 * n + 64) grid.clear();                 // cells the nodes have long left
+    for (const list of grid.values()) list.length = 0;
     for (let i = 0; i < n; i++) {
-      const p = nodes[i];
-      for (let j = i + 1; j < n; j++) {
-        const q = nodes[j];
-        let dx = q.x - p.x;
-        let dy = q.y - p.y;
-        let d2 = dx * dx + dy * dy;
-        if (d2 > range2 && d2 > 6400) continue;
-        if (d2 < 1e-6) {                                     // on top of each other: part them along a fixed diagonal
-          dx = ((i * 7 + j * 13) % 11) / 11 - 0.5 || 0.3;
-          dy = ((i * 5 + j * 3) % 7) / 7 - 0.5 || -0.3;
-          d2 = dx * dx + dy * dy;
-        }
-        const d = Math.sqrt(d2);
-        const reach = p.r + q.r + o.pad;
-        let w = 0;
-        if (d2 < range2) w = (o.charge * p.q * q.q * (1 - d2 / range2)) / (d2 + 60);   // softened near, fading out at range
-        if (d < reach) w += ((reach - d) / d) * o.collide;   // collision is a stiff spring, not a jump: nothing rattles
-        w *= a;
-        dx *= w;
-        dy *= w;
-        p.vx -= dx; p.vy -= dy;
-        q.vx += dx; q.vy += dy;
+      const key = Math.floor(nodes[i].x / cell) * 1e6 + Math.floor(nodes[i].y / cell);
+      const list = grid.get(key);
+      if (list) list.push(i); else grid.set(key, [i]);
+    }
+    for (const [key, list] of grid) {
+      const m = list.length;
+      if (!m) continue;
+      for (let s = 0; s < m; s++) for (let t = s + 1; t < m; t++) push(list[s], list[t], a);
+      const cx = Math.round(key / 1e6);
+      const cy = key - cx * 1e6;
+      for (const [ox, oy] of AHEAD) {                         // each pair of cells once: the four cells ahead
+        const other = grid.get((cx + ox) * 1e6 + cy + oy);
+        if (!other?.length) continue;
+        for (const i of list) for (const j of other) push(i, j, a);
       }
     }
+  }
+
+  function push(i, j, a) {
+    if (i > j) { const swap = i; i = j; j = swap; }          // the lower index first, as in a plain double loop
+    const p = nodes[i];
+    const q = nodes[j];
+    let dx = q.x - p.x;
+    let dy = q.y - p.y;
+    let d2 = dx * dx + dy * dy;
+    if (d2 > range2 && d2 > 6400) return;
+    if (d2 < 1e-6) {                                         // on top of each other: part them along a fixed diagonal
+      dx = ((i * 7 + j * 13) % 11) / 11 - 0.5 || 0.3;
+      dy = ((i * 5 + j * 3) % 7) / 7 - 0.5 || -0.3;
+      d2 = dx * dx + dy * dy;
+    }
+    const d = Math.sqrt(d2);
+    const reach = p.r + q.r + o.pad;
+    let w = 0;
+    if (d2 < range2) w = (o.charge * p.q * q.q * (1 - d2 / range2)) / (d2 + 60);   // softened near, fading out at range
+    if (d < reach) w += ((reach - d) / d) * o.collide;       // collision is a stiff spring, not a jump: nothing rattles
+    w *= a;
+    dx *= w;
+    dy *= w;
+    p.vx -= dx; p.vy -= dy;
+    q.vx += dx; q.vy += dy;
   }
 
   function springs(a) {
@@ -101,14 +130,8 @@ export function createSim(nodes, links, options = {}) {
     }
   }
 
-  function groupForces(a) {
-    for (const g of groups) { g.x = 0; g.y = 0; g.n = 0; g.vx = 0; g.vy = 0; }
-    for (const node of nodes) {
-      const g = groups[node.g];
-      if (g) { g.x += node.x; g.y += node.y; g.n++; }
-    }
-    for (const g of groups) if (g.n) { g.x /= g.n; g.y /= g.n; }
-    for (let i = 0; i < groups.length; i++) {               // the discs of two groups do not overlap
+  function separateDiscs(a) {                               // the discs of two groups do not overlap
+    for (let i = 0; i < groups.length; i++) {
       const p = groups[i];
       for (let j = i + 1; j < groups.length; j++) {
         const q = groups[j];
@@ -122,6 +145,72 @@ export function createSim(nodes, links, options = {}) {
         q.vx += dx * w; q.vy += dy * w;
       }
     }
+  }
+
+  /* The boxes drawn around the groups (the members' extent plus `pad`, a line for the name above, at least `minW`
+     wide for that name) keep `gap` between them. This is a constraint, not a force: after the nodes have moved, two
+     boxes that overlap are moved apart by a share (`stiff`) of the overlap, along the axis on which they overlap
+     least, the smaller group moving more. A force would have to fight the weight of the whole crowd (and would
+     overshoot); a constraint holds without adding speed. A sweep along x meets only the boxes that can overlap. */
+  function separateBoxes() {
+    const { pad = 8, top = 16, gap = 14, minW = 0, stiff = 0.5 } = o.groupBox;
+    for (const g of groups) { g.x0 = Infinity; g.y0 = Infinity; g.x1 = -Infinity; g.y1 = -Infinity; g.n = 0; g.dx = 0; g.dy = 0; }
+    for (const node of nodes) {
+      const g = groups[node.g];
+      if (!g) continue;
+      g.n++;
+      if (node.x - node.r < g.x0) g.x0 = node.x - node.r;
+      if (node.x + node.r > g.x1) g.x1 = node.x + node.r;
+      if (node.y - node.r < g.y0) g.y0 = node.y - node.r;
+      if (node.y + node.r > g.y1) g.y1 = node.y + node.r;
+    }
+    const live = [];
+    for (const g of groups) {
+      if (!g.n) continue;
+      const half = Math.max((g.x1 - g.x0) / 2 + pad, minW / 2) + gap / 2;
+      const cx = (g.x0 + g.x1) / 2;
+      g.x0 = cx - half; g.x1 = cx + half;
+      g.y0 -= pad + top + gap / 2; g.y1 += pad + gap / 2;
+      live.push(g);
+    }
+    live.sort((p, q) => p.x0 - q.x0);
+    let moved = false;
+    for (let i = 0; i < live.length; i++) {
+      const p = live[i];
+      for (let j = i + 1; j < live.length; j++) {
+        const q = live[j];
+        if (q.x0 >= p.x1) break;                              // sorted by x0: no later box reaches p
+        const oy = Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0);
+        if (oy <= 0) continue;
+        const ox = Math.min(p.x1, q.x1) - q.x0;
+        const share = q.n / (p.n + q.n);                      // of the move, p takes this much
+        moved = true;
+        if (ox < oy) {
+          const s = (p.x0 + p.x1 < q.x0 + q.x1 ? 1 : -1) * ox * stiff;
+          p.dx -= s * share; q.dx += s * (1 - share);
+        } else {
+          const s = (p.y0 + p.y1 < q.y0 + q.y1 ? 1 : -1) * oy * stiff;
+          p.dy -= s * share; q.dy += s * (1 - share);
+        }
+      }
+    }
+    if (!moved) return;
+    for (const node of nodes) {
+      const g = groups[node.g];
+      if (!g || node.fx != null) continue;
+      node.x += g.dx;
+      node.y += g.dy;
+    }
+  }
+
+  function groupForces(a) {
+    for (const g of groups) { g.x = 0; g.y = 0; g.n = 0; g.vx = 0; g.vy = 0; }
+    for (const node of nodes) {
+      const g = groups[node.g];
+      if (g) { g.x += node.x; g.y += node.y; g.n++; }
+    }
+    for (const g of groups) if (g.n) { g.x /= g.n; g.y /= g.n; }
+    separateDiscs(a);
     for (const [i, j] of o.groupLinks) {                    // blocks that need each other sit near each other
       const p = groups[i];
       const q = groups[j];
@@ -165,6 +254,7 @@ export function createSim(nodes, links, options = {}) {
       speed += Math.min(v, o.maxSpeed);
       free++;
     }
+    if (o.groupBox && groups.length) for (let i = 0; i < (o.groupBox.passes ?? 1); i++) separateBoxes();
     sim.flow = free ? speed / free / a : 0;
     sim.age++;
     if (sim.alphaTarget > 0) sim.alpha += (sim.alphaTarget - sim.alpha) * 0.12;

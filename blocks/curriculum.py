@@ -2,7 +2,8 @@
 
 The file format is template/curriculum.schema.json. `validate` adds the checks a JSON Schema cannot express
 (references resolve, the needs-graph has no cycle, every premise sits in the block or under it, no proposition
-rests on itself, no block needs a block of a later milestone). `lint` reports what is loadable but unfinished or weak: the quality rules of template/TEMPLATE.md
+rests on itself, no block needs a block of a later milestone, a problem turns only on propositions of its own
+blocks). `lint` reports what is loadable but unfinished or weak: the quality rules of template/TEMPLATE.md
 that need no judgement. `load` replaces a track's curriculum rows and leaves problems and activity alone.
 
   uv run python -m blocks.curriculum lint FILE [--summary] [--strict]
@@ -183,6 +184,12 @@ def validate(doc: dict) -> list[str]:
                 errs.append(f"problem {pr['slug']}: required block {r} does not exist")
             elif r == pr["primary"]:
                 errs.append(f"problem {pr['slug']}: its primary block is also in requires")
+        for q in pr.get("props", []):
+            if q not in prop_block:
+                errs.append(f"problem {pr['slug']}: proposition {q} does not exist")
+            elif prop_block[q] != pr["primary"] and prop_block[q] not in pr.get("requires", []):
+                errs.append(f"problem {pr['slug']}: proposition {q} is in block {prop_block[q]}, which is neither "
+                            f"the problem's primary block nor one it requires")
     slugs = [pr["slug"] for pr in doc.get("problems", [])]
     for s in {s for s in slugs if slugs.count(s) > 1}:
         errs.append(f"problem {s} is labelled twice")
@@ -268,6 +275,7 @@ def load(con: sqlite3.Connection, doc: dict) -> dict:
                         (gid(e["from"]), gid(e["to"]), e["kind"], e["why"],
                          e.get("weight", {"needs": 1.0, "helps": 0.4, "relates": 0.25}[e["kind"]]), e.get("evidence")))
         pos: dict[str, int] = {}
+        n_links = 0
         for pr in doc.get("problems", []):
             k = pos[pr["primary"]] = pos.get(pr["primary"], 0) + 1
             con.execute("INSERT OR REPLACE INTO block_problem (block_id, slug, role, tier, pos, cue, trap)"
@@ -276,8 +284,13 @@ def load(con: sqlite3.Connection, doc: dict) -> dict:
             for r in pr.get("requires", []):
                 con.execute("INSERT OR REPLACE INTO block_problem (block_id, slug, role, tier, pos) VALUES (?,?,?,?,?)",
                             (gid(r), pr["slug"], "requires", pr.get("tier", "practice"), k))
+            for j, q in enumerate(pr.get("props", [])):         # the old rows went with the track's propositions
+                con.execute("INSERT OR IGNORE INTO problem_prop (slug, prop_id, pos) VALUES (?,?,?)",
+                            (pr["slug"], gid(q), j))
+                n_links += 1
     return {"track": tid, "blocks": len(doc["blocks"]), "props": n_props, "chains": n_chain,
-            "edges": len(doc["edges"]), "problems": len(doc.get("problems", [])), "milestones": len(milestones)}
+            "edges": len(doc["edges"]), "problems": len(doc.get("problems", [])), "milestones": len(milestones),
+            "links": n_links}
 
 
 def load_file(con: sqlite3.Connection, path: Path | str) -> dict:
@@ -436,6 +449,7 @@ def lint_rules(doc: dict) -> list[tuple[str, str]]:
                                                + " -> ".join(via) + "; drop it"))
 
     out += _milestone_rules(doc)
+    out += _link_rules(doc)
 
     kinds_of: dict[frozenset, list[tuple[str, str, str]]] = {}
     for e in edges:
@@ -446,6 +460,28 @@ def lint_rules(doc: dict) -> list[tuple[str, str]]:
             out.append(("double-link", f"blocks {a} and {b} are linked {len(links)} times ("
                         + ", ".join(f"{x} -> {y} {k}" for x, y, k in links) + "); keep the strongest one, or "
                         "'relates' when neither comes first"))
+    return out
+
+
+def _link_rules(doc: dict) -> list[tuple[str, str]]:
+    """Problems linked to the propositions they turn on (problems[].props, written by `blocks link`). Checked only
+    once the file has such links: a trap no problem springs teaches a mistake nobody gets to make, and a problem
+    with no proposition leads back to nothing."""
+    problems = doc.get("problems") or []
+    used = {q for pr in problems for q in pr.get("props", [])}
+    if not used:
+        return []
+    out: list[tuple[str, str]] = []
+    with_props = {b["id"] for b in doc.get("blocks", []) if b.get("props")}
+    for b in doc.get("blocks", []):
+        for p in b.get("props", []):
+            if p.get("kind") == "trap" and p["id"] not in used:
+                out.append(("trap-unsprung", f"proposition {p['id']}: a trap that no problem turns on; label a problem "
+                                             "that springs it, or drop it"))
+    for pr in problems:
+        if not pr.get("props") and pr.get("primary") in with_props:
+            out.append(("problem-unlinked", f"problem {pr['slug']}: turns on no proposition of {pr['primary']}; run "
+                                            "`blocks link` for that block, or move the problem"))
     return out
 
 

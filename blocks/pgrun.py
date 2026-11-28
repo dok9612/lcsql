@@ -16,8 +16,10 @@ logs in with a password kept in <data dir>/blocks.secret (the data directory is 
 database `blocks` (trusted on 127.0.0.1: it can do nothing there that a learner's query cannot).
 
 A run connects as `learner`, creates a schema with a random name, builds the example's tables in it (identifiers
-folded to lower case, as PostgreSQL folds the unquoted names LeetCode creates; columns in the order the problem's
-schema declares them), points search_path at that schema only, sets a statement timeout, runs the learner's script
+folded to lower case, as PostgreSQL folds the unquoted names LeetCode creates, except the columns of a table the
+schema does not declare; columns in the order the problem's schema declares them; for a problem LeetCode offers in
+MySQL only, the MySQL types of its schema mapped to PostgreSQL's), points search_path at that schema only, sets a
+statement timeout, runs the learner's script
 and drops the schema whatever happened. The script's results are received in chunks, so a runaway query stops at
 MAX_ROWS rows instead of filling memory. A script that only defines a function (LeetCode's function problems) is
 called with the example's arguments: `SELECT * FROM f(args)`.
@@ -541,12 +543,16 @@ def _layout(case: dict, schema: dict) -> list[tuple[str, list[str], list[str], l
     """The example's tables as (name, columns, types, rows), names lower-cased. A table's columns come in the order
     the schema declares them (LeetCode creates its tables from that DDL, and `SELECT *` shows that order), then any
     the schema does not name; each row is put in that order. A table the schema declares and the example leaves
-    out is created empty."""
+    out is created empty. A table the schema does not declare at all (a problem whose columns change from one test
+    case to the next, such as a dynamic unpivot, declares none) keeps its column names as the example writes them:
+    they are data the answer reports ('LC_Store'), which a query reads back from the catalog or from to_jsonb(row),
+    and it cannot name them anyway."""
     headers, rows = case.get("headers") or {}, case.get("rows") or {}
     declared = {str(t).lower(): {str(c).lower(): kind for c, kind in (cols or {}).items()}
                 for t, cols in (schema or {}).items() if isinstance(cols, dict)}
     rows_of = {str(t).lower(): r or [] for t, r in rows.items()}
-    given = {str(t).lower(): [str(c).lower() for c in cols or []] for t, cols in headers.items()}
+    given = {str(t).lower(): [str(c).lower() if str(t).lower() in declared else str(c) for c in cols or []]
+             for t, cols in headers.items()}
     out = []
     for name in list(given) + [t for t in declared if t not in given]:
         known = declared.get(name, {})

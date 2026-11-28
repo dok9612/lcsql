@@ -165,7 +165,8 @@ function symptomList(symptoms, vocabulary) {
       h('li', { class: 'ws-symptom', title: tag }, vocabulary[tag] || tag.replaceAll('_', ' ')))));
 }
 
-function masteryLines(mastery, openBlock) {
+/** The blocks whose state changed, `code: was → now` each; null when none did. Also used by the grade control. */
+export function masteryLines(mastery, openBlock) {
   const moved = (mastery || []).filter((m) => m.was && m.was !== m.state);
   if (!moved.length) return null;
   return h('ul', { class: 'ws-mastery', 'aria-label': 'Blocks whose state changed' }, moved.map((m) => {

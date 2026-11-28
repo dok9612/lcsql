@@ -4,12 +4,17 @@
  *   propModel(graph, props, open) -> model   one node per proposition, one link per chain (premise -> conclusion),
  *                                         one group per block that has propositions
  *   model = {level: 'blocks' | 'props', nodes, links, byId: Map, groups: [{id, code, name, members: [node]}],
- *            groupLinks: [[group index, group index]], maxDepth, bigR (radius of the largest tenth of the nodes)}
+ *            groupLinks: [[group index, group index]], blockLinks: [{key, s: group index, t: group index, kind}]
+ *            (every edge between two blocks that have propositions: drawn from box to box at that level),
+ *            maxDepth, bigR (radius of the largest tenth of the nodes), rMin (radius of the smallest possible node)}
  *   node  = {id, blockId, block (the /api/graph block), label, r, depth, built (how many nodes depend on it, through
  *            `needs` or chains, at any distance), gen (a generating idea: a level-0 block, an axiom or a definition),
- *            open, g (group index or -1), ms (position of the block's milestone, -1 when the track has none),
- *            prop (the /api/props row, propositions only), in: [link], out: [link]}
- *   link  = {key, s: node, t: node, kind: 'needs' | 'helps' | 'relates' | 'chain'}     s is used by t
+ *            source (nothing comes before it: a level-0 block that needs nothing, an axiom or a definition: a place to
+ *            start), open, g (group index or -1), ms (position of the block's milestone, -1 when the track has none),
+ *            prop (the /api/props row, propositions only), in: [link], out: [link],
+ *            climb (graph.js: its entry of the /api/climb payload, or null)}
+ *   link  = {key, s: node, t: node, kind: 'needs' | 'helps' | 'relates' | 'chain', cross (a chain between two
+ *            blocks)}     s is used by t
  */
 
 const BLOCK_R = [6.5, 25];          // node radius: nothing built on it .. the most built on
@@ -43,6 +48,7 @@ function finish(model, [rMin, rMax]) {
   for (const l of model.links) {
     l.s.out.push(l);
     l.t.in.push(l);
+    l.cross = l.kind === 'chain' && l.s.blockId !== l.t.blockId;
     if (l.kind === 'needs' || l.kind === 'chain') out.get(l.s.id).push(l.t.id);
   }
   const built = reachCounts(out.keys(), out);
@@ -50,7 +56,10 @@ function finish(model, [rMin, rMax]) {
   for (const n of model.nodes) {
     n.built = built.get(n.id);
     n.r = rMin + (rMax - rMin) * Math.sqrt(n.built / most);
+    n.source = n.gen && !n.in.some((l) => l.kind === 'needs' || l.kind === 'chain');
+    n.climb = null;
   }
+  model.rMin = rMin;
   const radii = model.nodes.map((n) => n.r).sort((p, q) => q - p);
   model.bigR = radii[Math.min(radii.length - 1, Math.floor(radii.length * 0.1))] ?? 0;   // the largest tenth: labelled at any zoom
   model.byId = new Map(model.nodes.map((n) => [n.id, n]));
@@ -71,7 +80,7 @@ export function blockModel(graph, open) {
     const t = byId.get(e.dst);
     if (s && t && s !== t) links.push({ key: `${e.src}>${e.dst}>${e.kind}`, s, t, kind: e.kind });
   }
-  return finish({ level: 'blocks', nodes, links, groups: [], groupLinks: [] }, BLOCK_R);
+  return finish({ level: 'blocks', nodes, links, groups: [], groupLinks: [], blockLinks: [] }, BLOCK_R);
 }
 
 export function propModel(graph, props, open) {
@@ -85,7 +94,7 @@ export function propModel(graph, props, open) {
     if (!block) continue;
     if (!groupOf.has(block.id)) {
       groupOf.set(block.id, groups.length);
-      groups.push({ id: block.id, code: block.code, name: block.name, members: [] });
+      groups.push({ id: block.id, code: block.code, name: block.name, short: block.short, members: [] });
     }
     const node = {
       id: p.id, blockId: block.id, block, prop: p, label: `p${p.id.split('/p').pop()}`, depth: 0,
@@ -119,7 +128,10 @@ export function propModel(graph, props, open) {
   const groupLinks = graph.edges
     .filter((e) => e.kind === 'needs' && groupOf.has(e.src) && groupOf.has(e.dst))
     .map((e) => [groupOf.get(e.src), groupOf.get(e.dst)]);
-  return finish({ level: 'props', nodes, links, groups, groupLinks }, PROP_R);
+  const blockLinks = graph.edges
+    .filter((e) => groupOf.has(e.src) && groupOf.has(e.dst) && e.src !== e.dst)
+    .map((e) => ({ key: `${e.src}>${e.dst}>${e.kind}`, s: groupOf.get(e.src), t: groupOf.get(e.dst), kind: e.kind }));
+  return finish({ level: 'props', nodes, links, groups, groupLinks, blockLinks }, PROP_R);
 }
 
 /** The first sentence, or first clause up to a semicolon, of a text (for the hover card). */

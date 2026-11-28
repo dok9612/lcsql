@@ -298,6 +298,57 @@ def sync_track(con: sqlite3.Connection, track: str, limit: int = 0, client=leetc
     return out
 
 
+def refresh_offers(con: sqlite3.Connection, track: str = "sql", slugs: list[str] | None = None, limit: int = 0,
+                   dry_run: bool = False, client=leetcode) -> dict:
+    """Ask LeetCode again what it offers for stored problems, and store it: each problem's starting code per
+    language (`snippets`, which decides the dialects LeetCode accepts, files.langs) and its metadata (`meta`, which
+    holds each dialect's table DDL). Which problems: `slugs` when given (stored ones only), else the track's problems
+    stored without the track's language (config.TRACK_LANG: a SQL problem without PostgreSQL), by number; at most
+    `limit` when limit > 0. Needs the login (a Premium problem's code comes only with it). One question at a time,
+    SYNC_GAP seconds before each, read-only on LeetCode's side; stops at the first thing LeetCode or the login refuses
+    (403, 429, no login, unreachable) and says why. A reply without starting code (a Premium problem asked without a
+    Premium login) leaves the row as it is. The statement and the examples are not touched. Each change is
+    committed; `dry_run` asks and reports but changes nothing.
+    Returns {"asked", "changed": [slugs whose row was (or, dry run, would be) updated], "offers": {slug: [langSlug]},
+    "stopped": why, or ""}."""
+    out = {"asked": 0, "changed": [], "offers": {}, "stopped": ""}
+    if not slugs and track not in config.TRACK_LANG:
+        return out | {"stopped": f"Unknown track {track!r}; expected one of {', '.join(config.TRACK_LANG)}."}
+    login = client.whoami()
+    if not login["ok"]:
+        return out | {"stopped": login["why"]}
+    if slugs:
+        found = con.execute(f"SELECT slug, snippets, meta FROM problem WHERE slug IN ({','.join('?' * len(slugs))})"
+                            " ORDER BY num", list(slugs)).fetchall()
+    else:
+        want = config.TRACK_LANG[track]
+        found = [r for r in con.execute("SELECT slug, snippets, meta FROM problem WHERE track = ? ORDER BY num",
+                                        (track,)).fetchall()
+                 if want not in {s.get("langSlug") for s in jload(r[1], [])}]
+    for slug, snippets, meta in found[:limit] if limit > 0 else found:
+        time.sleep(SYNC_GAP)
+        try:
+            question = client.fetch_question(slug)
+        except leetcode.LeetCodeError as e:
+            out["stopped"] = str(e)
+            break
+        out["asked"] += 1
+        offered = _as_json((question or {}).get("codeSnippets"), None)
+        if not isinstance(offered, list) or not offered:
+            continue                                           # nothing to compare: keep what is stored
+        out["offers"][slug] = [s.get("langSlug") for s in offered if isinstance(s, dict)]
+        fresh_meta = _as_json(question.get("metaData"), None)
+        fresh_meta = fresh_meta if isinstance(fresh_meta, dict) and fresh_meta else jload(meta, {})
+        if jdump(offered) == jdump(jload(snippets, [])) and jdump(fresh_meta) == jdump(jload(meta, {})):
+            continue
+        out["changed"].append(slug)
+        if not dry_run:
+            with con:
+                con.execute("UPDATE problem SET snippets = ?, meta = ?, fetched_at = ? WHERE slug = ?",
+                            (jdump(offered), jdump(fresh_meta), time.time(), slug))
+    return out
+
+
 def import_asks(con: sqlite3.Connection) -> dict:
     """Each stored problem's share of six-month interview asks and whether the owner's study plan lists it, from the
     lc app's database (read through a private copy, so it is left byte for byte alone). Problems the lc app does not

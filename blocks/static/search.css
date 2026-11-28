@@ -1,0 +1,93 @@
+/* search.css: the search box's list (js/search.js). Owner: search.
+ *
+ * app.css gives .search-list its popup (position, surface, border, shadow, max-height); search.js adds .s-combo
+ * and these rules lay out its groups and rows. Selectors start with `.search-list.s-combo` so they win over
+ * app.css's `.search-list li`. Every mark is text or a glyph beside its colour, never colour alone.
+ */
+
+.search-list.s-combo {
+  width: max(100%, 440px);
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  overscroll-behavior: contain;
+
+  & > li.s-group,
+  & > li.s-note {
+    display: block; padding: 0; border-radius: 0; cursor: default; font-size: var(--fs-sm);
+  }
+  & > li.s-group + li.s-group { margin-top: 4px; padding-top: 2px; border-top: 1px solid var(--border); }
+
+  /* a group's name: stays at the top while its rows scroll under it */
+  & .s-head {
+    position: sticky; top: -4px; z-index: 1;
+    padding: 6px var(--sp-2) 3px; background: var(--surface);
+    font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3);
+  }
+
+  & .s-note {
+    padding: var(--sp-2); color: var(--text-2); text-wrap: pretty;
+    &.trail { padding-top: 6px; border-top: 1px solid var(--border); margin-top: 4px; color: var(--text-3); }
+  }
+
+  & .s-opt {
+    display: grid; gap: var(--sp-2); align-items: center;
+    min-height: 28px; padding: 3px var(--sp-2); border-radius: var(--radius-sm); cursor: pointer;
+    color: var(--text); font-size: var(--fs-sm);
+
+    &.k-block { grid-template-columns: 16px 58px minmax(0, 1fr); }
+    &.k-problem { grid-template-columns: 16px 42px minmax(0, 1fr) auto auto auto; }
+    &.k-prop { grid-template-columns: 74px 64px minmax(0, 1fr); align-items: start; padding-block: 5px; }
+
+    &:hover { background: var(--surface-2); }
+    /* the row Enter opens: tinted, with a bar on its leading edge */
+    &[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+    @media (forced-colors: active) {
+      &[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+    }
+    @media (pointer: coarse) { min-height: 40px; }
+  }
+
+  & .s-code, & .s-num { font-weight: 700; }
+  & .s-num { color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+  & .s-name, & .s-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .s-name { color: var(--text-2); }
+
+  & .s-prem {
+    padding: 0 4px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 10px; line-height: 1.5; color: var(--text-3);
+  }
+  & .diff {
+    display: grid; place-items: center; width: 17px; height: 17px;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    font: 700 10px/1 var(--font-mono); color: var(--text-2);
+    &[data-d="M"] { background: var(--surface-3); }
+    &[data-d="H"] { background: var(--text-2); border-color: var(--text-2); color: var(--surface); }
+  }
+  & .s-home {
+    font: 600 var(--fs-xs)/1.4 var(--font-mono); color: var(--text-3);
+  }
+  & .k-problem .s-home { padding: 0 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+
+  /* a proposition: its block and label, its kind, the start of its text */
+  & .s-at { padding-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .s-label { color: var(--text-2); font-weight: 700; }
+  & .s-kind {
+    justify-self: start; max-width: 100%;
+    margin-top: 1px; padding: 0 5px; min-height: 16px; display: inline-flex; align-items: center;
+    border: 1px solid var(--border); border-radius: 999px; font-size: 10px; color: var(--text-2); white-space: nowrap;
+    &.k-trap { border-style: dashed; border-color: var(--st-weak); color: var(--st-weak); }
+  }
+  & .s-text {
+    min-width: 0; color: var(--text-2); line-height: 1.35; text-wrap: pretty;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+
+  /* the words that matched: tinted and bold (bold carries it where the tint does not show) */
+  & mark {
+    background: color-mix(in oklab, var(--lit) 30%, transparent); color: inherit;
+    font-weight: 700; border-radius: 2px;
+  }
+  @media (forced-colors: active) {
+    & mark { background: Mark; color: MarkText; }
+  }
+}

@@ -1,0 +1,325 @@
+/* journey.css: the Journey page (js/journey.js). Owner: journey. Built on the tokens of app.css.
+ *
+ * Two chart palettes, each defined once on .journey-view and validated (dataviz validate_palette.js) against
+ * --surface in both schemes:
+ *   grades   the app's status meaning (green clean, lighter green self-fixed, amber hint, red not solved), stepped for
+ *            touching stacked fills: adjacent CVD dE >= 10.3, normal-vision dE >= 15.2. In dark two fills sit under
+ *            3:1, so the weeks always carry their numbers in words (the line under the chart, the table).
+ *   rungs    an ordinal ramp in one hue (blue), met to mastered: light to deep in light mode, dim to bright in dark;
+ *            unseen is the neutral part. Monotone lightness, adjacent dL >= 0.06, light end >= 2:1.
+ * Never colour alone: every bar has its numbers in words beside it; the grades keep their mark and their word.
+ */
+
+.journey-view {
+  position: relative;                /* the containing block of what is positioned inside (.sr-only): it scrolls too */
+  overflow: auto; overscroll-behavior: contain; background: var(--bg); scrollbar-gutter: stable;
+  container: journey / inline-size;
+
+  --jr-g-clean: light-dark(#137738, #4ca563);
+  --jr-g-self_fixed: light-dark(#49a478, #0b764d);
+  --jr-g-hint: light-dark(#b17000, #c17f21);
+  --jr-g-fail: light-dark(#ac3031, #b63b39);
+  --jr-r0: color-mix(in oklab, var(--st-unseen) 32%, transparent);
+  --jr-r1: var(--rung-1);
+  --jr-r2: var(--rung-2);
+  --jr-r3: var(--rung-3);
+  --jr-r4: var(--rung-4);
+  --jr-r5: var(--rung-5);
+  --jr-grid: light-dark(#e8ebee, #2b3138);
+  --jr-base: light-dark(#bec5cd, #434c56);
+  --jr-plot-h: 128px;
+}
+.jr-in { width: min(100%, 880px); margin-inline: auto; padding-inline: var(--sp-5); }
+
+/* the fills: a part of a rung bar, a grade in a week's column, and their swatches in the keys */
+:is(.jr-rbar > i, .jr-sw)[data-r="0"] { background: var(--jr-r0); }
+:is(.jr-rbar > i, .jr-sw)[data-r="1"] { background: var(--jr-r1); }
+:is(.jr-rbar > i, .jr-sw)[data-r="2"] { background: var(--jr-r2); }
+:is(.jr-rbar > i, .jr-sw)[data-r="3"] { background: var(--jr-r3); }
+:is(.jr-rbar > i, .jr-sw)[data-r="4"] { background: var(--jr-r4); }
+:is(.jr-rbar > i, .jr-sw)[data-r="5"] { background: var(--jr-r5); }
+:is(.jr-stack > i, .jr-sw)[data-g="clean"] { background: var(--jr-g-clean); }
+:is(.jr-stack > i, .jr-sw)[data-g="self_fixed"] { background: var(--jr-g-self_fixed); }
+:is(.jr-stack > i, .jr-sw)[data-g="hint"] { background: var(--jr-g-hint); }
+:is(.jr-stack > i, .jr-sw)[data-g="fail"] { background: var(--jr-g-fail); }
+.jr-sw { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 2px; }
+
+/* ── header ── */
+
+.jr-top { background: var(--surface); border-bottom: 1px solid var(--border); }
+.jr-top > .jr-in { display: grid; gap: 4px; padding-block: var(--sp-3); }
+.jr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-2); }
+.jr-title {
+  font-size: var(--fs-xl); font-weight: 700; line-height: 1.3;
+  &:focus:not(:focus-visible) { outline: none; }
+}
+.jr-kicker { font: 700 var(--fs-xs)/1 var(--font-mono); letter-spacing: .06em; color: var(--text-3); }
+.jr-sum {
+  display: flex; flex-wrap: wrap; gap: 2px var(--sp-3); font-size: var(--fs-sm); color: var(--text-2);
+  & b { color: var(--text); }
+}
+
+/* ── body and sections ── */
+
+.jr-body {
+  display: grid; gap: var(--sp-4); align-content: start; padding-block: var(--sp-4) var(--sp-6);
+  transition: opacity var(--dur) var(--ease);
+  &.loading { opacity: .55; }          /* a new payload is on its way: the page shown holds, dimmed, no layout jump */
+}
+.jr-sec {
+  display: grid; gap: var(--sp-3); min-width: 0; padding: var(--sp-4);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.jr-sh {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-3);
+  & h3 { font-size: var(--fs-lg); font-weight: 650; line-height: 1.3; }
+}
+.jr-shn { font-size: var(--fs-sm); color: var(--text-2); }
+.jr-h4 { font-size: var(--fs-md); font-weight: 650; margin-top: var(--sp-2); }
+.jr-empty { color: var(--text-2); max-width: 70ch; text-wrap: pretty; }
+.jr-note { font-size: var(--fs-sm); color: var(--text-2); max-width: 80ch; text-wrap: pretty; }
+.jr-msg {
+  display: grid; justify-items: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-4);
+  text-align: center; color: var(--text-2);
+  & p { max-width: 60ch; text-wrap: pretty; }
+}
+
+/* a problem: its number, its title, its difficulty (a letter in a box: the word for screen readers) */
+.jr-num { font: 500 var(--fs-sm)/1 var(--font-mono); color: var(--text-2); }
+.jr-diff {
+  display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; margin-left: 6px;
+  vertical-align: 1px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  font: 700 10px/1 var(--font-mono); color: var(--text-2);
+  &[data-d="M"] { background: var(--surface-3); }
+  &[data-d="H"] { background: var(--text-2); border-color: var(--text-2); color: var(--surface); }
+}
+.jr-code { font: 700 var(--fs-sm)/1.3 var(--font-mono); color: var(--text-2); }
+a.jr-code { color: var(--accent); }
+
+/* ── 1. solve again: one row per problem; the title is its one link, its hit area stretched over the row ── */
+
+.jr-again { display: grid; border: 1px solid var(--border); border-radius: var(--radius); overflow: clip; }
+.jr-ag {
+  --fc: var(--accent);
+  position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 3px var(--sp-3);
+  padding: var(--sp-3); background: var(--surface); box-shadow: inset 3px 0 0 var(--fc);
+  & + .jr-ag { border-top: 1px solid var(--border); }
+  & > :not(.jr-flag) { grid-column: 2; }
+  &[data-flag="slipped"] { --fc: var(--st-weak); }
+  &[data-flag="due"] { --fc: var(--st-shaky); }
+  &:has(.jr-ag-go:hover) { background: var(--surface-2); }
+  &:has(.jr-ag-go:focus-visible) { outline: var(--focus); outline-offset: -2px; }
+}
+.jr-flag {
+  grid-column: 1; grid-row: 1 / span 3; align-self: start; justify-self: start;
+  padding: 1px 8px; border: 1.5px solid var(--fc); border-radius: 999px;
+  font-size: var(--fs-xs); font-weight: 700; color: var(--text); white-space: nowrap;
+  &[data-flag="slipped"] { background: var(--st-weak-bg); }
+  &[data-flag="due"] { background: var(--st-shaky-bg); border-style: dashed; }
+  &[data-flag="climb"] { background: var(--accent-soft); }
+}
+.jr-ag-l1 { font-size: var(--fs-lg); line-height: 1.35; }
+.jr-ag-go {
+  color: var(--text); font-weight: 600;
+  &::after { content: ""; position: absolute; inset: 0; }
+  &:hover { text-decoration: none; }
+  &:hover .jr-ttl { text-decoration: underline; text-underline-offset: 3px; }
+  &:focus-visible { outline: none; }       /* drawn on the row instead */
+}
+.jr-why { color: var(--text); max-width: 76ch; text-wrap: pretty; }
+.jr-more { justify-self: start; }
+.jr-ag-meta { display: flex; flex-wrap: wrap; gap: 2px var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
+
+/* ── 2. the climb: thin segmented bars (8px, rounded ends, 2px gaps), their numbers in words beside them ── */
+
+.jr-lead {
+  font-size: var(--fs-md); color: var(--text-2); text-wrap: pretty;
+  & b { font-size: var(--fs-xl); font-weight: 650; color: var(--text); }
+}
+.jr-track { display: grid; gap: var(--sp-2); }
+.jr-rbar {
+  display: flex; gap: 2px; height: 8px; min-width: 60px; border-radius: 4px; overflow: clip;
+  & > i { display: block; min-width: 2px; }
+  &.none { background: var(--jr-r0); }
+}
+.jr-rlegend {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-sm); color: var(--text-2);
+  & li { display: inline-flex; align-items: center; gap: 6px; }
+  & b { color: var(--text); font-weight: 650; }
+  & li.zero, & li.zero b { color: var(--text-3); font-weight: 400; }
+}
+.jr-disc > summary {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding-inline: 2px;
+  border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--text-2); cursor: pointer;
+  &:hover { color: var(--text); }
+  &::-webkit-details-marker { display: none; }
+  list-style: none;
+  &::before { content: "▸" / ""; display: inline-block; color: var(--text-3);
+    @media (prefers-reduced-motion: no-preference) { transition: rotate var(--dur) var(--ease); } }
+}
+.jr-disc[open] > summary::before { rotate: 90deg; }
+.jr-rungs {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px var(--sp-4); margin: var(--sp-2) 0 0;
+  padding: var(--sp-3); border-radius: var(--radius); background: var(--surface-2); font-size: var(--fs-sm);
+  & dt { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+  & dd { color: var(--text-2); text-wrap: pretty; }
+}
+.jr-ms { display: grid; border: 1px solid var(--border); border-radius: var(--radius); overflow: clip; }
+.jr-msrow {
+  display: grid; grid-template-columns: minmax(150px, 1fr) minmax(120px, 1.6fr) minmax(150px, auto);
+  align-items: center; gap: 4px var(--sp-3); padding: 10px var(--sp-3);
+  & + .jr-msrow { border-top: 1px solid var(--border); }
+}
+.jr-msname { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font-weight: 600;
+  & .ms-tag { font-size: var(--fs-sm); } }
+.jr-msfig { font-size: var(--fs-sm); color: var(--text-2); text-align: right; & b { color: var(--text); } }
+.jr-msparts {
+  grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 var(--sp-3);
+  font-size: var(--fs-xs); color: var(--text-2);
+}
+
+/* ── 3. how the solves went: four counts, then the weeks ── */
+
+.jr-grades { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+.jr-gt {
+  display: grid; align-content: start; gap: 3px; padding: var(--sp-3);
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
+}
+.jr-gt1 { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 650; }
+.jr-gt2 {
+  display: flex; align-items: baseline; gap: var(--sp-2);
+  & b { font-size: 1.5rem; font-weight: 650; line-height: 1.15; }
+  & span { font-size: var(--fs-sm); color: var(--text-2); }
+}
+.jr-gt3 { font-size: var(--fs-xs); color: var(--text-2); text-wrap: pretty; }
+
+.jr-weeks { display: grid; gap: var(--sp-2); min-width: 0; margin: 0; }
+.jr-cap { font-size: var(--fs-sm); color: var(--text-2); text-wrap: pretty; }
+.jr-legend {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-sm); color: var(--text-2);
+  & li { display: inline-flex; align-items: center; gap: 6px; }
+}
+/* the plot: a y gutter with clean ticks on solid hairlines, then one column per week (its hit area is the whole
+   column, its x label included); the stack grows from the baseline, 4px round on top, a 2px gap between grades */
+.jr-plot { position: relative; padding-left: 30px; margin-top: var(--sp-1); }
+.jr-grid { position: absolute; inset: 0 0 auto 30px; height: var(--jr-plot-h); pointer-events: none; }
+.jr-tick {
+  position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--jr-grid);
+  &:first-child { border-top-color: var(--jr-base); }
+  & > span {
+    position: absolute; right: calc(100% + 6px); top: -.65em;
+    font-size: var(--fs-xs); line-height: 1.2; color: var(--text-3); font-variant-numeric: tabular-nums;
+  }
+}
+.jr-cols {
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  min-inline-size: 0; margin: 0; padding: 0; border: 0;
+}
+.jr-col {
+  position: relative; display: grid; grid-template-rows: var(--jr-plot-h) auto;
+  border-radius: var(--radius-sm); cursor: pointer;
+  & input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  &:hover { background: color-mix(in oklab, var(--text) 6%, transparent); }
+  /* the week read under the chart: its label bold and underlined (a shape, not a tint alone) */
+  &:has(input:checked) {
+    background: color-mix(in oklab, var(--text) 3.5%, transparent); box-shadow: inset 0 -2px 0 var(--text-2);
+  }
+  &:has(input:focus-visible) { outline: var(--focus); outline-offset: 1px; }
+}
+.jr-plotcell { display: flex; align-items: flex-end; justify-content: center; height: 100%; }
+.jr-stack {
+  display: flex; flex-direction: column-reverse; gap: 2px; width: min(22px, 62%);
+  border-radius: 4px 4px 0 0; overflow: clip;
+  & > i { display: block; min-height: 2px; }
+}
+.jr-xl {
+  display: grid; justify-items: center; padding: 5px 0 4px;
+  font-size: var(--fs-xs); line-height: 1.25; color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.jr-xm { min-height: 1.25em; }
+.jr-col:has(input:checked) .jr-xl { color: var(--text); font-weight: 700; }
+.jr-read {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); min-height: 1.6em; padding-left: 30px;
+  font-size: var(--fs-sm); color: var(--text-2);
+  & b { color: var(--text); }
+  & span { display: inline-flex; align-items: center; gap: 6px; }
+}
+.jr-tablewrap { max-width: 100%; overflow-x: auto; margin-top: var(--sp-2); border-radius: var(--radius-sm); }
+.jr-table {
+  width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums;
+  & caption { padding-bottom: 6px; text-align: left; color: var(--text-2); }
+  & th, & td { padding: 4px var(--sp-2); border-bottom: 1px solid var(--border); text-align: right; }
+  & thead th { font-size: var(--fs-xs); font-weight: 650; color: var(--text-2); vertical-align: bottom; }
+  & th:first-child { text-align: left; font-weight: 500; white-space: nowrap; }
+  & thead th:first-child { font-weight: 650; }
+  & tfoot :is(th, td) { font-weight: 650; border-bottom: 0; }
+}
+
+/* ── 4. recent solves: one row each; "Change grade" opens the grade bar under its row ── */
+
+.jr-recent { display: grid; border: 1px solid var(--border); border-radius: var(--radius); overflow: clip; }
+.jr-rs + .jr-rs { border-top: 1px solid var(--border); }
+.jr-rs-row {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 4px var(--sp-3);
+  padding: 10px var(--sp-3);
+}
+.jr-rs-mark { padding-top: 2px; }
+.jr-nomark {
+  display: inline-block; width: 17px; height: 17px; border-radius: 5px; border: 1px dashed var(--border-strong);
+}
+.jr-rs-b { display: grid; gap: 2px; min-width: 0; }
+.jr-rs-l1 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); }
+.jr-rs-p {
+  color: var(--text); font-weight: 600;
+  &:hover { text-decoration: none; & .jr-ttl { text-decoration: underline; text-underline-offset: 3px; } }
+}
+.jr-rs-l1 .jr-diff { margin-left: 0; }
+/* parts parted by a dot; the dot that would start a wrapped line falls in the clipped margin on the left */
+.jr-rs-l2 { overflow: clip; font-size: var(--fs-sm); color: var(--text-2); }
+.jr-parts {
+  display: flex; flex-wrap: wrap; margin-left: -1.25em;
+  & > *::before {
+    content: "·" / ""; display: inline-block; width: 1.25em; text-align: center;
+    font-style: normal; color: var(--text-3);
+  }
+}
+.jr-gl { color: var(--text); font-weight: 600; }
+.jr-miss { color: var(--text); }
+.jr-lab { color: var(--text-2); }
+.jr-derived { font-style: italic; }
+.jr-chg { align-self: center; gap: 6px; }
+.jr-chev::before {
+  content: "▸"; display: inline-block; color: var(--text-3);
+  @media (prefers-reduced-motion: no-preference) { transition: rotate var(--dur) var(--ease); }
+}
+.jr-chg[aria-expanded="true"] .jr-chev::before { rotate: 90deg; }
+.jr-gbwrap { padding: 0 var(--sp-3) var(--sp-3) calc(18px + 2 * var(--sp-3)); }
+
+/* ── narrow ── */
+
+@container journey (width < 640px) {
+  .jr-in { padding-inline: var(--sp-4); }
+  .jr-sec { padding: var(--sp-3); }
+  .jr-ag { grid-template-columns: minmax(0, 1fr); & > :not(.jr-flag) { grid-column: 1; } }
+  .jr-flag { grid-row: auto; }
+  .jr-grades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jr-msrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .jr-msrow > .jr-rbar { grid-row: 2; grid-column: 1 / -1; }
+  .jr-msparts { grid-column: 1 / -1; }
+  .jr-rungs { grid-template-columns: minmax(0, 1fr); gap: 2px; & dd + dt { margin-top: 6px; } }
+  .jr-read { min-height: 3.2em; align-content: flex-start; }
+}
+@container journey (width < 480px) {
+  .jr-rs-row { grid-template-columns: 18px minmax(0, 1fr); }
+  .jr-chg { grid-column: 2; justify-self: start; }
+  .jr-gbwrap { padding-left: var(--sp-3); }
+  .jr-plot, .jr-read { padding-left: 24px; }
+  .jr-grid { left: 24px; }
+}
+
+/* forced colours: keep the fills (their words are beside them anyway) and mark the week picked with a line */
+@media (forced-colors: active) {
+  .jr-rbar > i, .jr-stack > i, .jr-sw { forced-color-adjust: none; }
+  .jr-col:has(input:checked) { outline: 1px solid CanvasText; }
+}

@@ -6,6 +6,7 @@ that database is absent. Everything else uses made-up problems.
 """
 from __future__ import annotations
 
+import inspect
 import json
 import sqlite3
 import sys
@@ -54,6 +55,9 @@ TOY_PY_STATEMENT = """<p>Return the sum of <code>nums</code>.</p>
 </pre><p><strong>Constraints:</strong></p><ul><li>Output: never read</li></ul>"""
 TOY_PY_META = {"name": "addAll", "params": [{"name": "nums", "type": "integer[]"}], "return": {"type": "integer"}}
 TOY_PY_GOOD = "class Solution:\n    def addAll(self, nums: List[int]) -> int:\n        return sum(nums)\n"
+
+
+RECORDED = {"grade", "miss", "graded", "counts", "help", "next"}      # what a recorded attempt's answer adds
 
 
 def table(headers: list, values: list) -> dict:
@@ -357,7 +361,7 @@ def test_a_stored_sql_example_that_is_not_the_statements_gets_no_expected_output
     other = {"headers": {"Sales": ["region", "amount"]}, "rows": {"Sales": [["west", 99], ["east", 98], ["west", 97]]}}
     con.execute("UPDATE testcase SET input = ? WHERE slug = 'toy-totals'", (json.dumps(other),))
     assert [e["expected"] for e in judge.examples(con, judge.get_problem(con, "toy-totals"))] == [None]
-    out = judge.run(con, "toy-totals", TOY_SQL_GOOD)                           # it runs, but nothing says what is right
+    out = judge.run(con, "toy-totals", TOY_SQL_GOOD, lang="mysql")             # it runs, but nothing says what is right
     assert out["verdict"] == "unknown" and out["cases"][0]["pass"] is None and out["cases"][0]["got"]["values"]
 
 
@@ -369,8 +373,10 @@ def test_python_examples_are_matched_by_their_input_not_their_position(con):
 
 
 def test_local_sql_run_reports_cases_and_records_the_attempt(con, attempts):
-    out = judge.run(con, "toy-totals", "select region, count(*) as total from Sales group by region order by region")
-    assert set(out) == {"verdict", "where", "lang", "cases", "symptoms", "message", "attempt_id", "trace_id", "mastery"}
+    out = judge.run(con, "toy-totals", "select region, count(*) as total from Sales group by region order by region",
+                    lang="mysql")
+    assert set(out) == {"verdict", "where", "lang", "cases", "symptoms", "message", "attempt_id", "trace_id", "mastery",
+                        *RECORDED}
     assert (out["verdict"], out["where"], out["lang"], out["message"]) == ("wrong", "local", "mysql", "1 of 1 example failed")
     case = out["cases"][0]
     assert set(case) == {"id", "pass", "input", "got", "expected", "error"}
@@ -382,7 +388,7 @@ def test_local_sql_run_reports_cases_and_records_the_attempt(con, attempts):
 
 
 def test_local_sql_errors_and_time_limits_become_verdicts(con, attempts, monkeypatch):
-    out = judge.run(con, "toy-totals", "select region from Sale")
+    out = judge.run(con, "toy-totals", "select region from Sale", lang="mysql")   # the file says MySQL from now on
     assert out["verdict"] == "error" and out["symptoms"] == ["runtime_error"] and "no such table" in out["message"]
     assert out["cases"][0]["error"] == out["message"] and out["cases"][0]["got"] is None
     assert judge.run(con, "toy-totals", "select region from")["symptoms"] == ["syntax_error"]
@@ -392,7 +398,7 @@ def test_local_sql_errors_and_time_limits_become_verdicts(con, attempts, monkeyp
 
 
 def test_what_cannot_be_judged_locally_is_unknown_and_not_recorded(con, attempts):
-    out = judge.run(con, "toy-totals", "select @rank := 1")
+    out = judge.run(con, "toy-totals", "select @rank := 1", lang="mysql")
     assert out["verdict"] == "unknown" and "LeetCode" in out["message"]
     con.execute("UPDATE problem SET meta = ? WHERE slug = 'toy-sum'", (json.dumps({"classname": "Cache", "systemdesign": True}),))
     design = judge.run(con, "toy-sum", "class Cache:\n    pass\n")
@@ -586,11 +592,22 @@ def fake_postgresql(monkeypatch, result: dict) -> list:
 def test_a_problem_is_written_in_postgresql_when_leetcode_offers_it(con, both):
     assert config.TRACK_LANG["sql"] == "postgresql"
     assert files.langs(both) == ["postgresql", "mysql"] and files.default_lang(both) == "postgresql"
+    assert files.local_langs(both) == ["postgresql", "mysql"]
     assert files.lang_of(both) == "postgresql" and files.read_lang(both) is None          # no file yet
     assert files.snippet(both) == PG_SNIPPET and files.snippet(both, "mysql") == MY_SNIPPET
+    dsa = judge.get_problem(con, "toy-sum")
+    assert files.langs(dsa) == files.local_langs(dsa) == ["python3"] and files.default_lang(dsa) == "python3"
+
+
+def test_a_problem_leetcode_offers_in_mysql_only_is_still_written_in_postgresql_here(con):
     mysql_only = judge.get_problem(con, "toy-totals")
-    assert files.langs(mysql_only) == ["mysql"] and files.lang_of(mysql_only) == "mysql"
-    assert files.snippet(mysql_only) == "# Write your MySQL query statement below\n"
+    assert files.langs(mysql_only) == ["mysql"]                                # what LeetCode accepts
+    assert files.local_langs(mysql_only) == ["postgresql", "mysql"]            # what can be written and run here
+    assert files.default_lang(mysql_only) == files.lang_of(mysql_only) == "postgresql"
+    assert files.snippet(mysql_only) == PG_SNIPPET                             # LeetCode's usual first line
+    assert files.snippet(mysql_only, "mysql") == MY_SNIPPET
+    path = files.write_code(mysql_only, "select 1")
+    assert "-- @lc lang=postgresql\n" in path.read_text() and files.read_lang(mysql_only) == "postgresql"
 
 
 def test_a_sql_file_records_its_dialect_in_its_header(con, both):
@@ -618,7 +635,8 @@ def test_a_file_without_a_dialect_line_is_mysql(con, both):
 
 def test_switching_the_dialect_swaps_an_untouched_snippet_and_keeps_written_code(con, both, client):
     swapped = client.put("/api/code/toy-both", json={"code": PG_SNIPPET, "lang": "mysql"})
-    assert swapped.json() == {"ok": True, "path": "workspace/sql/9003. Toy Both.sql", "lang": "mysql", "code": MY_SNIPPET}
+    assert swapped.json() == {"ok": True, "path": "workspace/sql/9003. Toy Both.sql", "lang": "mysql",
+                              "code": MY_SNIPPET, "help": ""}
     body = client.get("/api/problem/toy-both").json()
     assert (body["lang"], body["langs"], body["code"]) == ("mysql", ["postgresql", "mysql"], MY_SNIPPET.rstrip("\n"))
     back = client.put("/api/code/toy-both", json={"code": body["code"] + "\n  ", "lang": "postgresql"}).json()
@@ -633,14 +651,39 @@ def test_switching_the_dialect_swaps_an_untouched_snippet_and_keeps_written_code
     assert fresh["code"] == MY_SNIPPET.rstrip("\n")
 
 
-def test_a_dialect_leetcode_does_not_offer_is_refused(con, both, client):
-    for slug, lang in (("toy-both", "oracle"), ("toy-totals", "postgresql"), ("toy-sum", "mysql")):
+def test_a_dialect_that_cannot_be_written_here_is_refused(con, both, client):
+    for slug, lang in (("toy-both", "oracle"), ("toy-totals", "mssql"), ("toy-sum", "mysql")):
         for response in (client.put(f"/api/code/{slug}", json={"code": "select 1", "lang": lang}),
                          client.post("/api/run", json={"slug": slug, "code": "select 1", "lang": lang}),
                          client.post("/api/submit", json={"slug": slug, "code": "select 1", "lang": lang})):
             assert response.status_code == 400 and lang in response.json()["error"]
     assert client.put("/api/code/toy-both", json={"code": "select 1", "lang": 5}).status_code == 400
     assert not (config.WORKSPACE / "sql" / "9003. Toy Both.sql").exists()
+
+
+def test_postgresql_without_a_leetcode_judge_runs_here_and_never_goes_to_leetcode(con, client, attempts, monkeypatch):
+    """toy-totals is offered in MySQL only: PostgreSQL saves and runs locally; Run on LeetCode and Submit refuse it
+    with a sentence that says to switch to MySQL, before writing the file or reaching LeetCode; MySQL still goes."""
+    sent = []
+    monkeypatch.setattr(leetcode, "submit", lambda slug, qid, lang, code: sent.append(lang) or dict(SUBMIT_ACCEPTED))
+    monkeypatch.setattr(leetcode, "run", lambda *a: sent.append("run") or {})
+    calls = fake_postgresql(monkeypatch, table(["region", "total"], [["north", 17], ["south", 5]]))
+    body = client.get("/api/problem/toy-totals").json()
+    assert (body["lang"], body["langs"], body["local_langs"]) == ("postgresql", ["mysql"], ["postgresql", "mysql"])
+    assert body["code"] == PG_SNIPPET
+    for refused in (client.post("/api/submit", json={"slug": "toy-totals", "code": "select 1", "lang": "postgresql"}),
+                    client.post("/api/run", json={"slug": "toy-totals", "code": "select 1", "where": "leetcode"})):
+        assert refused.status_code == 400
+        assert refused.json()["error"].startswith("LeetCode has no PostgreSQL judge for this problem")
+        assert "switch to MySQL" in refused.json()["error"]
+    assert sent == [] and not (config.WORKSPACE / "sql" / "9001. Toy Totals.sql").exists()
+    local = client.post("/api/run", json={"slug": "toy-totals", "code": TOY_SQL_GOOD, "lang": "postgresql"}).json()
+    assert (local["verdict"], local["lang"], len(calls)) == ("accepted", "postgresql", 1)
+    assert calls[0]["schema"] == {}                                            # no schema: built from the example
+    saved = client.put("/api/code/toy-totals", json={"code": PG_SNIPPET, "lang": "mysql"}).json()
+    assert (saved["lang"], saved["code"]) == ("mysql", MY_SNIPPET)             # the untouched starting line swaps
+    assert client.post("/api/submit", json={"slug": "toy-totals", "code": TOY_SQL_GOOD}).json()["lang"] == "mysql"
+    assert sent == ["mysql"]
 
 
 def test_local_runs_go_to_the_runner_of_the_dialect(con, both, attempts, monkeypatch):
@@ -828,7 +871,7 @@ def test_run_on_leetcode_uses_its_comparison_and_keeps_its_expected(con, attempt
         calls.append((slug, qid, lang, code, data_input))
         return payload
     monkeypatch.setattr(leetcode, "run", fake_run)
-    out = judge.run(con, "toy-totals", "select 1", where="leetcode")
+    out = judge.run(con, "toy-totals", "select 1", where="leetcode", lang="mysql")
     assert calls == [("toy-totals", "9001", "mysql", "select 1", json.dumps(TOY_SQL_INPUT))]
     assert (out["verdict"], out["where"], out["symptoms"]) == ("wrong", "leetcode", ["missing_rows"])
     assert out["cases"][0]["expected"] == table(["region", "total"], [["north", 17], ["south", 5]])
@@ -843,7 +886,7 @@ def test_run_on_leetcode_reports_its_errors(con, attempts, monkeypatch):
     error = "You have an error in your SQL syntax; check the manual near 'selec' at line 1"
     monkeypatch.setattr(leetcode, "run", lambda *a: {"state": "SUCCESS", "status_code": 15, "status_msg": "Runtime Error",
                                                      "run_success": False, "runtime_error": error, "full_runtime_error": error})
-    out = judge.run(con, "toy-totals", "selec 1", where="leetcode")
+    out = judge.run(con, "toy-totals", "selec 1", where="leetcode", lang="mysql")
     assert (out["verdict"], out["symptoms"]) == ("error", ["syntax_error"]) and error in out["message"]
     sent = []
     monkeypatch.setattr(leetcode, "run", lambda slug, qid, lang, code, data: sent.append((code, data)) or {
@@ -875,7 +918,7 @@ def test_submit_maps_leetcodes_status_to_a_verdict(con, attempts, monkeypatch, m
     monkeypatch.setattr(leetcode, "submit", lambda slug, qid, lang, code: {**SUBMIT_ACCEPTED, **more})
     out = judge.submit(con, "toy-sum", TOY_PY_GOOD)
     assert set(out) == {"verdict", "lang", "message", "lc_id", "runtime", "memory", "passed", "total", "failed_case",
-                        "symptoms", "attempt_id", "trace_id", "mastery"}
+                        "symptoms", "attempt_id", "trace_id", "mastery", *RECORDED}
     assert (out["verdict"], out["symptoms"], out["lc_id"], out["lang"]) == (verdict, tags, "1234567", "python3")
     assert out["message"].startswith(more.get("status_msg", "Accepted"))
     if verdict == "unknown":
@@ -893,7 +936,7 @@ def test_submit_keeps_the_failing_case_leetcode_shows(con, attempts, monkeypatch
              "last_testcase": json.dumps(shown), "code_output": table(["region", "total"], [["east", 6]]),
              "expected_output": lc_table(["region", "total"], [["east", 3]])}
     monkeypatch.setattr(leetcode, "submit", lambda slug, qid, lang, code: wrong)
-    out = judge.submit(con, "toy-totals", TOY_SQL_GOOD)
+    out = judge.submit(con, "toy-totals", TOY_SQL_GOOD, lang="mysql")
     assert (out["verdict"], out["passed"], out["total"], out["symptoms"]) == ("wrong", 9, 14, ["inflated_aggregate"])
     assert out["failed_case"] == {"input": shown, "got": table(["region", "total"], [["east", 6]]),
                                   "expected": table(["region", "total"], [["east", 3]])}
@@ -920,28 +963,42 @@ def test_api_problem_payload(con, client):
                     [("sql:T1", "T1", "Totals per group", "Totals"), ("sql:T0", "T0", "Rows and columns", "Rows")])
     con.executemany("INSERT INTO block_problem (block_id, slug, role, tier, cue, trap) VALUES (?, 'toy-totals', ?, ?, ?, ?)",
                     [("sql:T1", "primary", "learn", "per region", "count for sum"), ("sql:T0", "requires", "practice", "", "")])
-    con.execute("INSERT INTO attempt (id, ts, day, track, slug, origin, verdict) VALUES (40, 5.0, '2026-01-01', 'sql',"
-                " 'toy-totals', 'submit', 'wrong')")
+    con.execute("INSERT INTO attempt (id, ts, day, track, slug, origin, verdict, grade, miss, graded, help) VALUES"
+                " (40, 5.0, '2026-01-01', 'sql', 'toy-totals', 'submit', 'wrong', 'fail', 'boundary', 1, 'hint')")
     con.execute("INSERT INTO trace (id, attempt_id, created, origin, suspects) VALUES (12, 40, 5.0, 'sql:T1', '[]')")
+    con.execute("INSERT INTO prop (id, block_id, pos, kind, text) VALUES ('sql:T1/p2', 'sql:T1', 2, 'trap', 'Sum, not"
+                " count.'), ('sql:T0/p1', 'sql:T0', 1, 'axiom', 'A row is a fact.')")
+    con.execute("INSERT INTO problem_prop (slug, prop_id, pos) VALUES ('toy-totals', 'sql:T1/p2', 0),"
+                " ('toy-totals', 'sql:T0/p1', 1)")
     con.commit()
     body = client.get("/api/problem/toy-totals").json()
-    assert set(body) == {"slug", "num", "title", "diff", "premium", "track", "lang", "langs", "url", "content", "code",
-                         "path", "examples", "blocks", "attempts", "login"}
+    assert set(body) == {"slug", "num", "title", "diff", "premium", "track", "lang", "langs", "local_langs", "url",
+                         "content", "code", "path", "examples", "blocks", "attempts", "login", "help", "turns_on",
+                         "next"}
+    assert (body["help"], body["next"]) == ("", None)                         # no file yet; the last attempt failed
+    assert body["turns_on"] == [
+        {"id": "sql:T1/p2", "block_id": "sql:T1", "code": "T1", "short": "Totals", "label": "p2", "kind": "trap",
+         "text": "Sum, not count.", "href": "#/sql/b/T1/p2"},
+        {"id": "sql:T0/p1", "block_id": "sql:T0", "code": "T0", "short": "Rows", "label": "p1", "kind": "axiom",
+         "text": "A row is a fact.", "href": "#/sql/b/T0/p1"}]
     assert (body["slug"], body["num"], body["title"], body["diff"], body["premium"]) == ("toy-totals", 9001, "Toy Totals", "E", 0)
-    assert (body["track"], body["lang"], body["url"]) == ("sql", "mysql", "https://leetcode.com/problems/toy-totals/")
+    assert (body["track"], body["lang"]) == ("sql", "postgresql")
+    assert body["url"] == "https://leetcode.com/problems/toy-totals/"
     assert body["langs"] == ["mysql"]                                          # LeetCode offers it in MySQL only
-    assert body["content"] == TOY_SQL_STATEMENT and body["code"] == "# Write your MySQL query statement below\n"
+    assert body["local_langs"] == ["postgresql", "mysql"]                      # PostgreSQL runs here all the same
+    assert body["content"] == TOY_SQL_STATEMENT and body["code"] == PG_SNIPPET
     assert body["path"] == "workspace/sql/9001. Toy Totals.sql"
     [example] = body["examples"]
     assert isinstance(example["id"], int) and example["input"] == TOY_SQL_INPUT and example["expected"] == TOY_SQL_EXPECTED
     assert body["blocks"] == {"primary": {"id": "sql:T1", "code": "T1", "short": "Totals", "name": "Totals per group",
                                           "tier": "learn", "cue": "per region", "trap": "count for sum"},
                               "requires": [{"id": "sql:T0", "code": "T0", "short": "Rows", "name": "Rows and columns"}]}
-    assert body["attempts"] == [{"id": 40, "ts": 5.0, "origin": "submit", "verdict": "wrong", "trace_id": 12}]
+    assert body["attempts"] == [{"id": 40, "ts": 5.0, "origin": "submit", "verdict": "wrong", "trace_id": 12,
+                                 "counts": True, "grade": "fail", "miss": "boundary", "graded": True, "help": "hint"}]
     assert body["login"] == {"ok": True, "user": "tester", "why": ""}
     unlabelled = client.get("/api/problem/toy-sum").json()
     assert unlabelled["blocks"] == {"primary": None, "requires": []} and unlabelled["lang"] == "python3"
-    assert unlabelled["langs"] == ["python3"]
+    assert unlabelled["langs"] == unlabelled["local_langs"] == ["python3"]
     assert [e["input"] for e in unlabelled["examples"]] == [["[1,2,3]"], ["[]"]]
     stored = db.connect(config.DB_PATH)                                        # the first use was committed
     assert stored.execute("SELECT COUNT(*) FROM testcase WHERE expected != ''").fetchone()[0] == 3
@@ -949,16 +1006,17 @@ def test_api_problem_payload(con, client):
 
 
 def test_api_code_is_saved_and_served(con, client):
-    saved = client.put("/api/code/toy-totals", json={"code": TOY_SQL_GOOD})
+    saved = client.put("/api/code/toy-totals", json={"code": TOY_SQL_GOOD})   # a new file: the default, PostgreSQL
     assert saved.status_code == 200 and saved.json() == {"ok": True, "path": "workspace/sql/9001. Toy Totals.sql",
-                                                         "lang": "mysql", "code": TOY_SQL_GOOD}
+                                                         "lang": "postgresql", "code": TOY_SQL_GOOD, "help": ""}
     assert client.get("/api/problem/toy-totals").json()["code"] == TOY_SQL_GOOD
     assert client.put("/api/code/toy-totals", json={"code": 5}).status_code == 400
     assert client.put("/api/code/no-such-problem", json={"code": "x"}).status_code == 404
 
 
 def test_api_run_locally(con, client, attempts):
-    r = client.post("/api/run", json={"slug": "toy-totals", "code": "select region, 1 as total from Sales", "where": "local"})
+    r = client.post("/api/run", json={"slug": "toy-totals", "code": "select region, 1 as total from Sales",
+                                      "where": "local", "lang": "mysql"})
     body = r.json()
     assert r.status_code == 200 and body["verdict"] == "wrong" and body["where"] == "local"
     assert body["symptoms"] == ["missing_rows", "extra_rows"]                  # no row with north's or south's total
@@ -978,7 +1036,8 @@ def test_api_errors_are_sentences_with_a_status(con, client, monkeypatch):
     check(client.post("/api/run", content=b"not json"), 400)
     check(client.post("/api/run", json={"slug": "no-such-problem", "code": "select 1"}), 404)
     check(client.post("/api/submit", json={"code": "select 1"}), 400)
-    check(client.post("/api/submit", json={"slug": "toy-totals", "code": "select 1"}), 401)       # no login in tests
+    check(client.post("/api/submit", json={"slug": "toy-totals", "code": "select 1"}), 400)       # PostgreSQL: no judge
+    check(client.post("/api/submit", json={"slug": "toy-totals", "code": "select 1", "lang": "mysql"}), 401)  # no login
     assert "lc login" in client.post("/api/submit", json={"slug": "toy-totals", "code": "select 1"}).json()["error"]
     check(client.post("/api/run", json={"slug": "toy-totals", "code": "select 1", "where": "leetcode"}), 401)
 
@@ -999,11 +1058,12 @@ def test_api_errors_are_sentences_with_a_status(con, client, monkeypatch):
 
 def test_api_submit(con, client, attempts, monkeypatch):
     monkeypatch.setattr(leetcode, "submit", lambda slug, qid, lang, code: dict(SUBMIT_ACCEPTED))
-    r = client.post("/api/submit", json={"slug": "toy-totals", "code": TOY_SQL_GOOD})
+    r = client.post("/api/submit", json={"slug": "toy-totals", "code": TOY_SQL_GOOD, "lang": "mysql"})
     assert r.status_code == 200
     assert r.json() == {"verdict": "accepted", "lang": "mysql", "message": "Accepted", "lc_id": "1234567",
                         "runtime": "312 ms", "memory": "0B", "passed": 14, "total": 14, "failed_case": None,
-                        "symptoms": [], "attempt_id": 41, "trace_id": None, "mastery": []}
+                        "symptoms": [], "attempt_id": 41, "trace_id": None, "mastery": [],
+                        "grade": "", "miss": "", "graded": False, "counts": True, "help": "", "next": None}
     assert client.get("/api/problem/toy-totals").json()["code"] == TOY_SQL_GOOD
 
 
@@ -1016,7 +1076,8 @@ def test_api_fetches_an_unknown_problem_once(con, client, monkeypatch):
     monkeypatch.setattr(leetcode, "fetch_question", lambda slug: asked.append(slug) or question)
     first = client.get("/api/problem/toy-fetched")
     assert first.status_code == 200 and first.json()["title"] == "Toy Fetched" and first.json()["diff"] == "M"
-    assert first.json()["examples"][0]["expected"] == TOY_SQL_EXPECTED and first.json()["code"] == "# start here\n"
+    assert first.json()["examples"][0]["expected"] == TOY_SQL_EXPECTED and first.json()["code"] == PG_SNIPPET
+    assert (first.json()["langs"], first.json()["local_langs"]) == (["mysql"], ["postgresql", "mysql"])
     assert client.get("/api/problem/toy-fetched").status_code == 200 and asked == ["toy-fetched"]
     monkeypatch.setattr(leetcode, "fetch_question", lambda slug: {**question, "titleSlug": "a-shell-one", "categoryTitle": "Shell"})
     assert client.get("/api/problem/a-shell-one").status_code == 404
@@ -1024,12 +1085,164 @@ def test_api_fetches_an_unknown_problem_once(con, client, monkeypatch):
 
 def test_api_manual_attempt(con, client, attempts):
     r = client.post("/api/attempt", json={"slug": "toy-totals", "verdict": "wrong", "minutes": 12, "note": "forgot the group"})
-    assert r.status_code == 200 and set(r.json()) == {"attempt_id", "trace_id", "mastery"} and r.json()["trace_id"] == 13
-    assert attempts == [{"slug": "toy-totals", "origin": "manual", "verdict": "wrong", "minutes": 12.0,
-                         "detail": {"note": "forgot the group"}}]
+    assert r.status_code == 200 and set(r.json()) == {"attempt_id", "trace_id", "mastery", *RECORDED}
+    assert r.json()["trace_id"] == 13
+    assert attempts == [{"slug": "toy-totals", "origin": "manual", "verdict": "wrong", "minutes": 12.0, "code": "",
+                         "symptoms": [], "detail": {"note": "forgot the group"}, "lc_id": "", "help": "", "grade": "",
+                         "miss": ""}]
     assert client.post("/api/attempt", json={"slug": "toy-totals", "verdict": "tle"}).status_code == 400
     assert client.post("/api/attempt", json={"slug": "toy-totals", "verdict": "wrong", "minutes": "x"}).status_code == 400
     assert client.post("/api/attempt", json={"slug": "no-such-problem", "verdict": "accepted"}).status_code == 404
+
+
+# ───────────────────────── grades: help, the manual log, the next problem ─────────────────────────
+
+def test_the_sittings_help_is_a_header_line_of_the_file(con, both):
+    assert files.read_help(both) == "" and files.write_help(both, "") is None
+    assert not files.path_for(both).exists()                                   # nothing is created to record nothing
+    files.write_help(both, "hint")                                             # a file is made to record a hint
+    text = files.path_for(both).read_text()
+    assert text.startswith("-- @lc slug=toy-both\n-- @lc lang=postgresql\n-- @lc help=hint\n-- 9003. Toy Both")
+    assert files.read_help(both) == "hint" and files.read_code(both) == PG_SNIPPET.rstrip("\n")
+    files.write_code(both, "select 2", "mysql")                                # a save keeps the line
+    files.write_help(both, "solution")
+    assert files.read_help(both) == "solution" and files.read_lang(both) == "mysql"
+    files.write_help(both, "")
+    assert "@lc help" not in files.path_for(both).read_text() and files.read_code(both) == "select 2"
+    dsa = judge.get_problem(con, "toy-sum")
+    files.write_help(dsa, "hint")
+    assert "# @lc help=hint\n" in files.path_for(dsa).read_text() and files.read_help(dsa) == "hint"
+    with pytest.raises(ValueError):
+        files.write_help(dsa, "peeked")
+
+
+def test_help_travels_with_every_attempt_and_an_accepted_solve_ends_the_sitting(con, both, client, attempts,
+                                                                               monkeypatch):
+    saved = client.put("/api/code/toy-both", json={"code": "select 1", "help": "hint"}).json()  # a hint was opened
+    assert saved["help"] == "hint" and client.get("/api/problem/toy-both").json()["help"] == "hint"
+    assert client.put("/api/code/toy-both", json={"code": "select 1", "help": "peeked"}).status_code == 400
+    run = client.post("/api/run", json={"slug": "toy-both", "code": "selec", "lang": "mysql"}).json()  # no help sent
+    assert (run["verdict"], run["help"], run["next"]) == ("error", "hint", None)
+    assert attempts[-1]["help"] == "hint" and attempts[-1]["detail"]["help"] == "hint"
+    monkeypatch.setattr(leetcode, "submit", lambda slug, qid, lang, code: dict(SUBMIT_ACCEPTED))
+    done = client.post("/api/submit", json={"slug": "toy-both", "code": TOY_SQL_GOOD, "help": "hint"}).json()
+    assert (done["verdict"], done["counts"], done["help"]) == ("accepted", True, "")   # the sitting is over
+    assert attempts[-1]["help"] == "hint" and files.read_help(both) == ""
+    again = client.post("/api/run", json={"slug": "toy-both", "code": TOY_SQL_GOOD, "help": "hint"}).json()
+    assert (again["verdict"], again["counts"], again["help"]) == ("accepted", False, "hint")   # a run does not end it
+
+
+def test_a_manual_log_takes_a_grade_and_derives_the_verdict_from_it(con, client, attempts):
+    r = client.post("/api/attempt", json={"slug": "toy-totals", "grade": "fail", "miss": "idea", "minutes": 20})
+    assert r.status_code == 200 and r.json()["counts"] is True
+    assert (attempts[-1]["verdict"], attempts[-1]["grade"], attempts[-1]["miss"]) == ("wrong", "fail", "idea")
+    assert attempts[-1]["detail"] == {"note": "", "grade": "fail", "miss": "idea"}
+    client.post("/api/attempt", json={"slug": "toy-totals", "grade": "hint", "help": "hint"})
+    assert (attempts[-1]["verdict"], attempts[-1]["grade"], attempts[-1]["help"]) == ("accepted", "hint", "hint")
+    for bad in ({"grade": "great"}, {"grade": "clean", "miss": "idea"}, {"grade": "fail", "miss": "luck"},
+                {"miss": "idea", "verdict": "wrong"}, {"grade": 3}, {"grade": "hint", "help": "peeked"}, {}):
+        response = client.post("/api/attempt", json={"slug": "toy-totals", **bad})
+        assert response.status_code == 400 and response.json()["error"], bad
+
+
+def test_the_engine_gets_grade_and_help_only_when_it_takes_them(con, monkeypatch):
+    seen = []
+
+    def older(con, *, slug, origin, verdict, code="", minutes=0, symptoms=None, detail=None, lc_id="", ts=None,
+              counts=None):
+        seen.append({"verdict": verdict, "detail": detail})
+        con.execute("INSERT INTO attempt (ts, day, track, slug, origin, verdict, counts, detail) VALUES"
+                    " (1.0, '2026-01-01', 'sql', ?, ?, ?, 1, '{}')", (slug, origin, verdict))
+        return {"attempt_id": con.execute("SELECT MAX(id) FROM attempt").fetchone()[0], "trace_id": None, "mastery": []}
+    monkeypatch.setattr(engine, "record_attempt", older)
+    out = judge.log(con, "toy-totals", grade="hint", help="hint")
+    assert seen == [{"verdict": "accepted", "detail": {"note": "", "grade": "hint", "miss": "", "help": "hint"}}]
+    assert (out["grade"], out["graded"], out["counts"]) == ("", False, True)   # not stored until the engine can
+
+    def newer(con, **kw):
+        seen.append(kw)
+        con.execute("INSERT INTO attempt (ts, day, track, slug, origin, verdict, counts, grade, miss, graded, help)"
+                    " VALUES (2.0, '2026-01-01', 'sql', ?, ?, ?, 1, ?, ?, 1, ?)",
+                    (kw["slug"], kw["origin"], kw["verdict"], kw["grade"], kw["miss"], kw["help"]))
+        return {"attempt_id": con.execute("SELECT MAX(id) FROM attempt").fetchone()[0], "trace_id": None, "mastery": []}
+    monkeypatch.setattr(engine, "record_attempt", newer)
+    out = judge.log(con, "toy-totals", grade="self_fixed", miss="boundary")
+    assert (seen[-1]["grade"], seen[-1]["miss"], seen[-1]["help"]) == ("self_fixed", "boundary", "")
+    assert (out["grade"], out["miss"], out["graded"]) == ("self_fixed", "boundary", True)   # read back from the row
+
+
+def _toy_track(con) -> None:
+    """A track with two blocks on a roadmap: T1 (learn toy-totals and toy-l2, practice toy-p1, cold toy-c1) is
+    needed by T2 (learn toy-n1)."""
+    con.execute("INSERT INTO track (id, name) VALUES ('sql', 'SQL')")
+    con.executemany("INSERT INTO block (id, track, code, name, short, level, pos) VALUES (?, 'sql', ?, ?, ?, ?, ?)",
+                    [("sql:T1", "T1", "Totals", "Totals", 0, 1), ("sql:T2", "T2", "Next", "Next one", 1, 2)])
+    con.execute("INSERT INTO edge (src, dst, kind) VALUES ('sql:T1', 'sql:T2', 'needs')")
+    for slug, block, tier, pos in (("toy-totals", "sql:T1", "learn", 0), ("toy-l2", "sql:T1", "learn", 1),
+                                   ("toy-p1", "sql:T1", "practice", 2), ("toy-c1", "sql:T1", "cold", 3),
+                                   ("toy-n1", "sql:T2", "learn", 0)):
+        if slug != "toy-totals":
+            add_problem(con, slug, "sql", 9100 + pos, slug.title(), "", {}, [], [])
+        con.execute("INSERT INTO block_problem (block_id, slug, role, tier, pos) VALUES (?, ?, 'primary', ?, ?)",
+                    (block, slug, tier, pos))
+    con.commit()
+
+
+def _solved(con, *slugs: str) -> None:
+    for k, slug in enumerate(slugs):
+        con.execute("INSERT INTO attempt (ts, day, track, slug, origin, verdict, counts) VALUES (?, '2026-01-01', 'sql',"
+                    " ?, 'submit', 'accepted', 1)", (10.0 + k, slug))
+    con.commit()
+
+
+def test_the_next_problem_is_the_blocks_next_one_then_the_roadmaps(con):
+    _toy_track(con)
+    _solved(con, "toy-totals")                                                 # as after its accepted attempt
+    p = judge.get_problem(con, "toy-totals")
+    first = judge.next_problem(con, p)
+    assert (first["slug"], first["block"]) == ("toy-l2", "T1") and "next learn problem of T1" in first["why"]
+    _solved(con, "toy-l2")
+    assert judge.next_problem(con, p)["slug"] == "toy-p1"                      # learn first, then practice; never cold
+    _solved(con, "toy-p1")
+    road = judge.next_problem(con, p)
+    assert (road["slug"], road["block"], road["num"]) == ("toy-n1", "T2", 9100)
+    assert road["why"].startswith("It is the next step on your path: T2")
+    _solved(con, "toy-n1")
+    assert judge.next_problem(con, p) is None
+
+
+def test_grades_end_to_end_with_the_engine(con, monkeypatch):
+    """No stub: the engine stores the grade, the help and whether it was the learner's; the grade route changes it."""
+    if "grade" not in inspect.signature(engine.record_attempt).parameters:
+        pytest.skip("engine.record_attempt does not take grades yet")
+    from blocks.api import grades as grades_api
+    _toy_track(con)
+    monkeypatch.setattr(leetcode, "whoami", lambda: {"ok": True, "user": "tester", "why": ""})
+    app = TestClient(Starlette(routes=problems_api.routes + grades_api.routes))
+    wrong = app.post("/api/run", json={"slug": "toy-totals", "code": "select region from Sales", "lang": "mysql",
+                                       "help": "hint"}).json()
+    assert (wrong["verdict"], wrong["counts"], wrong["grade"], wrong["graded"], wrong["help"]) == \
+        ("wrong", True, "fail", False, "hint")                                # derived: the app's reading
+    latest = app.get("/api/problem/toy-totals").json()["attempts"][0]
+    assert (latest["grade"], latest["graded"], latest["help"], latest["counts"]) == ("fail", False, "hint", True)
+    changed = app.post(f"/api/attempt/{wrong['attempt_id']}/grade", json={"grade": "fail", "miss": "code"})
+    assert changed.status_code == 200 and changed.json()["attempt"]["miss"] == "code"
+    logged = app.post("/api/attempt", json={"slug": "toy-totals", "grade": "hint", "help": "hint", "minutes": 9}).json()
+    assert (logged["grade"], logged["graded"], logged["counts"], logged["help"]) == ("hint", True, True, "")
+    assert logged["next"]["slug"] == "toy-l2"
+    stored = con.execute("SELECT verdict, grade, help, graded FROM attempt WHERE id = ?", (logged["attempt_id"],))
+    assert tuple(stored.fetchone()) == ("accepted", "hint", "hint", 1)
+
+
+def test_an_accepted_solve_names_the_next_problem(con, client, attempts, monkeypatch):
+    _toy_track(con)
+    monkeypatch.setattr(leetcode, "submit", lambda slug, qid, lang, code: dict(SUBMIT_ACCEPTED))
+    done = client.post("/api/submit", json={"slug": "toy-totals", "code": TOY_SQL_GOOD, "lang": "mysql"}).json()
+    assert done["next"]["slug"] == "toy-l2"
+    logged = client.post("/api/attempt", json={"slug": "toy-totals", "grade": "fail"}).json()
+    assert logged["next"] is None                                              # not solved: no next step
+    _solved(con, "toy-totals")
+    assert client.get("/api/problem/toy-totals").json()["next"]["slug"] == "toy-l2"
 
 
 @pytest.mark.parametrize("message, tag", [

@@ -12,7 +12,7 @@ from starlette.staticfiles import StaticFiles
 
 from . import config
 
-API_MODULES = ("graph", "problems", "chat")
+API_MODULES = ("graph", "problems", "chat", "climb", "grades", "search")
 
 
 async def index(request: Request):
@@ -38,7 +38,8 @@ class NoCacheStatic(StaticFiles):
 
 
 def refresh_mastery() -> None:
-    """Evidence ages (it halves every 30 days), so bring every block's state up to date when the app starts."""
+    """Recompute every block's state from its evidence when the app starts, so a change of the rules in
+    blocks/mastery.py reaches the stored rows without a command (time itself no longer changes a state)."""
     from . import db, mastery
     con = db.connect()
     try:

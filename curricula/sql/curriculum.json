@@ -7702,7 +7702,10 @@
    "requires": [],
    "tier": "learn",
    "cue": "Every person must be reported, with null city and state when no address row exists for them.",
-   "trap": "An inner join silently drops the people who have no address."
+   "trap": "An inner join silently drops the people who have no address.",
+   "props": [
+    "S3.2/p1"
+   ]
   },
   {
    "slug": "second-highest-salary",
@@ -7713,7 +7716,16 @@
    ],
    "tier": "learn",
    "cue": "The second highest distinct value is asked, and a single null must be returned when there is no such value.",
-   "trap": "Skipping one row without removing duplicate salaries returns the top salary again, and an unwrapped pick returns no row instead of one NULL row."
+   "trap": "Skipping one row without removing duplicate salaries returns the top salary again, and an unwrapped pick returns no row instead of one NULL row.",
+   "props": [
+    "S11.2/p5",
+    "S11.2/p4",
+    "S11.2/p6",
+    "S7.2/p4",
+    "S7.2/p2",
+    "S1.3/p3",
+    "S1.3/p5"
+   ]
   },
   {
    "slug": "rank-scores",
@@ -7721,7 +7733,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "Tied scores share a rank and the next rank is the next consecutive integer, with no holes.",
-   "trap": "A ranking that leaves holes after ties (1, 1, 3) or numbers ties differently (1, 2, 3) gives wrong ranks."
+   "trap": "A ranking that leaves holes after ties (1, 1, 3) or numbers ties differently (1, 2, 3) gives wrong ranks.",
+   "props": [
+    "S11.1/p3",
+    "S11.1/p2"
+   ]
   },
   {
    "slug": "consecutive-numbers",
@@ -7731,14 +7747,23 @@
    ],
    "tier": "learn",
    "cue": "A value must repeat on at least three rows in a row when the rows are read in id order.",
-   "trap": "A run of four or more matches at several positions, so the number is reported more than once unless duplicates are removed."
+   "trap": "A run of four or more matches at several positions, so the number is reported more than once unless duplicates are removed.",
+   "props": [
+    "S12.1/p5",
+    "S12.1/p3",
+    "S1.3/p3"
+   ]
   },
   {
    "slug": "employees-earning-more-than-their-managers",
    "primary": "S4.1",
    "requires": [],
    "tier": "learn",
-   "cue": "Each row holds the id of another row of the same table (the manager) and the two rows' salaries are compared."
+   "cue": "Each row holds the id of another row of the same table (the manager) and the two rows' salaries are compared.",
+   "props": [
+    "S4.1/p2",
+    "S4.1/p1"
+   ]
   },
   {
    "slug": "duplicate-emails",
@@ -7746,7 +7771,10 @@
    "requires": [],
    "tier": "learn",
    "cue": "Report the values that occur more than once in a column.",
-   "trap": "Finding repeats by joining the table to itself returns the same email once per matching pair."
+   "trap": "Finding repeats by joining the table to itself returns the same email once per matching pair.",
+   "props": [
+    "S2.3/p4"
+   ]
   },
   {
    "slug": "department-highest-salary",
@@ -7756,7 +7784,11 @@
    ],
    "tier": "learn",
    "cue": "The employees themselves (names, not just the amount) who earn the top salary in each department, several when tied.",
-   "trap": "Selecting the name next to MAX(salary) in a query grouped by department is rejected (the name is neither grouped nor aggregated), and keeping one row per department (DISTINCT ON, or a one-row cut) loses tied top earners."
+   "trap": "Selecting the name next to MAX(salary) in a query grouped by department is rejected (the name is neither grouped nor aggregated), and keeping one row per department (DISTINCT ON, or a one-row cut) loses tied top earners.",
+   "props": [
+    "S7.4/p2",
+    "S7.4/p3"
+   ]
   },
   {
    "slug": "delete-duplicate-emails",
@@ -7766,7 +7798,13 @@
    ],
    "tier": "learn",
    "cue": "Rows must be removed in place so that only the smallest-id row of each email survives.",
-   "trap": "Reversing the id comparison keeps the largest id instead of the smallest, and a SELECT that merely hides the duplicates leaves the table unchanged: the rows must be deleted."
+   "trap": "Reversing the id comparison keeps the largest id instead of the smallest, and a SELECT that merely hides the duplicates leaves the table unchanged: the rows must be deleted.",
+   "props": [
+    "S14.1/p5",
+    "S14.1/p7",
+    "S14.1/p1",
+    "S4.1/p1"
+   ]
   },
   {
    "slug": "rising-temperature",
@@ -7774,14 +7812,21 @@
    "requires": [],
    "tier": "learn",
    "cue": "Each day is compared with the previous calendar day, while ids need not follow date order and days may be missing.",
-   "trap": "Pairing rows by id + 1 or by sorted position (the previous row) compares days that are not one calendar day apart when a day is missing."
+   "trap": "Pairing rows by id + 1 or by sorted position (the previous row) compares days that are not one calendar day apart when a day is missing.",
+   "props": [
+    "S4.2/p4",
+    "S4.2/p3"
+   ]
   },
   {
    "slug": "game-play-analysis-i",
    "primary": "S7.3",
    "requires": [],
    "tier": "learn",
-   "cue": "Only the earliest date per player is asked, nothing else from that row."
+   "cue": "Only the earliest date per player is asked, nothing else from that row.",
+   "props": [
+    "S7.3/p2"
+   ]
   },
   {
    "slug": "median-employee-salary",
@@ -7792,7 +7837,14 @@
    ],
    "tier": "learn",
    "cue": "The middle row or two middle rows of each company when its rows are sorted by salary with ties broken by id.",
-   "trap": "Leaving the id tie-break out of the ordering makes positions among equal salaries arbitrary, and an off-by-one middle test returns one row for even counts or two for odd counts."
+   "trap": "Leaving the id tie-break out of the ordering makes positions among equal salaries arbitrary, and an off-by-one middle test returns one row for even counts or two for odd counts.",
+   "props": [
+    "S15.5/p3",
+    "S15.5/p2",
+    "S15.5/p4",
+    "S11.3/p5",
+    "S7.5/p1"
+   ]
   },
   {
    "slug": "find-cumulative-salary-of-an-employee",
@@ -7802,7 +7854,12 @@
    ],
    "tier": "learn",
    "cue": "For each month worked, the sum of that month and the two calendar months before it, months not worked counting as zero, with each employee's latest month left out.",
-   "trap": "Summing the previous two rows instead of the previous two month numbers reaches across gaps (month 7 would wrongly include months 4 and 3)."
+   "trap": "Summing the previous two rows instead of the previous two month numbers reaches across gaps (month 7 would wrongly include months 4 and 3).",
+   "props": [
+    "S12.3/p2",
+    "S12.3/p4",
+    "S12.3/p3"
+   ]
   },
   {
    "slug": "find-customer-referee",
@@ -7810,7 +7867,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "Keep customers whose referee is not a given id, including those with no referee at all.",
-   "trap": "The inequality test alone silently drops every row whose referee is NULL."
+   "trap": "The inequality test alone silently drops every row whose referee is NULL.",
+   "props": [
+    "S1.2/p7",
+    "S1.2/p2"
+   ]
   },
   {
    "slug": "investments-in-2016",
@@ -7820,7 +7881,11 @@
    ],
    "tier": "learn",
    "cue": "A row qualifies when one of its values is shared with at least one other row and its (lat, lon) pair is shared with none.",
-   "trap": "Joining the table to itself to find rows with the same value repeats a row once per twin before the sum, and testing lat and lon separately is not the same as testing the pair; the sum of a double precision column must be cast to numeric before ROUND(x, 2) accepts it."
+   "trap": "Joining the table to itself to find rows with the same value repeats a row once per twin before the sum, and testing lat and lon separately is not the same as testing the pair; the sum of a double precision column must be cast to numeric before ROUND(x, 2) accepts it.",
+   "props": [
+    "S7.5/p7",
+    "S7.5/p2"
+   ]
   },
   {
    "slug": "customer-placing-the-largest-number-of-orders",
@@ -7828,7 +7893,12 @@
    "requires": [],
    "tier": "learn",
    "cue": "The one customer with the most order rows, a unique winner guaranteed.",
-   "trap": "Nesting MAX(COUNT(*)) in a single grouped query is not valid."
+   "trap": "Nesting MAX(COUNT(*)) in a single grouped query is not valid.",
+   "props": [
+    "S2.4/p3",
+    "S2.4/p5",
+    "S2.4/p2"
+   ]
   },
   {
    "slug": "big-countries",
@@ -7836,7 +7906,10 @@
    "requires": [],
    "tier": "learn",
    "cue": "A row qualifies when either of two 'at least' thresholds on its own columns is met.",
-   "trap": "Requiring both thresholds, or using a strict comparison for 'at least', drops qualifying countries."
+   "trap": "Requiring both thresholds, or using a strict comparison for 'at least', drops qualifying countries.",
+   "props": [
+    "S1.1/p4"
+   ]
   },
   {
    "slug": "classes-with-at-least-5-students",
@@ -7844,7 +7917,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "Classes are kept by how many student rows they have (at least five).",
-   "trap": "Putting the count test in the row filter fails because the count does not exist before grouping."
+   "trap": "Putting the count test in the row filter fails because the count does not exist before grouping.",
+   "props": [
+    "S2.3/p2",
+    "S2.3/p1"
+   ]
   },
   {
    "slug": "human-traffic-of-stadium",
@@ -7854,7 +7931,12 @@
    ],
    "tier": "learn",
    "cue": "Every row of each run of three or more consecutive ids that all pass a threshold must be shown.",
-   "trap": "Checking only 'this row and the next two' misses the middle and last rows of a run, and labelling runs before filtering the qualifying rows never breaks the run."
+   "trap": "Checking only 'this row and the next two' misses the middle and last rows of a run, and labelling runs before filtering the qualifying rows never breaks the run.",
+   "props": [
+    "S12.4/p7",
+    "S12.4/p4",
+    "S12.4/p2"
+   ]
   },
   {
    "slug": "friend-requests-ii-who-has-the-most-friends",
@@ -7864,7 +7946,13 @@
    ],
    "tier": "learn",
    "cue": "A friendship is stored once as (requester, accepter) but each person's friends must be counted whichever side they are on.",
-   "trap": "Counting only one column misses friendships where the person sits on the other side, and stacking the two columns with a de-duplicating union collapses repeated ids so the counts vanish."
+   "trap": "Counting only one column misses friendships where the person sits on the other side, and stacking the two columns with a de-duplicating union collapses repeated ids so the counts vanish.",
+   "props": [
+    "S10.2/p3",
+    "S10.2/p5",
+    "S10.2/p2",
+    "S10.5/p5"
+   ]
   },
   {
    "slug": "sales-person",
@@ -7874,7 +7962,12 @@
    ],
    "tier": "learn",
    "cue": "Salespeople who have no order linked to one particular company, the company being named in a third table.",
-   "trap": "Filtering joined order rows to company name <> 'RED' keeps a salesperson who has a RED order plus another order, and drops salespeople with no orders at all."
+   "trap": "Filtering joined order rows to company name <> 'RED' keeps a salesperson who has a RED order plus another order, and drops salespeople with no orders at all.",
+   "props": [
+    "S3.3/p4",
+    "S3.3/p2",
+    "S3.1/p6"
+   ]
   },
   {
    "slug": "tree-node",
@@ -7885,7 +7978,15 @@
    ],
    "tier": "learn",
    "cue": "A node's label turns on whether at least one other row names it as its parent, besides whether it has a parent itself.",
-   "trap": "Testing 'is nobody's parent' with NOT IN over the parent column never succeeds because that column contains the root's NULL, so no node is labelled Leaf."
+   "trap": "Testing 'is nobody's parent' with NOT IN over the parent column never succeeds because that column contains the root's NULL, so no node is labelled Leaf.",
+   "props": [
+    "S3.4/p5",
+    "S3.4/p4",
+    "S5.1/p4",
+    "S5.1/p5",
+    "S1.2/p3",
+    "S1.2/p2"
+   ]
   },
   {
    "slug": "triangle-judgement",
@@ -7893,7 +7994,10 @@
    "requires": [],
    "tier": "learn",
    "cue": "Each row gets a Yes/No label computed from a condition on its own three columns.",
-   "trap": "Testing only one of the three side inequalities labels some impossible triangles Yes."
+   "trap": "Testing only one of the three side inequalities labels some impossible triangles Yes.",
+   "props": [
+    "S5.1/p1"
+   ]
   },
   {
    "slug": "shortest-distance-in-a-line",
@@ -7904,7 +8008,13 @@
    ],
    "tier": "learn",
    "cue": "A minimum taken over every pair of different rows of one single-column table.",
-   "trap": "Pairing a point with itself gives 0, and subtracting in a fixed order without ordering the pair gives a negative minimum."
+   "trap": "Pairing a point with itself gives 0, and subtracting in a fixed order without ordering the pair gives a negative minimum.",
+   "props": [
+    "S4.3/p3",
+    "S4.3/p1",
+    "S2.0/p1",
+    "S3.5/p3"
+   ]
   },
   {
    "slug": "second-degree-follower",
@@ -7914,7 +8024,11 @@
    ],
    "tier": "learn",
    "cue": "A user is reported only if they also occur at least once in the other column of the same table, and nothing from those other rows is needed in the output.",
-   "trap": "Joining the two roles to make this test repeats each follower row once per user the person follows, so the follower count is multiplied."
+   "trap": "Joining the two roles to make this test repeats each follower row once per user the person follows, so the follower count is multiplied.",
+   "props": [
+    "S3.4/p3",
+    "S3.4/p4"
+   ]
   },
   {
    "slug": "biggest-single-number",
@@ -7925,7 +8039,14 @@
    ],
    "tier": "learn",
    "cue": "The largest of the numbers that occur exactly once, and a null row when no such number exists.",
-   "trap": "Sorting the once-only numbers and taking the first returns no row at all, not a NULL row, when there are none."
+   "trap": "Sorting the once-only numbers and taking the first returns no row at all, not a NULL row, when there are none.",
+   "props": [
+    "S7.2/p1",
+    "S7.2/p5",
+    "S2.3/p4",
+    "S2.0/p4",
+    "S2.0/p2"
+   ]
   },
   {
    "slug": "swap-sex-of-employees",
@@ -7933,7 +8054,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "Two values must be exchanged across all rows by one UPDATE statement with no temporary table.",
-   "trap": "Two successive updates (m to f, then f to m) leave every row with the same value."
+   "trap": "Two successive updates (m to f, then f to m) leave every row with the same value.",
+   "props": [
+    "S14.2/p2",
+    "S14.2/p3"
+   ]
   },
   {
    "slug": "customers-who-bought-all-products",
@@ -7943,7 +8068,13 @@
    ],
    "tier": "learn",
    "cue": "Customers who bought every product listed in another table, where purchase rows can repeat.",
-   "trap": "Counting purchase rows lets repeat purchases of one product reach the product total."
+   "trap": "Counting purchase rows lets repeat purchases of one product reach the product total.",
+   "props": [
+    "S6.3/p4",
+    "S6.3/p3",
+    "S2.2/p1",
+    "S2.2/p5"
+   ]
   },
   {
    "slug": "actors-and-directors-who-cooperated-at-least-three-times",
@@ -7951,14 +8082,21 @@
    "requires": [],
    "tier": "learn",
    "cue": "Pairs of ids that occur together on at least three rows.",
-   "trap": "Grouping by only one of the two ids counts an actor's work across all directors."
+   "trap": "Grouping by only one of the two ids counts an actor's work across all directors.",
+   "props": [
+    "S2.3/p1"
+   ]
   },
   {
    "slug": "product-sales-analysis-i",
    "primary": "S3.1",
    "requires": [],
    "tier": "learn",
-   "cue": "Each sale row needs a name that lives in another table keyed by the product id."
+   "cue": "Each sale row needs a name that lives in another table keyed by the product id.",
+   "props": [
+    "S3.1/p4",
+    "S3.1/p1"
+   ]
   },
   {
    "slug": "product-sales-analysis-iii",
@@ -7966,7 +8104,12 @@
    "requires": [],
    "tier": "learn",
    "cue": "All sale rows, with their quantity and price, from the earliest year in which each product appears.",
-   "trap": "Selecting quantity and price next to MIN(year) in one GROUP BY is rejected (they are neither grouped nor aggregated), and keeping one row per product collapses several first-year sales into one."
+   "trap": "Selecting quantity and price next to MIN(year) in one GROUP BY is rejected (they are neither grouped nor aggregated), and keeping one row per product collapses several first-year sales into one.",
+   "props": [
+    "S7.4/p4",
+    "S7.4/p3",
+    "S7.4/p2"
+   ]
   },
   {
    "slug": "article-views-i",
@@ -7976,7 +8119,12 @@
    ],
    "tier": "learn",
    "cue": "Each author must be listed once, sorted by id, though the table may repeat rows and an author may have many matching views.",
-   "trap": "Without removing duplicates an author who viewed own articles several times is listed several times."
+   "trap": "Without removing duplicates an author who viewed own articles several times is listed several times.",
+   "props": [
+    "S1.3/p3",
+    "S1.3/p4",
+    "S1.1/p6"
+   ]
   },
   {
    "slug": "product-price-at-a-given-date",
@@ -7987,7 +8135,13 @@
    ],
    "tier": "learn",
    "cue": "A table of dated price changes, a stated starting price, and a request for every product's price on one given date.",
-   "trap": "Products whose only changes come after the date drop out instead of showing the starting price, and taking the largest price rather than the price of the latest change gives wrong values."
+   "trap": "Products whose only changes come after the date drop out instead of showing the starting price, and taking the largest price rather than the price of the latest change gives wrong values.",
+   "props": [
+    "S7.6/p4",
+    "S7.6/p6",
+    "S7.6/p3",
+    "S7.4/p4"
+   ]
   },
   {
    "slug": "immediate-food-delivery-ii",
@@ -7999,7 +8153,12 @@
    ],
    "tier": "learn",
    "cue": "The percentage is taken only over each customer's earliest order, not over all orders.",
-   "trap": "Taking the minimum order date and the minimum preferred date separately per customer mixes two different orders; the earliest order's own row is needed."
+   "trap": "Taking the minimum order date and the minimum preferred date separately per customer mixes two different orders; the earliest order's own row is needed.",
+   "props": [
+    "S8.1/p3",
+    "S8.1/p4",
+    "S7.4/p4"
+   ]
   },
   {
    "slug": "reformat-department-table",
@@ -8009,7 +8168,13 @@
    ],
    "tier": "learn",
    "cue": "The output has one row per department and one revenue column for each month, while the input has one row per department and month.",
-   "trap": "Without collapsing to one row per id each month's value sits on its own row among NULLs, and adding ELSE 0 prints 0 where NULL is expected."
+   "trap": "Without collapsing to one row per id each month's value sits on its own row among NULLs, and adding ELSE 0 prints 0 where NULL is expected.",
+   "props": [
+    "S10.4/p4",
+    "S10.4/p5",
+    "S10.4/p3",
+    "S5.2/p7"
+   ]
   },
   {
    "slug": "last-person-to-fit-in-the-bus",
@@ -8019,7 +8184,11 @@
    ],
    "tier": "learn",
    "cue": "People board in a given order and the question is who is the last one before the accumulated weight passes a limit.",
-   "trap": "Accumulating in person_id order instead of boarding order, or picking the first person over the limit rather than the last one within it."
+   "trap": "Accumulating in person_id order instead of boarding order, or picking the first person over the limit rather than the last one within it.",
+   "props": [
+    "S12.2/p6",
+    "S12.2/p4"
+   ]
   },
   {
    "slug": "monthly-transactions-ii",
@@ -8031,7 +8200,14 @@
    ],
    "tier": "learn",
    "cue": "Two kinds of event live in two separate tables, each dated on its own, and both must be reported together per month and country.",
-   "trap": "Joining transactions to their chargebacks puts the chargeback in the transaction's month and loses months that have only chargebacks; declined transactions must still be available to be charged back."
+   "trap": "Joining transactions to their chargebacks puts the chargeback in the transaction's month and loses months that have only chargebacks; declined transactions must still be available to be charged back.",
+   "props": [
+    "S10.5/p5",
+    "S10.5/p1",
+    "S5.2/p3",
+    "S3.1/p6",
+    "S8.2/p4"
+   ]
   },
   {
    "slug": "queries-quality-and-percentage",
@@ -8042,7 +8218,13 @@
    ],
    "tier": "learn",
    "cue": "For each query name, the percentage of its rows whose rating is below a threshold.",
-   "trap": "Counting the poor rows without dividing by all the group's rows, or averaging only the flagged rows, gives the wrong percentage; rating / position between two integers is cut to a whole number before it is averaged."
+   "trap": "Counting the poor rows without dividing by all the group's rows, or averaging only the flagged rows, gives the wrong percentage; rating / position between two integers is cut to a whole number before it is averaged.",
+   "props": [
+    "S5.3/p1",
+    "S5.3/p5",
+    "S5.3/p2",
+    "S1.1/p8"
+   ]
   },
   {
    "slug": "average-selling-price",
@@ -8053,7 +8235,13 @@
    ],
    "tier": "learn",
    "cue": "Each sale has a date and the price that applies is the one whose start-to-end period contains that date.",
-   "trap": "Joining on product alone pairs each sale with every price period, and a product with no sales must show 0 rather than vanish or print NULL; the quotient of two integer sums is cut to a whole number unless one side is made numeric."
+   "trap": "Joining on product alone pairs each sale with every price period, and a product with no sales must show 0 rather than vanish or print NULL; the quotient of two integer sums is cut to a whole number unless one side is made numeric.",
+   "props": [
+    "S6.2/p1",
+    "S6.2/p5",
+    "S3.2/p5",
+    "S2.0/p8"
+   ]
   },
   {
    "slug": "all-people-report-to-the-given-manager",
@@ -8063,7 +8251,11 @@
    ],
    "tier": "learn",
    "cue": "Employees who report 'directly or indirectly' to the head, with the chain of managers bounded at three.",
-   "trap": "The head is recorded as managing himself, so he must be excluded from the result (and would loop a walk that does not stop)."
+   "trap": "The head is recorded as managing himself, so he must be excluded from the result (and would loop a walk that does not stop).",
+   "props": [
+    "S4.4/p5",
+    "S4.4/p6"
+   ]
   },
   {
    "slug": "students-and-examinations",
@@ -8075,7 +8267,15 @@
    ],
    "tier": "learn",
    "cue": "Every student must appear with every subject, even where no exam was attended (count 0).",
-   "trap": "Grouping the exam rows alone cannot produce pairs that never occurred, and counting rows instead of an exam column reports 1 for an empty pair."
+   "trap": "Grouping the exam rows alone cannot produce pairs that never occurred, and counting rows instead of an exam column reports 1 for an empty pair.",
+   "props": [
+    "S6.1/p2",
+    "S6.1/p1",
+    "S6.1/p6",
+    "S3.2/p4",
+    "S2.2/p4",
+    "S3.5/p4"
+   ]
   },
   {
    "slug": "restaurant-growth",
@@ -8086,7 +8286,13 @@
    ],
    "tier": "learn",
    "cue": "A moving average over the current day and the six days before it, reported only from the seventh day on.",
-   "trap": "Several customers can pay on one day, so framing over raw rows covers fewer than seven days; and the first six days, whose frame is incomplete, must be dropped."
+   "trap": "Several customers can pay on one day, so framing over raw rows covers fewer than seven days; and the first six days, whose frame is incomplete, must be dropped.",
+   "props": [
+    "S12.3/p7",
+    "S12.3/p6",
+    "S12.3/p3",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "replace-employee-id-with-the-unique-identifier",
@@ -8094,7 +8300,10 @@
    "requires": [],
    "tier": "learn",
    "cue": "Every employee must be shown, with null where the other table has no identifier for them.",
-   "trap": "An inner join drops the employees that have no unique id."
+   "trap": "An inner join drops the employees that have no unique id.",
+   "props": [
+    "S3.2/p1"
+   ]
   },
   {
    "slug": "capital-gainloss",
@@ -8102,7 +8311,10 @@
    "requires": [],
    "tier": "learn",
    "cue": "Each stock's net result where buy rows count against the total and sell rows count toward it.",
-   "trap": "Trying to pair each sell with its buy is unnecessary and error-prone; a plain sum without flipping the sign of buys adds everything up."
+   "trap": "Trying to pair each sell with its buy is unnecessary and error-prone; a plain sum without flipping the sign of buys adds everything up.",
+   "props": [
+    "S5.2/p6"
+   ]
   },
   {
    "slug": "group-sold-products-by-the-date",
@@ -8112,7 +8324,12 @@
    ],
    "tier": "learn",
    "cue": "One output cell per date holds the names of all products sold that day, sorted and separated by commas.",
-   "trap": "The table repeats rows, so both the count and the list need distinct products, and the list must be sorted inside the cell."
+   "trap": "The table repeats rows, so both the count and the list need distinct products, and the list must be sorted inside the cell.",
+   "props": [
+    "S10.3/p4",
+    "S10.3/p2",
+    "S2.2/p1"
+   ]
   },
   {
    "slug": "find-users-with-valid-e-mails",
@@ -8120,7 +8337,12 @@
    "requires": [],
    "tier": "learn",
    "cue": "The entire mail value must follow a format: a first-character rule, an allowed character set, then an exact fixed ending.",
-   "trap": "A pattern that is not tied to both ends of the string, or whose dot is not literal, accepts mails that merely contain a valid piece; the match is case-sensitive, so the character classes must name both letter cases, and switching to a case-insensitive match instead also accepts an upper-case domain."
+   "trap": "A pattern that is not tied to both ends of the string, or whose dot is not literal, accepts mails that merely contain a valid piece; the match is case-sensitive, so the character classes must name both letter cases, and switching to a case-insensitive match instead also accepts an upper-case domain.",
+   "props": [
+    "S9.2/p3",
+    "S9.2/p4",
+    "S9.2/p7"
+   ]
   },
   {
    "slug": "patients-with-a-condition",
@@ -8128,7 +8350,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "A column holds space-separated codes and one of the codes must start with a given prefix.",
-   "trap": "Searching for the prefix anywhere in the text also matches a code that merely contains it in the middle."
+   "trap": "Searching for the prefix anywhere in the text also matches a code that merely contains it in the middle.",
+   "props": [
+    "S9.1/p5",
+    "S9.1/p4"
+   ]
   },
   {
    "slug": "customer-who-visited-but-did-not-make-any-transactions",
@@ -8138,7 +8364,11 @@
    ],
    "tier": "learn",
    "cue": "Visits that have no row at all in the transactions table, counted per customer.",
-   "trap": "A customer with some visits that had transactions and some that did not must still be counted for the empty ones; the test is per visit, not per customer."
+   "trap": "A customer with some visits that had transactions and some that did not must still be counted for the empty ones; the test is per visit, not per customer.",
+   "props": [
+    "S3.3/p3",
+    "S3.3/p1"
+   ]
   },
   {
    "slug": "bank-account-summary-ii",
@@ -8148,7 +8378,11 @@
    ],
    "tier": "learn",
    "cue": "Users are kept by a threshold on the sum of all their transaction rows, and the name comes from the user table.",
-   "trap": "Testing the threshold on single transaction amounts in the row filter instead of on the account's total."
+   "trap": "Testing the threshold on single transaction amounts in the row filter instead of on the account's total.",
+   "props": [
+    "S6.4/p6",
+    "S6.4/p3"
+   ]
   },
   {
    "slug": "find-the-missing-ids",
@@ -8156,7 +8390,12 @@
    "requires": [],
    "tier": "learn",
    "cue": "The rows asked for, every id from 1 to the largest id present that is absent, exist in no table, and how many there are depends on the data.",
-   "trap": "The absent ids are rows that exist in no table, so nothing built from Customers alone can output them; the whole range up to the maximum id has to be generated first and the present ids removed."
+   "trap": "The absent ids are rows that exist in no table, so nothing built from Customers alone can output them; the whole range up to the maximum id has to be generated first and the present ids removed.",
+   "props": [
+    "S15.1/p5",
+    "S15.1/p4",
+    "S15.1/p8"
+   ]
   },
   {
    "slug": "all-valid-triplets-that-can-represent-a-country",
@@ -8166,7 +8405,12 @@
    ],
    "tier": "learn",
    "cue": "One member is picked from each of three unrelated tables, and every combination that passes pairwise 'different' tests must be listed.",
-   "trap": "Checking only two of the three pairs (A-B and B-C but not A-C), or only ids and not names, lets invalid triplets through."
+   "trap": "Checking only two of the three pairs (A-B and B-C but not A-C), or only ids and not names, lets invalid triplets through.",
+   "props": [
+    "S3.5/p7",
+    "S3.5/p3",
+    "S1.1/p4"
+   ]
   },
   {
    "slug": "percentage-of-users-attended-a-contest",
@@ -8177,7 +8421,13 @@
    ],
    "tier": "learn",
    "cue": "Each contest's registrations are to be expressed as a share of all users, a population that lives in another table.",
-   "trap": "Dividing by the rows of the grouped table instead of the total number of users, or rounding before multiplying by 100; two integer counts divide to 0 unless one is made numeric."
+   "trap": "Dividing by the rows of the grouped table instead of the total number of users, or rounding before multiplying by 100; two integer counts divide to 0 unless one is made numeric.",
+   "props": [
+    "S5.4/p2",
+    "S5.4/p1",
+    "S5.4/p6",
+    "S7.1/p2"
+   ]
   },
   {
    "slug": "average-time-of-process-per-machine",
@@ -8187,7 +8437,11 @@
    ],
    "tier": "learn",
    "cue": "Each process appears as two rows, a start and an end, and the answer needs the difference between them.",
-   "trap": "Averaging over the raw rows divides by twice the number of processes; the start and end must first be paired into one row per process. The average of a double precision column must be cast to numeric before ROUND(x, 3) accepts it."
+   "trap": "Averaging over the raw rows divides by twice the number of processes; the start and end must first be paired into one row per process. The average of a double precision column must be cast to numeric before ROUND(x, 3) accepts it.",
+   "props": [
+    "S4.1/p5",
+    "S2.1/p6"
+   ]
   },
   {
    "slug": "fix-names-in-a-table",
@@ -8195,7 +8449,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "Names must be re-cased so that only the first character is upper case and the rest lower.",
-   "trap": "Upper-casing the first letter but leaving the tail as stored lets mixed-case tails survive (bOB becomes BOB): the rest of the name needs its own LOWER."
+   "trap": "Upper-casing the first letter but leaving the tail as stored lets mixed-case tails survive (bOB becomes BOB): the rest of the name needs its own LOWER.",
+   "props": [
+    "S9.3/p4",
+    "S9.3/p5"
+   ]
   },
   {
    "slug": "invalid-tweets",
@@ -8203,7 +8461,10 @@
    "requires": [],
    "tier": "learn",
    "cue": "Rows are kept by a test on the number of characters in a text column.",
-   "trap": "The limit is strict: a tweet of exactly 15 characters is valid, so the test is 'more than 15', not 'at least 15'."
+   "trap": "The limit is strict: a tweet of exactly 15 characters is valid, so the test is 'more than 15', not 'at least 15'.",
+   "props": [
+    "S1.1/p3"
+   ]
   },
   {
    "slug": "daily-leads-and-partners",
@@ -8213,14 +8474,23 @@
    ],
    "tier": "learn",
    "cue": "Per date and make, the number of different leads and of different partners is asked, and the table repeats values.",
-   "trap": "COUNT(*) or COUNT(col) counts a repeated id each time it occurs."
+   "trap": "COUNT(*) or COUNT(col) counts a repeated id each time it occurs.",
+   "props": [
+    "S2.2/p1",
+    "S2.2/p5",
+    "S2.1/p6"
+   ]
   },
   {
    "slug": "find-followers-count",
    "primary": "S2.1",
    "requires": [],
    "tier": "learn",
-   "cue": "A count is asked for each user."
+   "cue": "A count is asked for each user.",
+   "props": [
+    "S2.1/p2",
+    "S2.1/p3"
+   ]
   },
   {
    "slug": "the-number-of-employees-which-report-to-each-employee",
@@ -8230,7 +8500,12 @@
    ],
    "tier": "learn",
    "cue": "Rows of one table point at other rows of the same table, and each pointed-at row is described by the rows that point at it.",
-   "trap": "Mixing the two roles' columns: printing a report's name, or averaging the manager's own age instead of the reports' ages."
+   "trap": "Mixing the two roles' columns: printing a report's name, or averaging the manager's own age instead of the reports' ages.",
+   "props": [
+    "S4.1/p4",
+    "S4.1/p1",
+    "S2.1/p5"
+   ]
   },
   {
    "slug": "find-total-time-spent-by-each-employee",
@@ -8238,14 +8513,21 @@
    "requires": [],
    "tier": "learn",
    "cue": "A total is asked for each employee on each day, with several entries possible within a day.",
-   "trap": "Grouping by the employee alone merges that employee's different days into one row."
+   "trap": "Grouping by the employee alone merges that employee's different days into one row.",
+   "props": [
+    "S2.1/p6",
+    "S2.1/p3"
+   ]
   },
   {
    "slug": "recyclable-and-low-fat-products",
    "primary": "S1.1",
    "requires": [],
    "tier": "learn",
-   "cue": "Rows are kept when two flag columns both hold a given value."
+   "cue": "Rows are kept when two flag columns both hold a given value.",
+   "props": [
+    "S1.1/p4"
+   ]
   },
   {
    "slug": "primary-department-for-each-employee",
@@ -8255,7 +8537,11 @@
    ],
    "tier": "learn",
    "cue": "Which row to keep depends on how many rows the employee has: the flagged one, or the only one.",
-   "trap": "Filtering on the flag alone drops employees with a single department, whose flag is 'N'."
+   "trap": "Filtering on the flag alone drops employees with a single department, whose flag is 'N'.",
+   "props": [
+    "S7.5/p1",
+    "S7.5/p2"
+   ]
   },
   {
    "slug": "rearrange-products-table",
@@ -8266,7 +8552,13 @@
    ],
    "tier": "learn",
    "cue": "Three same-kind columns, one per store, must become rows of (product, store, price).",
-   "trap": "Stores where the price is NULL must produce no row, which needs IS NOT NULL in each branch."
+   "trap": "Stores where the price is NULL must produce no row, which needs IS NOT NULL in each branch.",
+   "props": [
+    "S10.1/p3",
+    "S10.1/p2",
+    "S1.2/p4",
+    "S10.5/p1"
+   ]
   },
   {
    "slug": "convert-date-format",
@@ -8274,7 +8566,10 @@
    "requires": [],
    "tier": "learn",
    "cue": "Each date must be printed as text with the weekday name, the month name, the day without padding and the year.",
-   "trap": "Without the fill-mode prefix the weekday and month names come out blank-padded to nine characters and the day keeps its leading zero (09 instead of 9), so the strings differ from the required ones in a few characters."
+   "trap": "Without the fill-mode prefix the weekday and month names come out blank-padded to nine characters and the day keeps its leading zero (09 instead of 9), so the strings differ from the required ones in a few characters.",
+   "props": [
+    "S8.2/p7"
+   ]
   },
   {
    "slug": "calculate-special-bonus",
@@ -8282,7 +8577,10 @@
    "requires": [],
    "tier": "learn",
    "cue": "Each employee's bonus is either the salary or 0 depending on a rule about the id and the name.",
-   "trap": "Expressing the rule as a WHERE filter drops the employees who should appear with a bonus of 0."
+   "trap": "Expressing the rule as a WHERE filter drops the employees who should appear with a bonus of 0.",
+   "props": [
+    "S5.1/p3"
+   ]
   },
   {
    "slug": "count-salary-categories",
@@ -8293,7 +8591,13 @@
    ],
    "tier": "learn",
    "cue": "All three fixed categories must appear in the result, with 0 when no account falls in one.",
-   "trap": "Grouping by a computed category cannot emit a category that has no rows."
+   "trap": "Grouping by a computed category cannot emit a category that has no rows.",
+   "props": [
+    "S6.1/p3",
+    "S6.1/p1",
+    "S6.1/p5",
+    "S10.5/p7"
+   ]
   },
   {
    "slug": "the-winner-university",
@@ -8303,7 +8607,11 @@
    ],
    "tier": "learn",
    "cue": "Two separately computed counts, one from each table, must be compared to produce a single label.",
-   "trap": "Joining the two tables to compare them multiplies their rows; each count has to be computed on its own first."
+   "trap": "Joining the two tables to compare them multiplies their rows; each count has to be computed on its own first.",
+   "props": [
+    "S7.1/p7",
+    "S7.1/p2"
+   ]
   },
   {
    "slug": "the-number-of-passengers-in-each-bus-ii",
@@ -8317,7 +8625,14 @@
    ],
    "tier": "learn",
    "cue": "Each bus takes at most its capacity from those waiting, so who is left for a bus depends on what every earlier bus took.",
-   "trap": "Counting the arrivals in each bus's interval and capping at capacity forgets the passengers left over from earlier buses."
+   "trap": "Counting the arrivals in each bus's interval and capping at capacity forgets the passengers left over from earlier buses.",
+   "props": [
+    "S12.5/p4",
+    "S12.5/p5",
+    "S12.5/p6",
+    "S4.4/p3",
+    "S6.2/p4"
+   ]
   },
   {
    "slug": "the-number-of-users-that-are-eligible-for-discount",
@@ -8329,7 +8644,15 @@
    ],
    "tier": "learn",
    "cue": "The interval's two ends and the threshold are not fixed in the statement: they arrive as named inputs (startDate, endDate, minAmount) and one number must be returned for whatever values are passed.",
-   "trap": "Comparing by calendar date lets purchases later on the end day in, and counting purchase rows instead of users inflates the answer."
+   "trap": "Comparing by calendar date lets purchases later on the end day in, and counting purchase rows instead of users inflates the answer.",
+   "props": [
+    "S14.3/p1",
+    "S14.3/p4",
+    "S14.3/p3",
+    "S8.2/p2",
+    "S8.2/p1",
+    "S2.2/p5"
+   ]
   },
   {
    "slug": "dynamic-pivoting-of-a-table",
@@ -8342,7 +8665,14 @@
    ],
    "tier": "learn",
    "cue": "The output needs one column per store, but the set of stores is only known from the data and changes between test cases.",
-   "trap": "A store name pasted into the statement text as a bare column name is folded to lower case (LC_Store becomes lc_store) or breaks the statement, so each name must be quoted as an identifier; the store columns must also come out in alphabetical order."
+   "trap": "A store name pasted into the statement text as a bare column name is folded to lower case (LC_Store becomes lc_store) or breaks the statement, so each name must be quoted as an identifier; the store columns must also come out in alphabetical order.",
+   "props": [
+    "S10.6/p4",
+    "S10.6/p9",
+    "S10.6/p3",
+    "S10.4/p3",
+    "S10.3/p2"
+   ]
   },
   {
    "slug": "compute-the-rank-as-a-percentage",
@@ -8352,7 +8682,12 @@
    ],
    "tier": "learn",
    "cue": "Each student's standing is asked as a percentage of the department: (rank - 1) out of (students in the department - 1).",
-   "trap": "A gap-free rank gives wrong percentages after a tie; written by hand, (rank - 1) / (count - 1) truncates as integers and raises division by zero for a department with one student, where 0 is expected; and the built-in relative rank returns double precision, which ROUND(x, 2) rejects until it is cast to numeric."
+   "trap": "A gap-free rank gives wrong percentages after a tie; written by hand, (rank - 1) / (count - 1) truncates as integers and raises division by zero for a department with one student, where 0 is expected; and the built-in relative rank returns double precision, which ROUND(x, 2) rejects until it is cast to numeric.",
+   "props": [
+    "S11.4/p1",
+    "S11.4/p7",
+    "S11.1/p3"
+   ]
   },
   {
    "slug": "number-of-unique-subjects-taught-by-each-teacher",
@@ -8360,7 +8695,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "The statement asks for the number of unique subjects per teacher while a subject repeats across departments.",
-   "trap": "Counting rows counts a subject once per department it is taught in."
+   "trap": "Counting rows counts a subject once per department it is taught in.",
+   "props": [
+    "S2.2/p1",
+    "S2.2/p5"
+   ]
   },
   {
    "slug": "class-performance",
@@ -8368,7 +8707,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "One number is asked: the gap between the highest and lowest per-student total, where each total is the sum of three columns of the same row.",
-   "trap": "Adding the per-assignment maxima (and minima) mixes different students; the three columns must be added per row first."
+   "trap": "Adding the per-assignment maxima (and minima) mixes different students; the three columns must be added per row first.",
+   "props": [
+    "S2.0/p1",
+    "S2.0/p7"
+   ]
   },
   {
    "slug": "loan-types",
@@ -8376,7 +8719,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "A user qualifies by having at least one row of one type and at least one row of another type.",
-   "trap": "Requiring both types on the same row matches nothing, and counting rows of the two types passes a user with two loans of the same type."
+   "trap": "Requiring both types on the same row matches nothing, and counting rows of the two types passes a user with two loans of the same type.",
+   "props": [
+    "S6.5/p6",
+    "S6.5/p1"
+   ]
   },
   {
    "slug": "friday-purchases-i",
@@ -8387,7 +8734,11 @@
    ],
    "tier": "learn",
    "cue": "Spending is totalled per week of the month, counting only purchases made on one weekday.",
-   "trap": "The week of the month is the day number divided by 7 rounded up, not a calendar-week number of the year; dividing an integer day number by 7 truncates before any rounding up can happen."
+   "trap": "The week of the month is the day number divided by 7 rounded up, not a calendar-week number of the year; dividing an integer day number by 7 truncates before any rounding up can happen.",
+   "props": [
+    "S8.2/p6",
+    "S1.1/p8"
+   ]
   },
   {
    "slug": "friday-purchases-ii",
@@ -8398,7 +8749,14 @@
    ],
    "tier": "learn",
    "cue": "Every Friday of the month must appear in the output, and a Friday with no purchases shows 0.",
-   "trap": "Fridays with no purchase do not exist in the table, so grouping the purchases alone can never output them, and their total prints NULL unless replaced by 0."
+   "trap": "Fridays with no purchase do not exist in the table, so grouping the purchases alone can never output them, and their total prints NULL unless replaced by 0.",
+   "props": [
+    "S15.1/p5",
+    "S15.1/p6",
+    "S15.1/p3",
+    "S3.2/p5",
+    "S8.2/p8"
+   ]
   },
   {
    "slug": "find-all-unique-email-domains",
@@ -8408,7 +8766,12 @@
    ],
    "tier": "learn",
    "cue": "The grouping key is the part of each address after the @ sign, and only keys with a given ending count.",
-   "trap": "A loose ending test such as '%com' or '%.com%' also keeps domains that merely contain com."
+   "trap": "A loose ending test such as '%com' or '%.com%' also keeps domains that merely contain com.",
+   "props": [
+    "S9.4/p2",
+    "S9.4/p6",
+    "S2.1/p1"
+   ]
   },
   {
    "slug": "find-trending-hashtags-ii",
@@ -8420,7 +8783,13 @@
    ],
    "tier": "learn",
    "cue": "One text cell can hold several of the items that have to be counted.",
-   "trap": "Taking only the first or last hashtag of a tweet undercounts; every hashtag must become its own row before grouping."
+   "trap": "Taking only the first or last hashtag of a tweet undercounts; every hashtag must become its own row before grouping.",
+   "props": [
+    "S9.5/p7",
+    "S9.5/p3",
+    "S9.5/p4",
+    "S9.4/p7"
+   ]
   },
   {
    "slug": "second-day-verification",
@@ -8430,7 +8799,11 @@
    ],
    "tier": "learn",
    "cue": "The second event must fall on the calendar day after the first, whatever the times of day.",
-   "trap": "Requiring 24 hours between the two timestamps instead of comparing calendar dates misses a verification made 23 hours later on the next day."
+   "trap": "Requiring 24 hours between the two timestamps instead of comparing calendar dates misses a verification made 23 hours later on the next day.",
+   "props": [
+    "S8.3/p4",
+    "S8.3/p1"
+   ]
   },
   {
    "slug": "year-on-year-growth-rate",
@@ -8442,7 +8815,15 @@
    ],
    "tier": "learn",
    "cue": "Each product's yearly total is compared with its previous year's total as a percentage change.",
-   "trap": "The previous row must be taken per product, and when a year has no rows the previous row is not the previous year."
+   "trap": "The previous row must be taken per product, and when a year has no rows the previous row is not the previous year.",
+   "props": [
+    "S15.6/p4",
+    "S15.6/p2",
+    "S15.6/p1",
+    "S12.1/p3",
+    "S8.2/p4",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "odd-and-even-transactions",
@@ -8450,7 +8831,12 @@
    "requires": [],
    "tier": "learn",
    "cue": "Two separate sums are wanted per day, split by a property of each row, with 0 when a day has none of one kind.",
-   "trap": "Odd and even refer to the amount, not the transaction id, and a day with no rows of one kind must show 0, not NULL."
+   "trap": "Odd and even refer to the amount, not the transaction id, and a day with no rows of one kind must show 0, not NULL.",
+   "props": [
+    "S5.2/p2",
+    "S5.2/p4",
+    "S5.2/p3"
+   ]
   },
   {
    "slug": "premier-league-table-ranking",
@@ -8458,7 +8844,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "Teams with equal points share a position and the next position skips (1, 1, 3).",
-   "trap": "DENSE_RANK gives 1, 1, 2 and ROW_NUMBER splits the tie."
+   "trap": "DENSE_RANK gives 1, 1, 2 and ROW_NUMBER splits the tie.",
+   "props": [
+    "S11.1/p3",
+    "S11.1/p2"
+   ]
   },
   {
    "slug": "find-products-with-valid-serial-numbers",
@@ -8466,7 +8856,12 @@
    "requires": [],
    "tier": "learn",
    "cue": "A code of fixed shape may sit anywhere inside a free-text description, and a longer look-alike must not count.",
-   "trap": "Without a boundary after the last four digits SN1234-56789 matches; the word-boundary escape is \\y (\\b is a backspace, so a pattern using it matches nothing), and a case-insensitive match would also accept sn1234-5678."
+   "trap": "Without a boundary after the last four digits SN1234-56789 matches; the word-boundary escape is \\y (\\b is a backspace, so a pattern using it matches nothing), and a case-insensitive match would also accept sn1234-5678.",
+   "props": [
+    "S9.2/p8",
+    "S9.2/p6",
+    "S9.2/p7"
+   ]
   },
   {
    "slug": "consecutive-transactions-with-increasing-amounts",
@@ -8479,7 +8874,13 @@
    ],
    "tier": "learn",
    "cue": "A stretch continues only while each row is exactly one day after the previous one and has a larger amount, and stretches of at least three days are reported with their start and end.",
-   "trap": "Both conditions break a stretch: checking only the dates merges days whose amount fell, and the row that breaks a stretch starts the next one rather than being discarded."
+   "trap": "Both conditions break a stretch: checking only the dates merges days whose amount fell, and the row that breaks a stretch starts the next one rather than being discarded.",
+   "props": [
+    "S15.4/p3",
+    "S15.4/p2",
+    "S12.1/p3",
+    "S8.3/p1"
+   ]
   },
   {
    "slug": "second-highest-salary-ii",
@@ -8487,7 +8888,11 @@
    "requires": [],
    "tier": "learn",
    "cue": "Everyone earning the second-highest salary value of their department is wanted, ties included.",
-   "trap": "When the top salary is shared, RANK or ROW_NUMBER puts the next value at position 3, so the second distinct value is missed."
+   "trap": "When the top salary is shared, RANK or ROW_NUMBER puts the next value at position 3, so the second distinct value is missed.",
+   "props": [
+    "S11.3/p4",
+    "S11.3/p6"
+   ]
   },
   {
    "slug": "the-first-day-of-the-maximum-recorded-degree-in-each-city",
@@ -8495,7 +8900,11 @@
    "requires": [],
    "tier": "practice",
    "cue": "Exactly one row per city is wanted, the one with the highest degree, with a stated rule (earliest day) for breaking ties.",
-   "trap": "A method that keeps ties returns two days for a city whose maximum was recorded twice."
+   "trap": "A method that keeps ties returns two days for a city whose maximum was recorded twice.",
+   "props": [
+    "S7.4/p8",
+    "S7.4/p3"
+   ]
   },
   {
    "slug": "merge-overlapping-events-in-the-same-hall",
@@ -8507,7 +8916,13 @@
    ],
    "tier": "practice",
    "cue": "Date ranges in the same hall that share a day must be fused into one range, and a chain of overlaps fuses into a single range.",
-   "trap": "Comparing a range only with the one just before it misses a long earlier range that still covers it; the start must be compared with the latest end seen so far."
+   "trap": "Comparing a range only with the one just before it misses a long earlier range that still covers it; the start must be compared with the latest end seen so far.",
+   "props": [
+    "S15.4/p4",
+    "S15.4/p5",
+    "S12.2/p3",
+    "S12.2/p4"
+   ]
   },
   {
    "slug": "customers-who-never-order",
@@ -8515,14 +8930,21 @@
    "requires": [],
    "tier": "practice",
    "cue": "Customers who never appear in the orders table.",
-   "trap": "Joining on customer id <> order customer id (or an inner join) returns customers who do have orders, since almost every customer differs from some order."
+   "trap": "Joining on customer id <> order customer id (or an inner join) returns customers who do have orders, since almost every customer differs from some order.",
+   "props": [
+    "S3.3/p5",
+    "S3.3/p2"
+   ]
   },
   {
    "slug": "apples-oranges",
    "primary": "S5.2",
    "requires": [],
    "tier": "practice",
-   "cue": "Per day, the amount of one category minus the amount of the other, with each category on its own row."
+   "cue": "Per day, the amount of one category minus the amount of the other, with each category on its own row.",
+   "props": [
+    "S5.2/p6"
+   ]
   },
   {
    "slug": "count-apples-and-oranges",
@@ -8530,7 +8952,11 @@
    "requires": [],
    "tier": "practice",
    "cue": "Every box counts, and only some boxes hold a chest whose contents are added on top.",
-   "trap": "An inner join drops the boxes without a chest; with an outer join, adding the NULL chest count makes that box's whole contribution NULL unless it is defaulted to 0."
+   "trap": "An inner join drops the boxes without a chest; with an outer join, adding the NULL chest count makes that box's whole contribution NULL unless it is defaulted to 0.",
+   "props": [
+    "S3.2/p6",
+    "S3.2/p5"
+   ]
   },
   {
    "slug": "sort-the-olympic-table",
@@ -8538,7 +8964,10 @@
    "requires": [],
    "tier": "practice",
    "cue": "The whole task is a stated ordering with three levels of tie-break and a final alphabetical one.",
-   "trap": "The medal columns sort descending but the country name ascending, and applying one direction to all keys misorders ties."
+   "trap": "The medal columns sort descending but the country name ascending, and applying one direction to all keys misorders ties.",
+   "props": [
+    "S1.3/p4"
+   ]
   },
   {
    "slug": "calculate-orders-within-each-interval",
@@ -8546,7 +8975,11 @@
    "requires": [],
    "tier": "practice",
    "cue": "Rows are totalled per block of six consecutive minutes, and the block number is computed from the minute rather than stored.",
-   "trap": "Rounding the division down puts minute 6 into the second block; the block number must round up (or subtract 1 before dividing)."
+   "trap": "Rounding the division down puts minute 6 into the second block; the block number must round up (or subtract 1 before dividing).",
+   "props": [
+    "S2.1/p1",
+    "S2.1/p8"
+   ]
   },
   {
    "slug": "calculate-compressed-mean",
@@ -8556,7 +8989,12 @@
    ],
    "tier": "practice",
    "cue": "One number is asked for the whole table, an average per order, while each row stands for many orders (a value and how many times it occurred).",
-   "trap": "Averaging the item counts weights each row once; the divisor is the total number of occurrences, not the number of rows, and the quotient of two integer sums is cut to a whole number unless one side is made numeric."
+   "trap": "Averaging the item counts weights each row once; the divisor is the total number of occurrences, not the number of rows, and the quotient of two integer sums is cut to a whole number unless one side is made numeric.",
+   "props": [
+    "S2.0/p8",
+    "S2.0/p1",
+    "S5.4/p4"
+   ]
   },
   {
    "slug": "classifying-triangles-by-lengths",
@@ -8564,7 +9002,10 @@
    "requires": [],
    "tier": "practice",
    "cue": "Each row gets exactly one of four labels decided by tests on its own three columns.",
-   "trap": "The not-a-triangle test must be checked first, otherwise sides like 1, 1, 5 are labelled Isosceles."
+   "trap": "The not-a-triangle test must be checked first, otherwise sides like 1, 1, 5 are labelled Isosceles.",
+   "props": [
+    "S5.1/p4"
+   ]
   },
   {
    "slug": "find-cities-in-each-state",
@@ -8572,7 +9013,12 @@
    "requires": [],
    "tier": "practice",
    "cue": "Each state gets one output cell listing all of its cities.",
-   "trap": "The list must be sorted inside the aggregate and joined with a comma followed by a space."
+   "trap": "The list must be sorted inside the aggregate and joined with a comma followed by a space.",
+   "props": [
+    "S10.3/p2",
+    "S10.3/p3",
+    "S10.3/p5"
+   ]
   },
   {
    "slug": "bitwise-user-permissions-analysis",
@@ -8580,7 +9026,10 @@
    "requires": [],
    "tier": "practice",
    "cue": "One number must combine a bit-encoded column across all rows: the bits every row has, and the bits any row has.",
-   "trap": "SUM, MIN or MAX of the integers do not combine their bits."
+   "trap": "SUM, MIN or MAX of the integers do not combine their bits.",
+   "props": [
+    "S2.0/p1"
+   ]
   },
   {
    "slug": "calculate-product-final-price",
@@ -8588,7 +9037,10 @@
    "requires": [],
    "tier": "practice",
    "cue": "Every product must appear, and one whose category has no discount keeps its price.",
-   "trap": "An inner join drops undiscounted products, and an unmatched discount is NULL, which turns the computed price into NULL."
+   "trap": "An inner join drops undiscounted products, and an unmatched discount is NULL, which turns the computed price into NULL.",
+   "props": [
+    "S3.2/p6"
+   ]
   },
   {
    "slug": "premier-league-table-ranking-iii",
@@ -8596,7 +9048,11 @@
    "requires": [],
    "tier": "practice",
    "cue": "Positions restart each season and are ordered by points, then goal difference, then name.",
-   "trap": "Ranking without restarting per season numbers all seasons together."
+   "trap": "Ranking without restarting per season numbers all seasons together.",
+   "props": [
+    "S11.1/p1",
+    "S11.1/p4"
+   ]
   },
   {
    "slug": "books-with-null-ratings",
@@ -8604,7 +9060,11 @@
    "requires": [],
    "tier": "practice",
    "cue": "Rows whose rating is missing are wanted.",
-   "trap": "rating = NULL is never TRUE, so it returns no rows."
+   "trap": "rating = NULL is never TRUE, so it returns no rows.",
+   "props": [
+    "S1.2/p4",
+    "S1.2/p2"
+   ]
   },
   {
    "slug": "find-products-with-three-consecutive-digits",
@@ -8612,7 +9072,10 @@
    "requires": [],
    "tier": "practice",
    "cue": "A name qualifies when it holds a run of digits that is exactly three long, no longer.",
-   "trap": "A pattern for three digits also matches inside a longer run such as 56789; the run must be bounded by a non-digit or the string's edge."
+   "trap": "A pattern for three digits also matches inside a longer run such as 56789; the run must be bounded by a non-digit or the string's edge.",
+   "props": [
+    "S9.2/p6"
+   ]
   },
   {
    "slug": "department-top-three-salaries",
@@ -8622,7 +9085,11 @@
    ],
    "tier": "practice",
    "cue": "Everyone whose salary is among the top three unique salary values of their own department.",
-   "trap": "Numbering rows or ranking with holes counts employees instead of distinct salaries, so people sharing the second or third value are cut off."
+   "trap": "Numbering rows or ranking with holes counts employees instead of distinct salaries, so people sharing the second or third value are cut off.",
+   "props": [
+    "S11.3/p4",
+    "S11.3/p2"
+   ]
   },
   {
    "slug": "managers-with-at-least-5-direct-reports",
@@ -8632,7 +9099,11 @@
    ],
    "tier": "practice",
    "cue": "A column of the table points at another row of the same table, and the pointed-at rows are kept by how many rows point at them.",
-   "trap": "Grouping by the manager's name instead of the id merges different managers who share a name."
+   "trap": "Grouping by the manager's name instead of the id merges different managers who share a name.",
+   "props": [
+    "S4.1/p4",
+    "S2.3/p1"
+   ]
   },
   {
    "slug": "winning-candidate",
@@ -8642,7 +9113,11 @@
    ],
    "tier": "practice",
    "cue": "The one candidate who received the largest number of vote rows, with a unique winner guaranteed.",
-   "trap": "Grouping the votes by candidate name instead of candidate id merges candidates who share a name."
+   "trap": "Grouping the votes by candidate name instead of candidate id merges candidates who share a name.",
+   "props": [
+    "S2.4/p3",
+    "S2.4/p2"
+   ]
   },
   {
    "slug": "employee-bonus",
@@ -8652,7 +9127,12 @@
    ],
    "tier": "practice",
    "cue": "Employees with no bonus row at all must be listed next to those whose bonus is under a threshold.",
-   "trap": "Testing bonus < 1000 after the join discards the employees whose bonus is NULL because they have no bonus row."
+   "trap": "Testing bonus < 1000 after the join discards the employees whose bonus is NULL because they have no bonus row.",
+   "props": [
+    "S3.2/p3",
+    "S1.2/p7",
+    "S1.2/p2"
+   ]
   },
   {
    "slug": "consecutive-available-seats",
@@ -8662,7 +9142,12 @@
    ],
    "tier": "practice",
    "cue": "A free seat counts when the seat numbered right before or right after it is also free.",
-   "trap": "A seat with a free neighbour on both sides is returned twice unless duplicates are removed, and looking only at the next seat misses the last seat of each run."
+   "trap": "A seat with a free neighbour on both sides is returned twice unless duplicates are removed, and looking only at the next seat misses the last seat of each run.",
+   "props": [
+    "S4.2/p7",
+    "S4.2/p1",
+    "S1.3/p3"
+   ]
   },
   {
    "slug": "students-report-by-geography",
@@ -8672,7 +9157,11 @@
    ],
    "tier": "practice",
    "cue": "Each continent becomes a column with its names listed downward alphabetically, and nothing in the data ties the cells of one output row together.",
-   "trap": "Turning continents into columns without first giving each name a position within its continent to group on collapses every column to a single name."
+   "trap": "Turning continents into columns without first giving each name a position within its continent to group on collapses every column to a single name.",
+   "props": [
+    "S10.4/p7",
+    "S11.1/p7"
+   ]
   },
   {
    "slug": "not-boring-movies",
@@ -8682,7 +9171,11 @@
    ],
    "tier": "practice",
    "cue": "Keep rows with an odd id whose description is not a given word, sorted by rating from high to low.",
-   "trap": "Leaving out the descending sort returns the right rows in the wrong order."
+   "trap": "Leaving out the descending sort returns the right rows in the wrong order.",
+   "props": [
+    "S1.1/p4",
+    "S1.3/p4"
+   ]
   },
   {
    "slug": "exchange-seats",
@@ -8692,7 +9185,13 @@
    ],
    "tier": "practice",
    "cue": "Each row takes its neighbour's value, the next row's for odd positions and the previous row's for even positions, except an unpaired last row.",
-   "trap": "The last row of an odd-sized table has no next neighbour, so it gets NULL (or a seat id that does not exist) unless it falls back to itself."
+   "trap": "The last row of an odd-sized table has no next neighbour, so it gets NULL (or a seat id that does not exist) unless it falls back to itself.",
+   "props": [
+    "S12.1/p6",
+    "S12.1/p2",
+    "S12.1/p1",
+    "S5.1/p4"
+   ]
   },
   {
    "slug": "project-employees-i",
@@ -8702,7 +9201,10 @@
    ],
    "tier": "practice",
    "cue": "One average per project, of a value stored on the employees assigned to it.",
-   "trap": "Omitting the rounding to two digits leaves the averages at the wrong precision."
+   "trap": "Omitting the rounding to two digits leaves the averages at the wrong precision.",
+   "props": [
+    "S2.1/p2"
+   ]
   },
   {
    "slug": "sales-analysis-i",
@@ -8712,7 +9214,12 @@
    ],
    "tier": "practice",
    "cue": "The seller or sellers with the highest total sales price, every tied seller reported.",
-   "trap": "Sorting by the total and keeping one row drops sellers tied for the best total."
+   "trap": "Sorting by the total and keeping one row drops sellers tied for the best total.",
+   "props": [
+    "S2.4/p6",
+    "S2.4/p4",
+    "S2.4/p5"
+   ]
   },
   {
    "slug": "active-businesses",
@@ -8722,7 +9229,12 @@
    ],
    "tier": "practice",
    "cue": "Each row is compared with the average of its event type across all businesses, and businesses are kept by how many of their rows beat it.",
-   "trap": "Comparing a row with its own business's average instead of its event type's average, or testing the per-type average in the same query level that computes it, gives wrong businesses or an error."
+   "trap": "Comparing a row with its own business's average instead of its event type's average, or testing the per-type average in the same query level that computes it, gives wrong businesses or an error.",
+   "props": [
+    "S7.5/p4",
+    "S7.5/p1",
+    "S2.3/p2"
+   ]
   },
   {
    "slug": "user-activity-for-the-past-30-days-i",
@@ -8732,7 +9244,12 @@
    ],
    "tier": "practice",
    "cue": "The period is stated as 30 days ending on a given date inclusively, with one output row per day.",
-   "trap": "Going back 30 days from the end date instead of 29 lets a 31st day in, and counting rows instead of distinct users overcounts a user with several activities that day."
+   "trap": "Going back 30 days from the end date instead of 29 lets a 31st day in, and counting rows instead of distinct users overcounts a user with several activities that day.",
+   "props": [
+    "S8.2/p3",
+    "S2.2/p5",
+    "S2.2/p1"
+   ]
   },
   {
    "slug": "calculate-salaries",
@@ -8742,7 +9259,12 @@
    ],
    "tier": "practice",
    "cue": "Each employee's own row is adjusted by a rate that depends on the highest salary in that employee's company.",
-   "trap": "The middle band is inclusive at both 1000 and 10000, and grouping by company to get the maximum loses the employee rows."
+   "trap": "The middle band is inclusive at both 1000 and 10000, and grouping by company to get the maximum loses the employee rows.",
+   "props": [
+    "S7.5/p2",
+    "S7.5/p1",
+    "S5.1/p7"
+   ]
   },
   {
    "slug": "warehouse-manager",
@@ -8752,7 +9274,11 @@
    ],
    "tier": "practice",
    "cue": "One volume figure for each warehouse, built from its many product rows.",
-   "trap": "The units must be multiplied by the product's volume on each row before summing, not summed first and multiplied afterwards."
+   "trap": "The units must be multiplied by the product's volume on each row before summing, not summed first and multiplied afterwards.",
+   "props": [
+    "S2.1/p2",
+    "S3.1/p4"
+   ]
   },
   {
    "slug": "sellers-with-no-sales",
@@ -8762,7 +9288,11 @@
    ],
    "tier": "practice",
    "cue": "Sellers must be listed when none of their orders falls in one given year, even if they sold in other years or never sold.",
-   "trap": "Testing the year per order row (sale year <> 2020, or a WHERE on the year after an outer join) keeps sellers by their other-year orders and loses sellers with no orders; the year test belongs inside the no-such-order check."
+   "trap": "Testing the year per order row (sale year <> 2020, or a WHERE on the year after an outer join) keeps sellers by their other-year orders and loses sellers with no orders; the year test belongs inside the no-such-order check.",
+   "props": [
+    "S3.3/p4",
+    "S3.3/p3"
+   ]
   },
   {
    "slug": "products-worth-over-invoices",
@@ -8772,7 +9302,11 @@
    ],
    "tier": "practice",
    "cue": "Totals are wanted for all products, including any that have no invoices.",
-   "trap": "An inner join drops products without invoices, and with an outer join their sums come out NULL unless defaulted to 0."
+   "trap": "An inner join drops products without invoices, and with an outer join their sums come out NULL unless defaulted to 0.",
+   "props": [
+    "S3.2/p5",
+    "S2.1/p7"
+   ]
   },
   {
    "slug": "maximum-transaction-each-day",
@@ -8782,7 +9316,13 @@
    ],
    "tier": "practice",
    "cue": "Report the transactions holding the largest amount of their own day, all of them when several tie.",
-   "trap": "The day column carries a time of day, so grouping on it raw makes every transaction its own day; picking one row per day drops the ties."
+   "trap": "The day column carries a time of day, so grouping on it raw makes every transaction its own day; picking one row per day drops the ties.",
+   "props": [
+    "S7.4/p3",
+    "S7.4/p2",
+    "S8.2/p5",
+    "S8.2/p4"
+   ]
   },
   {
    "slug": "the-latest-login-in-2020",
@@ -8792,7 +9332,12 @@
    ],
    "tier": "practice",
    "cue": "Only the time of each user's latest login inside one year is asked.",
-   "trap": "Taking the latest login overall and then testing its year drops users whose last login came after 2020; the year filter has to run before the aggregate."
+   "trap": "Taking the latest login overall and then testing its year drops users whose last login came after 2020; the year filter has to run before the aggregate.",
+   "props": [
+    "S7.3/p4",
+    "S7.3/p3",
+    "S8.2/p2"
+   ]
   },
   {
    "slug": "confirmation-rate",
@@ -8802,7 +9347,12 @@
    ],
    "tier": "practice",
    "cue": "A per-user rate is defined as the confirmed requests over all of that user's requests, and users with no requests must show 0.",
-   "trap": "An inner join drops users with no requests, and a conditional without an explicit 0 branch averages only the confirmed rows."
+   "trap": "An inner join drops users with no requests, and a conditional without an explicit 0 branch averages only the confirmed rows.",
+   "props": [
+    "S5.3/p2",
+    "S5.3/p1",
+    "S3.2/p2"
+   ]
   },
   {
    "slug": "account-balance",
@@ -8812,7 +9362,12 @@
    ],
    "tier": "practice",
    "cue": "The balance after each transaction is asked, per account in date order.",
-   "trap": "Withdrawals must enter the sum with a negative sign, and the sum must restart for each account."
+   "trap": "Withdrawals must enter the sum with a negative sign, and the sum must restart for each account.",
+   "props": [
+    "S12.2/p7",
+    "S12.2/p4",
+    "S5.2/p6"
+   ]
   },
   {
    "slug": "calculate-the-influence-of-each-salesperson",
@@ -8822,7 +9377,11 @@
    ],
    "tier": "practice",
    "cue": "Every salesperson must appear, and the statement says one with no customers has a total of 0.",
-   "trap": "The path to the sales has two hops, and making either hop drop unmatched rows removes salespeople with no customers or with customers who bought nothing; their sum is NULL unless replaced by 0."
+   "trap": "The path to the sales has two hops, and making either hop drop unmatched rows removes salespeople with no customers or with customers who bought nothing; their sum is NULL unless replaced by 0.",
+   "props": [
+    "S3.2/p7",
+    "S3.2/p5"
+   ]
   },
   {
    "slug": "find-latest-salaries",
@@ -8832,7 +9391,11 @@
    ],
    "tier": "practice",
    "cue": "Several records exist per employee and one row per employee is wanted, the current salary being the largest because salaries only rise.",
-   "trap": "The other output columns must be part of the grouping key (or aggregated); otherwise the query is rejected, since every selected column must be grouped or aggregated."
+   "trap": "The other output columns must be part of the grouping key (or aggregated); otherwise the query is rejected, since every selected column must be grouped or aggregated.",
+   "props": [
+    "S2.1/p5",
+    "S2.1/p6"
+   ]
   },
   {
    "slug": "bikes-last-time-used",
@@ -8842,7 +9405,11 @@
    ],
    "tier": "practice",
    "cue": "Only the time of each bike's most recent ride is asked, not the rest of that ride's row.",
-   "trap": "The result must be sorted with the most recently used bike first."
+   "trap": "The result must be sorted with the most recently used bike first.",
+   "props": [
+    "S7.3/p2",
+    "S1.3/p4"
+   ]
   },
   {
    "slug": "total-traveled-distance",
@@ -8852,7 +9419,11 @@
    ],
    "tier": "practice",
    "cue": "Every user must be listed, and the statement says a user with no rides has distance 0.",
-   "trap": "A plain join drops users with no rides, and their sum prints NULL unless replaced by 0."
+   "trap": "A plain join drops users with no rides, and their sum prints NULL unless replaced by 0.",
+   "props": [
+    "S3.2/p5",
+    "S2.1/p7"
+   ]
   },
   {
    "slug": "highest-salaries-difference",
@@ -8862,7 +9433,11 @@
    ],
    "tier": "practice",
    "cue": "A single output number combines the same measure taken over two named subsets of one table.",
-   "trap": "Taking the largest minus the smallest of all per-department maxima is wrong once a third department exists, and the difference must be absolute."
+   "trap": "Taking the largest minus the smallest of all per-department maxima is wrong once a third department exists, and the difference must be absolute.",
+   "props": [
+    "S5.2/p3",
+    "S5.2/p2"
+   ]
   },
   {
    "slug": "find-expensive-cities",
@@ -8872,7 +9447,12 @@
    ],
    "tier": "practice",
    "cue": "Cities are kept by a condition on each city's average, measured against the average over the whole table.",
-   "trap": "The national average is over all listings, not the average of the city averages, which differs when cities have different numbers of listings."
+   "trap": "The national average is over all listings, not the average of the city averages, which differs when cities have different numbers of listings.",
+   "props": [
+    "S2.3/p1",
+    "S7.1/p5",
+    "S7.1/p2"
+   ]
   },
   {
    "slug": "top-percentile-fraud",
@@ -8882,7 +9462,12 @@
    ],
    "tier": "practice",
    "cue": "The top 5 percent of rows by score inside each state are wanted, a cut defined as a share of the group's rows rather than a fixed number.",
-   "trap": "A fixed number of rows per state, or a position number that splits equal scores, does not follow the group's size and treats tied top scores differently."
+   "trap": "A fixed number of rows per state, or a position number that splits equal scores, does not follow the group's size and treats tied top scores differently.",
+   "props": [
+    "S11.4/p6",
+    "S11.4/p5",
+    "S11.4/p4"
+   ]
   },
   {
    "slug": "user-activities-within-time-bounds",
@@ -8892,7 +9477,12 @@
    ],
    "tier": "practice",
    "cue": "Two sessions of the same type by one user must lie within a fixed gap of each other.",
-   "trap": "The gap runs from one session's end to the next one's start (start to start is too long for user 103), the neighbour must be taken within the same user and type, and a user with several close pairs must appear once."
+   "trap": "The gap runs from one session's end to the next one's start (start to start is too long for user 103), the neighbour must be taken within the same user and type, and a user with several close pairs must appear once.",
+   "props": [
+    "S12.1/p4",
+    "S12.1/p1",
+    "S8.3/p2"
+   ]
   },
   {
    "slug": "invalid-tweets-ii",
@@ -8902,7 +9492,12 @@
    ],
    "tier": "practice",
    "cue": "A row is invalid when its text holds more than three of a given marker character, or is too long.",
-   "trap": "The three criteria are joined by OR and the limits are strict: exactly 3 mentions, 3 hashtags or 140 characters is still valid."
+   "trap": "The three criteria are joined by OR and the limits are strict: exactly 3 mentions, 3 hashtags or 140 characters is still valid.",
+   "props": [
+    "S9.3/p7",
+    "S9.3/p6",
+    "S1.1/p4"
+   ]
   },
   {
    "slug": "find-invalid-ip-addresses",
@@ -8912,7 +9507,11 @@
    ],
    "tier": "practice",
    "cue": "An address is invalid if it does not have exactly four parts, each a number up to 255 without leading zeros.",
-   "trap": "A lone 0 is a valid part but 01 is not, and the answer counts the log rows per invalid address."
+   "trap": "A lone 0 is a valid part but 01 is not, and the answer counts the log rows per invalid address.",
+   "props": [
+    "S9.2/p3",
+    "S9.2/p5"
+   ]
   },
   {
    "slug": "trips-and-users",
@@ -8923,7 +9522,12 @@
    ],
    "tier": "practice",
    "cue": "Per day, the share of requests that were cancelled, among only the requests where neither party is banned.",
-   "trap": "Checking the ban status of only the client (one lookup instead of one per role) keeps trips with banned drivers in both the numerator and the denominator."
+   "trap": "Checking the ban status of only the client (one lookup instead of one per role) keeps trips with banned drivers in both the numerator and the denominator.",
+   "props": [
+    "S5.3/p4",
+    "S5.3/p1",
+    "S4.1/p6"
+   ]
   },
   {
    "slug": "sales-analysis-iii",
@@ -8934,7 +9538,11 @@
    ],
    "tier": "practice",
    "cue": "Products that were sold only inside a date range, meaning none of their sales fall outside it.",
-   "trap": "Filtering sale rows to the quarter keeps products that also sold outside it."
+   "trap": "Filtering sale rows to the quarter keeps products that also sold outside it.",
+   "props": [
+    "S6.5/p3",
+    "S6.5/p1"
+   ]
   },
   {
    "slug": "monthly-transactions-i",
@@ -8945,7 +9553,13 @@
    ],
    "tier": "practice",
    "cue": "For the same month and country, both the overall count and total and the approved-only count and total are wanted side by side.",
-   "trap": "Filtering to approved rows in WHERE destroys the overall figures, and counting a 0/1 expression counts the zeros as well."
+   "trap": "Filtering to approved rows in WHERE destroys the overall figures, and counting a 0/1 expression counts the zeros as well.",
+   "props": [
+    "S5.2/p3",
+    "S5.2/p5",
+    "S8.2/p4",
+    "S2.1/p6"
+   ]
   },
   {
    "slug": "top-travellers",
@@ -8956,7 +9570,12 @@
    ],
    "tier": "practice",
    "cue": "Every user must be reported with a total distance, and a user with no rides shows 0.",
-   "trap": "Users with no rides vanish under an inner join or show NULL instead of 0, and grouping by name alone merges two users who share a name."
+   "trap": "Users with no rides vanish under an inner join or show NULL instead of 0, and grouping by name alone merges two users who share a name.",
+   "props": [
+    "S3.2/p5",
+    "S2.1/p7",
+    "S2.1/p4"
+   ]
   },
   {
    "slug": "the-most-recent-three-orders",
@@ -8967,7 +9586,12 @@
    ],
    "tier": "practice",
    "cue": "The three most recent orders of each customer, or all of them when the customer has fewer than three.",
-   "trap": "A LIMIT cuts the whole result to three rows instead of three per customer, and the three-level output order must be followed exactly."
+   "trap": "A LIMIT cuts the whole result to three rows instead of three per customer, and the three-level output order must be followed exactly.",
+   "props": [
+    "S11.3/p3",
+    "S11.3/p2",
+    "S1.3/p4"
+   ]
   },
   {
    "slug": "fix-product-name-format",
@@ -8978,7 +9602,13 @@
    ],
    "tier": "practice",
    "cue": "Names were typed by hand with stray spaces and mixed case, and must be reported in one clean form and counted per month.",
-   "trap": "Grouping by the raw name keeps the spelling variants as separate groups; the cleaned name and the month are what must be grouped."
+   "trap": "Grouping by the raw name keeps the spelling variants as separate groups; the cleaned name and the month are what must be grouped.",
+   "props": [
+    "S9.3/p2",
+    "S2.1/p1",
+    "S2.1/p6",
+    "S8.2/p4"
+   ]
   },
   {
    "slug": "the-most-recent-orders-for-each-product",
@@ -8989,7 +9619,11 @@
    ],
    "tier": "practice",
    "cue": "The most recent order 'or orders' of each product, with full order details in the output.",
-   "trap": "Picking exactly one row per product drops the other orders placed on the same latest day."
+   "trap": "Picking exactly one row per product drops the other orders placed on the same latest day.",
+   "props": [
+    "S7.4/p3",
+    "S7.4/p4"
+   ]
   },
   {
    "slug": "unique-orders-and-customers-per-month",
@@ -9000,7 +9634,12 @@
    ],
    "tier": "practice",
    "cue": "Per month, both the number of orders and the number of unique customers are asked, and a customer can order several times in a month.",
-   "trap": "Counting the customer column without distinct counts a repeat customer once per order, and months with no qualifying order must be absent."
+   "trap": "Counting the customer column without distinct counts a repeat customer once per order, and months with no qualifying order must be absent.",
+   "props": [
+    "S2.2/p5",
+    "S2.2/p1",
+    "S8.2/p4"
+   ]
   },
   {
    "slug": "users-that-actively-request-confirmation-messages",
@@ -9011,7 +9650,13 @@
    ],
    "tier": "practice",
    "cue": "Two requests count when they are at most 24 hours apart, and exactly 24 hours still counts, so the gap must be exact to the second.",
-   "trap": "Comparing calendar dates, or taking one field of the gap (the hour field of a gap of 1 day and 1 second is 0), lets a gap of 24 hours and one second pass; the whole interval, or its length in seconds, must be compared with 24 hours inclusively."
+   "trap": "Comparing calendar dates, or taking one field of the gap (the hour field of a gap of 1 day and 1 second is 0), lets a gap of 24 hours and one second pass; the whole interval, or its length in seconds, must be compared with 24 hours inclusively.",
+   "props": [
+    "S8.3/p5",
+    "S8.3/p3",
+    "S8.3/p2",
+    "S12.1/p4"
+   ]
   },
   {
    "slug": "all-the-pairs-with-the-maximum-number-of-common-followers",
@@ -9022,7 +9667,13 @@
    ],
    "tier": "practice",
    "cue": "Pairs of users are compared by how many followers they have in common, and only the pairs with the top count are kept.",
-   "trap": "LIMIT 1 returns a single pair when several tie for the maximum, and without ordering the two ids each pair appears twice or with itself."
+   "trap": "LIMIT 1 returns a single pair when several tie for the maximum, and without ordering the two ids each pair appears twice or with itself.",
+   "props": [
+    "S4.3/p5",
+    "S4.3/p2",
+    "S2.4/p6",
+    "S2.4/p4"
+   ]
   },
   {
    "slug": "employees-whose-manager-left-the-company",
@@ -9033,7 +9684,11 @@
    ],
    "tier": "practice",
    "cue": "An employee's manager id points at a row that no longer exists in the same table.",
-   "trap": "Employees whose manager id is NULL never had a manager and must not be reported as having one who left."
+   "trap": "Employees whose manager id is NULL never had a manager and must not be reported as having one who left.",
+   "props": [
+    "S3.3/p7",
+    "S1.2/p4"
+   ]
   },
   {
    "slug": "find-cutoff-score-for-each-school",
@@ -9044,7 +9699,12 @@
    ],
    "tier": "practice",
    "cue": "Each school is matched to the exam rows whose student count fits within its capacity, the lowest such score is chosen, and -1 is reported when none fits.",
-   "trap": "An inner join drops the schools that no score satisfies instead of reporting -1, and taking the highest fitting score fails to maximise the applicants."
+   "trap": "An inner join drops the schools that no score satisfies instead of reporting -1, and taking the highest fitting score fails to maximise the applicants.",
+   "props": [
+    "S6.2/p5",
+    "S6.2/p4",
+    "S3.2/p2"
+   ]
   },
   {
    "slug": "build-the-equation",
@@ -9055,7 +9715,14 @@
    ],
    "tier": "practice",
    "cue": "All rows must be merged into one string, in a stated order and with nothing between the pieces.",
-   "trap": "The separator must be given explicitly as an empty string and the order must be given inside the aggregate; positive factors need an explicit plus sign and powers 1 and 0 drop the exponent or the X."
+   "trap": "The separator must be given explicitly as an empty string and the order must be given inside the aggregate; positive factors need an explicit plus sign and powers 1 and 0 drop the exponent or the X.",
+   "props": [
+    "S10.3/p3",
+    "S10.3/p2",
+    "S10.3/p7",
+    "S9.3/p3",
+    "S5.1/p4"
+   ]
   },
   {
    "slug": "the-change-in-global-rankings",
@@ -9066,7 +9733,12 @@
    ],
    "tier": "practice",
    "cue": "Each team's position in a sorted list, with a stated tie-break by name, is needed twice (before and after the points change) and the two positions are subtracted.",
-   "trap": "A tie-keeping rank ignores the name tie-break, so teams with equal points share a position and the differences come out wrong."
+   "trap": "A tie-keeping rank ignores the name tie-break, so teams with equal points share a position and the differences come out wrong.",
+   "props": [
+    "S11.1/p3",
+    "S11.1/p4",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "tasks-count-in-the-weekend",
@@ -9077,7 +9749,12 @@
    ],
    "tier": "practice",
    "cue": "One output row holds two counts of the same table, each over a different subset of the rows (weekend days and working days).",
-   "trap": "The day-of-week functions number the days differently (Sunday first or Monday first), so the wrong pair of numbers is taken as the weekend."
+   "trap": "The day-of-week functions number the days differently (Sunday first or Monday first), so the wrong pair of numbers is taken as the weekend.",
+   "props": [
+    "S5.2/p2",
+    "S5.2/p3",
+    "S8.2/p6"
+   ]
   },
   {
    "slug": "arrange-table-by-gender",
@@ -9088,7 +9765,13 @@
    ],
    "tier": "practice",
    "cue": "Rows must interleave three categories in a fixed cycle, each category's ids ascending, so a row's place depends on its position inside its own category.",
-   "trap": "Sorting the category names alphabetically puts 'male' before 'other', which breaks the required female, other, male cycle."
+   "trap": "Sorting the category names alphabetically puts 'male' before 'other', which breaks the required female, other, male cycle.",
+   "props": [
+    "S11.1/p1",
+    "S11.1/p7",
+    "S1.3/p4",
+    "S5.1/p2"
+   ]
   },
   {
    "slug": "count-occurrences-in-text",
@@ -9099,7 +9782,13 @@
    ],
    "tier": "practice",
    "cue": "A word counts only as a standalone word with a space on both sides; 'bullet', 'bears' and 'bull.' are stated not to count.",
-   "trap": "A plain contains test also matches the word inside longer words, and the number wanted is files containing the word, not occurrences."
+   "trap": "A plain contains test also matches the word inside longer words, and the number wanted is files containing the word, not occurrences.",
+   "props": [
+    "S9.1/p4",
+    "S9.1/p6",
+    "S9.1/p3",
+    "S10.5/p5"
+   ]
   },
   {
    "slug": "flight-occupancy-and-waitlist-analysis",
@@ -9110,7 +9799,11 @@
    ],
    "tier": "practice",
    "cue": "Every flight gets a row with two counts derived from how many passengers booked it against its capacity, including a flight nobody booked.",
-   "trap": "A flight with no passengers disappears or is counted as 1 when rows are counted, and bookings minus capacity goes negative for a flight that is not full."
+   "trap": "A flight with no passengers disappears or is counted as 1 when rows are counted, and bookings minus capacity goes negative for a flight that is not full.",
+   "props": [
+    "S3.2/p4",
+    "S2.2/p4"
+   ]
   },
   {
    "slug": "status-of-flight-tickets",
@@ -9121,7 +9814,11 @@
    ],
    "tier": "practice",
    "cue": "On each flight the earliest bookers, as many as the flight's capacity, are confirmed and everyone after them is waitlisted.",
-   "trap": "Comparing the flight's total bookings with its capacity marks every passenger of an overbooked flight as waitlisted; the test is each passenger's own place in booking-time order."
+   "trap": "Comparing the flight's total bookings with its capacity marks every passenger of an overbooked flight as waitlisted; the test is each passenger's own place in booking-time order.",
+   "props": [
+    "S11.3/p4",
+    "S11.3/p2"
+   ]
   },
   {
    "slug": "find-third-transaction",
@@ -9132,7 +9829,13 @@
    ],
    "tier": "practice",
    "cue": "Only each user's third transaction in time order is examined, and it is kept if the two before it were smaller.",
-   "trap": "Keeping the third row before looking back leaves nothing to compare it with, and testing every transaction against its two predecessors returns later ones that are not the third."
+   "trap": "Keeping the third row before looking back leaves nothing to compare it with, and testing every transaction against its two predecessors returns later ones that are not the third.",
+   "props": [
+    "S11.3/p5",
+    "S11.3/p1",
+    "S12.1/p7",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "maximize-items",
@@ -9143,7 +9846,12 @@
    ],
    "tier": "practice",
    "cue": "The second category's answer depends on the space left after the first category has been filled, so one computed result feeds the next.",
-   "trap": "Fitting each category against the full floor area on its own ignores that the non-prime items only get the leftover space, and the non-prime row must still appear with 0."
+   "trap": "Fitting each category against the full floor area on its own ignores that the non-prime items only get the leftover space, and the non-prime row must still appear with 0.",
+   "props": [
+    "S7.1/p1",
+    "S7.1/p2",
+    "S10.5/p1"
+   ]
   },
   {
    "slug": "binary-tree-nodes",
@@ -9154,7 +9862,15 @@
    ],
    "tier": "practice",
    "cue": "A node's label turns on whether at least one other row names it as its parent, besides whether it has a parent itself.",
-   "trap": "The parent column holds a NULL for the root, so a 'not among the parents' test is never true and no node comes out as a leaf."
+   "trap": "The parent column holds a NULL for the root, so a 'not among the parents' test is never true and no node comes out as a leaf.",
+   "props": [
+    "S3.4/p5",
+    "S3.4/p4",
+    "S5.1/p4",
+    "S5.1/p5",
+    "S1.2/p3",
+    "S1.2/p2"
+   ]
   },
   {
    "slug": "calculate-trapping-rain-water",
@@ -9165,7 +9881,10 @@
    ],
    "tier": "practice",
    "cue": "The water over each bar depends on the tallest bar anywhere to its left and the tallest anywhere to its right.",
-   "trap": "The level over a bar is the smaller of the two running maxima minus its own height; using the adjacent bars or the global maximum gives a wrong total."
+   "trap": "The level over a bar is the smaller of the two running maxima minus its own height; using the adjacent bars or the global maximum gives a wrong total.",
+   "props": [
+    "S12.2/p4"
+   ]
   },
   {
    "slug": "find-longest-calls",
@@ -9176,7 +9895,12 @@
    ],
    "tier": "practice",
    "cue": "The three longest calls are wanted separately for each call type.",
-   "trap": "A global LIMIT 3 ignores the type, and ranking or sorting must use the numeric seconds, not the formatted HH:MM:SS text."
+   "trap": "A global LIMIT 3 ignores the type, and ranking or sorting must use the numeric seconds, not the formatted HH:MM:SS text.",
+   "props": [
+    "S11.3/p3",
+    "S11.3/p2",
+    "S8.3/p7"
+   ]
   },
   {
    "slug": "consecutive-available-seats-ii",
@@ -9187,7 +9911,14 @@
    ],
    "tier": "practice",
    "cue": "The longest unbroken run of free seats is asked, with its first and last seat.",
-   "trap": "LIMIT 1 on the run length drops other runs of the same maximum length, and occupied seats must be filtered out before the runs are numbered."
+   "trap": "LIMIT 1 on the run length drops other runs of the same maximum length, and occupied seats must be filtered out before the runs are numbered.",
+   "props": [
+    "S12.4/p7",
+    "S12.4/p4",
+    "S2.4/p6",
+    "S2.4/p4",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "ceo-subordinate-hierarchy",
@@ -9197,7 +9928,13 @@
    ],
    "tier": "practice",
    "cue": "All direct and indirect reports of the top person are listed with how many levels below they sit.",
-   "trap": "The depth is unbounded, so a fixed chain of joins misses deep levels, and the top person (found by the NULL manager) is not a subordinate of itself."
+   "trap": "The depth is unbounded, so a fixed chain of joins misses deep levels, and the top person (found by the NULL manager) is not a subordinate of itself.",
+   "props": [
+    "S4.4/p3",
+    "S4.4/p2",
+    "S4.4/p6",
+    "S1.2/p4"
+   ]
   },
   {
    "slug": "premier-league-table-ranking-ii",
@@ -9208,7 +9945,13 @@
    ],
    "tier": "practice",
    "cue": "Teams are split into top, middle and bottom thirds by standing, and teams tied at a boundary go to the higher tier.",
-   "trap": "NTILE(3) splits tied teams across tiers; compare the tie-sharing position with a fraction of the team count instead."
+   "trap": "NTILE(3) splits tied teams across tiers; compare the tie-sharing position with a fraction of the team count instead.",
+   "props": [
+    "S11.4/p5",
+    "S11.4/p3",
+    "S11.1/p3",
+    "S5.1/p4"
+   ]
   },
   {
    "slug": "find-top-performing-driver",
@@ -9219,7 +9962,12 @@
    ],
    "tier": "practice",
    "cue": "One best driver is wanted per fuel type, with a chain of tie-breakers.",
-   "trap": "Ordering on the rounded average creates false ties, and the tie-breakers (longer distance, then fewer accidents) must follow it in the ordering that picks each fuel type's row."
+   "trap": "Ordering on the rounded average creates false ties, and the tie-breakers (longer distance, then fewer accidents) must follow it in the ordering that picks each fuel type's row.",
+   "props": [
+    "S7.4/p8",
+    "S7.4/p7",
+    "S2.1/p6"
+   ]
   },
   {
    "slug": "team-dominance-by-pass-success",
@@ -9230,7 +9978,12 @@
    ],
    "tier": "practice",
    "cue": "Each pass adds a point or subtracts one depending on whether the receiver is on the passer's team, totalled per team and half.",
-   "trap": "The team table must be looked up once for the passer and once for the receiver, and minute 45:00 belongs to the first half."
+   "trap": "The team table must be looked up once for the passer and once for the receiver, and minute 45:00 belongs to the first half.",
+   "props": [
+    "S5.2/p6",
+    "S4.1/p6",
+    "S5.1/p7"
+   ]
   },
   {
    "slug": "find-product-recommendation-pairs",
@@ -9241,7 +9994,12 @@
    ],
    "tier": "practice",
    "cue": "Pairs of products bought by the same customer are counted, each pair listed once with the smaller id first.",
-   "trap": "Joining with <> lists every pair twice, and the category lookup is needed once per product of the pair."
+   "trap": "Joining with <> lists every pair twice, and the category lookup is needed once per product of the pair.",
+   "props": [
+    "S4.3/p5",
+    "S4.3/p2",
+    "S4.1/p6"
+   ]
   },
   {
    "slug": "find-emotionally-consistent-users",
@@ -9253,7 +10011,14 @@
    ],
    "tier": "practice",
    "cue": "The count of a user's most frequent reaction is divided by that user's total reactions.",
-   "trap": "The share needs the user's total on the same row as each reaction's count; dividing by the table total gives wrong ratios, and one integer count divided by another is cut to 0 or 1."
+   "trap": "The share needs the user's total on the same row as each reaction's count; dividing by the table total gives wrong ratios, and one integer count divided by another is cut to 0 or 1.",
+   "props": [
+    "S7.5/p6",
+    "S7.5/p1",
+    "S7.1/p4",
+    "S2.1/p6",
+    "S5.4/p4"
+   ]
   },
   {
    "slug": "nth-highest-salary",
@@ -9265,7 +10030,17 @@
    ],
    "tier": "practice",
    "cue": "The n-th highest distinct value for a parameter n, null when fewer than n distinct values exist.",
-   "trap": "Skipping n rows instead of n - 1, forgetting that equal salaries count once, or leaving the salary column unqualified: the function's output column is also called salary, so the bare name is rejected as ambiguous inside the function body."
+   "trap": "Skipping n rows instead of n - 1, forgetting that equal salaries count once, or leaving the salary column unqualified: the function's output column is also called salary, so the bare name is rejected as ambiguous inside the function body.",
+   "props": [
+    "S11.2/p3",
+    "S11.2/p4",
+    "S11.2/p5",
+    "S7.2/p2",
+    "S1.3/p5",
+    "S1.3/p3",
+    "S14.3/p8",
+    "S14.3/p6"
+   ]
   },
   {
    "slug": "average-salary-departments-vs-company",
@@ -9277,7 +10052,12 @@
    ],
    "tier": "practice",
    "cue": "Each department's monthly average is labelled by comparing it with the whole company's average for the same month.",
-   "trap": "Taking the company figure as the average of the department averages, or comparing without matching on the month, gives a different number from the average over all salary rows of that month."
+   "trap": "Taking the company figure as the average of the department averages, or comparing without matching on the month, gives a different number from the average over all salary rows of that month.",
+   "props": [
+    "S7.1/p5",
+    "S7.1/p1",
+    "S8.2/p4"
+   ]
   },
   {
    "slug": "report-contiguous-dates",
@@ -9289,7 +10069,15 @@
    ],
    "tier": "practice",
    "cue": "Report the start and end of every unbroken stretch of days that share the same state.",
-   "trap": "Numbering the days without separating the two states merges adjacent failed and succeeded stretches, and days outside 2019 must be removed before the stretches are formed."
+   "trap": "Numbering the days without separating the two states merges adjacent failed and succeeded stretches, and days outside 2019 must be removed before the stretches are formed.",
+   "props": [
+    "S12.4/p7",
+    "S12.4/p4",
+    "S12.4/p2",
+    "S8.2/p8",
+    "S11.1/p1",
+    "S10.5/p1"
+   ]
   },
   {
    "slug": "list-the-products-ordered-in-a-period",
@@ -9301,7 +10089,14 @@
    ],
    "tier": "practice",
    "cue": "Products are kept by a threshold on their total ordered units in one month, and the name comes from another table.",
-   "trap": "Testing the threshold on single order rows instead of the monthly total, or letting orders outside February into the total."
+   "trap": "Testing the threshold on single order rows instead of the monthly total, or letting orders outside February into the total.",
+   "props": [
+    "S6.4/p6",
+    "S6.4/p3",
+    "S2.3/p3",
+    "S2.3/p2",
+    "S8.2/p2"
+   ]
   },
   {
    "slug": "movie-rating",
@@ -9313,7 +10108,14 @@
    ],
    "tier": "practice",
    "cue": "The single user with the most ratings and the single movie with the highest average, each with an alphabetical tie-break.",
-   "trap": "Stacking the two answers with a duplicate-removing union loses a row when the user name equals the movie title, and omitting the name tie-break returns an arbitrary winner."
+   "trap": "Stacking the two answers with a duplicate-removing union loses a row when the user name equals the movie title, and omitting the name tie-break returns an arbitrary winner.",
+   "props": [
+    "S2.4/p4",
+    "S2.4/p3",
+    "S8.2/p2",
+    "S10.5/p5",
+    "S10.5/p4"
+   ]
   },
   {
    "slug": "find-the-quiet-students-in-all-exams",
@@ -9325,7 +10127,13 @@
    ],
    "tier": "practice",
    "cue": "A student qualifies only if in none of the exams they took did they hold that exam's highest or lowest score.",
-   "trap": "Students who took no exam satisfy 'never an extreme' vacuously and must be excluded, and every student tied at an exam's top or bottom score counts as holding it."
+   "trap": "Students who took no exam satisfy 'never an extreme' vacuously and must be excluded, and every student tied at an exam's top or bottom score counts as holding it.",
+   "props": [
+    "S6.5/p7",
+    "S6.5/p2",
+    "S7.5/p2",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "create-a-session-bar-chart",
@@ -9337,7 +10145,14 @@
    ],
    "tier": "practice",
    "cue": "Four fixed bins must all be printed with their counts, and the example shows a bin with total 0.",
-   "trap": "Labelling each session with its bin and grouping loses any bin that no session falls in; durations are in seconds while the bins are in minutes."
+   "trap": "Labelling each session with its bin and grouping loses any bin that no session falls in; durations are in seconds while the bins are in minutes.",
+   "props": [
+    "S6.1/p3",
+    "S6.1/p5",
+    "S6.1/p1",
+    "S3.2/p4",
+    "S10.5/p7"
+   ]
   },
   {
    "slug": "active-users",
@@ -9349,7 +10164,12 @@
    ],
    "tier": "practice",
    "cue": "Users who logged in on five or more consecutive days, from a log that can hold several logins on one day.",
-   "trap": "Repeated logins on one day break the numbering of the days unless they are removed first, and a user with two long streaks is listed twice."
+   "trap": "Repeated logins on one day break the numbering of the days unless they are removed first, and a user with two long streaks is listed twice.",
+   "props": [
+    "S12.4/p6",
+    "S12.4/p4",
+    "S1.3/p3"
+   ]
   },
   {
    "slug": "strong-friendship",
@@ -9361,7 +10181,12 @@
    ],
    "tier": "practice",
    "cue": "For each pair of friends, count the people who are friends with both of them.",
-   "trap": "Each friendship is stored once with the smaller id first, so common friends are missed unless every friendship is read from both sides."
+   "trap": "Each friendship is stored once with the smaller id first, so common friends are missed unless every friendship is read from both sides.",
+   "props": [
+    "S4.3/p5",
+    "S10.2/p3",
+    "S10.5/p1"
+   ]
   },
   {
    "slug": "the-number-of-seniors-and-juniors-to-join-the-company",
@@ -9373,7 +10198,16 @@
    ],
    "tier": "practice",
    "cue": "Candidates are hired cheapest first until a fixed budget runs out, first in one group and then in the other with what is left.",
-   "trap": "Equal salaries are lumped together unless the order has a tie-break; when no senior fits, the amount spent is NULL so the junior budget collapses, and a group with no hires must still print 0."
+   "trap": "Equal salaries are lumped together unless the order has a tie-break; when no senior fits, the amount spent is NULL so the junior budget collapses, and a group with no hires must still print 0.",
+   "props": [
+    "S12.2/p5",
+    "S12.2/p6",
+    "S12.2/p3",
+    "S7.1/p1",
+    "S7.1/p2",
+    "S7.2/p6",
+    "S10.5/p1"
+   ]
   },
   {
    "slug": "the-number-of-seniors-and-juniors-to-join-the-company-ii",
@@ -9385,7 +10219,15 @@
    ],
    "tier": "practice",
    "cue": "People are taken in ascending salary order while the accumulated cost stays within a budget, and a second group gets the remainder.",
-   "trap": "If no senior fits, the largest senior running total is NULL, and comparing juniors with the budget minus NULL keeps nobody."
+   "trap": "If no senior fits, the largest senior running total is NULL, and comparing juniors with the budget minus NULL keeps nobody.",
+   "props": [
+    "S12.2/p6",
+    "S12.2/p5",
+    "S7.1/p1",
+    "S7.1/p2",
+    "S7.2/p6",
+    "S10.5/p1"
+   ]
   },
   {
    "slug": "accepted-candidates-from-the-interviews",
@@ -9397,7 +10239,15 @@
    ],
    "tier": "practice",
    "cue": "A candidate is kept by one of their own attributes and by the total of their interview's round scores.",
-   "trap": "The score total is a condition on the group and the experience test a condition on the row; putting either in the other's place fails or filters wrongly."
+   "trap": "The score total is a condition on the group and the experience test a condition on the row; putting either in the other's place fails or filters wrongly.",
+   "props": [
+    "S6.4/p6",
+    "S6.4/p3",
+    "S2.3/p3",
+    "S2.3/p2",
+    "S3.1/p5",
+    "S1.1/p2"
+   ]
   },
   {
    "slug": "the-category-of-each-member-in-the-store",
@@ -9409,7 +10259,13 @@
    ],
    "tier": "practice",
    "cue": "Every member gets a label, including members with no visits at all, and the label depends on purchases per visit.",
-   "trap": "A member with no visits has an undefined rate and falls into the lowest tier unless that case is tested first, and counting whole rows treats the padded row as a visit."
+   "trap": "A member with no visits has an undefined rate and falls into the lowest tier unless that case is tested first, and counting whole rows treats the padded row as a visit.",
+   "props": [
+    "S3.2/p4",
+    "S5.1/p5",
+    "S5.1/p4",
+    "S2.2/p4"
+   ]
   },
   {
    "slug": "the-airport-with-the-most-traffic",
@@ -9421,7 +10277,15 @@
    ],
    "tier": "practice",
    "cue": "An airport's traffic is the flights on every row where it appears in either of two columns, and all airports tied for the top must be returned.",
-   "trap": "Stacking the two sides with a de-duplicating UNION drops identical (airport, count) rows, and LIMIT 1 returns only one of the tied airports."
+   "trap": "Stacking the two sides with a de-duplicating UNION drops identical (airport, count) rows, and LIMIT 1 returns only one of the tied airports.",
+   "props": [
+    "S10.2/p4",
+    "S10.2/p5",
+    "S2.4/p6",
+    "S2.4/p4",
+    "S7.1/p1",
+    "S10.5/p5"
+   ]
   },
   {
    "slug": "the-number-of-passengers-in-each-bus-i",
@@ -9433,7 +10297,14 @@
    ],
    "tier": "practice",
    "cue": "Each passenger belongs to the first bus arriving at or after them, that is, to the stretch of time since the previous bus.",
-   "trap": "Joining on passenger time <= bus time alone counts a passenger on every later bus, and a bus nobody boards must still show 0."
+   "trap": "Joining on passenger time <= bus time alone counts a passenger on every later bus, and a bus nobody boards must still show 0.",
+   "props": [
+    "S6.2/p4",
+    "S6.2/p5",
+    "S12.1/p1",
+    "S3.2/p4",
+    "S2.2/p4"
+   ]
   },
   {
    "slug": "generate-the-invoice",
@@ -9445,7 +10316,13 @@
    ],
    "tier": "practice",
    "cue": "One invoice must be chosen by its largest total price, with the smallest id winning a tie, and then that invoice's own lines are listed.",
-   "trap": "The total decides the winner but the output is the winner's lines with a per-line price (quantity times unit price), and ignoring the smallest-id tie-break can pick the wrong invoice."
+   "trap": "The total decides the winner but the output is the winner's lines with a per-line price (quantity times unit price), and ignoring the smallest-id tie-break can pick the wrong invoice.",
+   "props": [
+    "S2.4/p4",
+    "S2.4/p3",
+    "S7.1/p1",
+    "S1.3/p7"
+   ]
   },
   {
    "slug": "find-active-users",
@@ -9457,7 +10334,12 @@
    ],
    "tier": "practice",
    "cue": "A user qualifies when some purchase falls within 7 days of another of their purchases, which is decided by purchases adjacent in time; the table has no row id and may hold duplicate rows.",
-   "trap": "With no row id a self-join cannot tell a purchase from itself: it either matches every row to itself or, when the rows must differ, misses two identical purchases that do count."
+   "trap": "With no row id a self-join cannot tell a purchase from itself: it either matches every row to itself or, when the rows must differ, misses two identical purchases that do count.",
+   "props": [
+    "S12.1/p4",
+    "S1.3/p3",
+    "S8.3/p1"
+   ]
   },
   {
    "slug": "customers-with-maximum-number-of-transactions-on-consecutive-days",
@@ -9469,7 +10351,14 @@
    ],
    "tier": "practice",
    "cue": "Each customer's longest stretch of transactions on back-to-back calendar days is compared across customers.",
-   "trap": "All customers tied for the longest stretch must be returned (a single top row drops them), and a customer with two stretches of that length must appear once."
+   "trap": "All customers tied for the longest stretch must be returned (a single top row drops them), and a customer with two stretches of that length must appear once.",
+   "props": [
+    "S12.4/p4",
+    "S12.4/p2",
+    "S2.4/p6",
+    "S2.4/p4",
+    "S7.1/p4"
+   ]
   },
   {
    "slug": "election-results",
@@ -9482,7 +10371,15 @@
    ],
    "tier": "practice",
    "cue": "Each vote row is worth one divided by the number of candidates that same voter chose, so every row needs a figure about its voter's whole set of rows.",
-   "trap": "All candidates tied on the top total must be returned (a single top row drops them), and rows of people who did not vote must not become a candidate; 1 divided by an integer count is 0 for every voter who chose more than one candidate unless the division is made numeric."
+   "trap": "All candidates tied on the top total must be returned (a single top row drops them), and rows of people who did not vote must not become a candidate; 1 divided by an integer count is 0 for every voter who chose more than one candidate unless the division is made numeric.",
+   "props": [
+    "S7.5/p1",
+    "S7.5/p2",
+    "S2.4/p6",
+    "S2.4/p4",
+    "S7.1/p1",
+    "S5.4/p4"
+   ]
   },
   {
    "slug": "rolling-average-steps",
@@ -9494,7 +10391,14 @@
    ],
    "tier": "practice",
    "cue": "For each day the average over the 3 consecutive calendar days ending on it is wanted, and only when all three days have a record.",
-   "trap": "A window of the last three rows spans a missing day and averages days that are not consecutive, and days without a full window must be removed."
+   "trap": "A window of the last three rows spans a missing day and averages days that are not consecutive, and days without a full window must be removed.",
+   "props": [
+    "S12.3/p4",
+    "S12.3/p6",
+    "S12.3/p3",
+    "S12.1/p3",
+    "S8.2/p3"
+   ]
   },
   {
    "slug": "market-analysis-iii",
@@ -9506,7 +10410,12 @@
    ],
    "tier": "practice",
    "cue": "The seller with the highest count is wanted, and the statement says to return all sellers sharing that count.",
-   "trap": "The count is of unique items, so an item sold twice counts once, and a single top row drops the sellers tied for first."
+   "trap": "The count is of unique items, so an item sold twice counts once, and a single top row drops the sellers tied for first.",
+   "props": [
+    "S2.4/p6",
+    "S2.4/p4",
+    "S2.2/p1"
+   ]
   },
   {
    "slug": "symmetric-coordinates",
@@ -9518,7 +10427,13 @@
    ],
    "tier": "practice",
    "cue": "Two rows of one table form a pair when each one's X equals the other's Y, the table has no row id and may repeat rows.",
-   "trap": "A point with X = Y matches itself, so a single (5, 5) row is reported unless the two rows are forced to be different rows, which needs a made-up row number."
+   "trap": "A point with X = Y matches itself, so a single (5, 5) row is reported unless the two rows are forced to be different rows, which needs a made-up row number.",
+   "props": [
+    "S4.3/p7",
+    "S4.3/p1",
+    "S11.1/p7",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "find-peak-calling-hours-for-each-city",
@@ -9530,7 +10445,14 @@
    ],
    "tier": "practice",
    "cue": "For each city the hour with the most calls is wanted, and every hour tied for the most is a peak hour.",
-   "trap": "Calls must first be counted per city and hour, and picking one top hour per city drops tied hours."
+   "trap": "Calls must first be counted per city and hour, and picking one top hour per city drops tied hours.",
+   "props": [
+    "S7.4/p5",
+    "S7.4/p3",
+    "S2.1/p6",
+    "S8.2/p4",
+    "S7.1/p4"
+   ]
   },
   {
    "slug": "manager-of-the-largest-department",
@@ -9542,7 +10464,14 @@
    ],
    "tier": "practice",
    "cue": "The department with the most employees is wanted, the statement says several departments can share that size, and one particular member of each is reported.",
-   "trap": "Filtering to managers before counting makes every department size 1, and a single top row drops the tied departments."
+   "trap": "Filtering to managers before counting makes every department size 1, and a single top row drops the tied departments.",
+   "props": [
+    "S2.4/p6",
+    "S2.4/p4",
+    "S7.5/p5",
+    "S7.1/p4",
+    "S1.1/p2"
+   ]
   },
   {
    "slug": "find-trending-hashtags",
@@ -9554,7 +10483,13 @@
    ],
    "tier": "practice",
    "cue": "The thing to count is a marked word at a varying position inside free text, and only the three most frequent are wanted.",
-   "trap": "Ties in the count are broken by hashtag descending, and tweets outside February 2024 must be filtered out before counting."
+   "trap": "Ties in the count are broken by hashtag descending, and tweets outside February 2024 must be filtered out before counting.",
+   "props": [
+    "S9.4/p7",
+    "S8.2/p2",
+    "S1.3/p4",
+    "S1.3/p5"
+   ]
   },
   {
    "slug": "find-bursty-behavior",
@@ -9567,7 +10502,16 @@
    ],
    "tier": "practice",
    "cue": "The most posts a user made in any stretch of 7 consecutive days is compared with their weekly average.",
-   "trap": "A 7-day stretch covers d to d + 6 by calendar days, not the last 7 rows, and the average divides the February total by exactly 4 weeks: an integer count divided by the integer 4 is cut to a whole number."
+   "trap": "A 7-day stretch covers d to d + 6 by calendar days, not the last 7 rows, and the average divides the February total by exactly 4 weeks: an integer count divided by the integer 4 is cut to a whole number.",
+   "props": [
+    "S12.3/p4",
+    "S12.3/p5",
+    "S12.3/p2",
+    "S8.2/p3",
+    "S8.2/p8",
+    "S7.1/p4",
+    "S5.4/p4"
+   ]
   },
   {
    "slug": "server-utilization-time",
@@ -9579,7 +10523,12 @@
    ],
    "tier": "practice",
    "cue": "Each start row has to be matched with the stop row that follows it for the same server.",
-   "trap": "Flooring each session or each server to whole days before adding loses the partial days; sum the seconds over all servers, then floor once."
+   "trap": "Flooring each session or each server to whole days before adding loses the partial days; sum the seconds over all servers, then floor once.",
+   "props": [
+    "S12.1/p1",
+    "S8.3/p6",
+    "S8.3/p2"
+   ]
   },
   {
    "slug": "find-top-scoring-students",
@@ -9591,7 +10540,13 @@
    ],
    "tier": "practice",
    "cue": "A student must have taken every course offered in their own major, each with grade A.",
-   "trap": "Checking only that the student's enrolments are all A accepts someone who skipped a course of the major; the count of A courses must equal the major's course count."
+   "trap": "Checking only that the student's enrolments are all A accepts someone who skipped a course of the major; the count of A courses must equal the major's course count.",
+   "props": [
+    "S6.3/p7",
+    "S6.3/p6",
+    "S3.1/p6",
+    "S2.3/p1"
+   ]
   },
   {
    "slug": "customer-purchasing-behavior-analysis",
@@ -9603,7 +10558,13 @@
    ],
    "tier": "practice",
    "cue": "Besides per-customer totals, each customer's most frequent category is asked, with the most recent purchase as tie-break.",
-   "trap": "Joining the per-category counts back before computing the customer totals multiplies them, and the tie-break needs each category's latest date."
+   "trap": "Joining the per-category counts back before computing the customer totals multiplies them, and the tie-break needs each category's latest date.",
+   "props": [
+    "S7.4/p8",
+    "S7.4/p5",
+    "S6.4/p1",
+    "S3.1/p5"
+   ]
   },
   {
    "slug": "find-candidates-for-data-scientist-position-ii",
@@ -9615,7 +10576,13 @@
    ],
    "tier": "practice",
    "cue": "A candidate qualifies for a project only if they hold every skill the project lists.",
-   "trap": "Joining on skill silently drops the missing skills, so a candidate with only some of them still gets a score unless the matched count equals the project's skill count."
+   "trap": "Joining on skill silently drops the missing skills, so a candidate with only some of them still gets a score unless the matched count equals the project's skill count.",
+   "props": [
+    "S6.3/p6",
+    "S6.3/p3",
+    "S11.3/p5",
+    "S3.1/p6"
+   ]
   },
   {
    "slug": "find-cities-in-each-state-ii",
@@ -9627,7 +10594,13 @@
    ],
    "tier": "practice",
    "cue": "Per state, the number of cities starting with the state's own first letter is both reported and required to be at least one.",
-   "trap": "Filtering to the matching cities in WHERE shortens the city list and the city count; the match has to be counted inside the group."
+   "trap": "Filtering to the matching cities in WHERE shortens the city list and the city count; the match has to be counted inside the group.",
+   "props": [
+    "S5.2/p3",
+    "S5.2/p2",
+    "S2.3/p3",
+    "S9.3/p1"
+   ]
   },
   {
    "slug": "longest-team-pass-streak",
@@ -9639,7 +10612,11 @@
    ],
    "tier": "practice",
    "cue": "The longest unbroken run of successful passes by each team is asked, and an interception ends a run.",
-   "trap": "The passes must be numbered in time order within each team, with the intercepted ones kept in that numbering so that they break the run."
+   "trap": "The passes must be numbered in time order within each team, with the intercepted ones kept in that numbering so that they break the run.",
+   "props": [
+    "S12.4/p5",
+    "S12.4/p4"
+   ]
   },
   {
    "slug": "find-category-recommendation-pairs",
@@ -9651,7 +10628,14 @@
    ],
    "tier": "practice",
    "cue": "Pairs of categories are counted by how many customers bought from both, each pair once in alphabetical order.",
-   "trap": "A customer with several products in a category is counted several times unless distinct customers are counted."
+   "trap": "A customer with several products in a category is counted several times unless distinct customers are counted.",
+   "props": [
+    "S4.3/p6",
+    "S4.3/p5",
+    "S3.1/p5",
+    "S2.2/p5",
+    "S2.2/p1"
+   ]
   },
   {
    "slug": "seasonal-sales-analysis",
@@ -9663,7 +10647,13 @@
    ],
    "tier": "practice",
    "cue": "One winning category is wanted per season, decided by quantity, then revenue, then name.",
-   "trap": "December belongs with January and February whatever the year, and both tie-breakers must follow the quantity in the ordering that picks each season's row."
+   "trap": "December belongs with January and February whatever the year, and both tie-breakers must follow the quantity in the ordering that picks each season's row.",
+   "props": [
+    "S7.4/p8",
+    "S7.4/p7",
+    "S5.1/p2",
+    "S2.1/p6"
+   ]
   },
   {
    "slug": "find-consistently-improving-employees",
@@ -9675,7 +10665,11 @@
    ],
    "tier": "practice",
    "cue": "Only each employee's three most recent reviews matter, and they must rise strictly.",
-   "trap": "Testing the rise over all reviews rejects someone whose earlier reviews dipped, and employees with fewer than three reviews must be excluded."
+   "trap": "Testing the rise over all reviews rejects someone whose earlier reviews dipped, and employees with fewer than three reviews must be excluded.",
+   "props": [
+    "S11.3/p2",
+    "S11.3/p4"
+   ]
   },
   {
    "slug": "find-overbooked-employees",
@@ -9687,7 +10681,14 @@
    ],
    "tier": "practice",
    "cue": "Hours are first totalled per employee per week, then the weeks over a threshold are counted per employee.",
-   "trap": "The 20-hour test applies to each week's total and the count of such weeks is a second step; bucketing by week number alone merges the same week number of different years, and adding the calendar year splits a week that crosses New Year, so each date is truncated to its Monday instead."
+   "trap": "The 20-hour test applies to each week's total and the count of such weeks is a second step; bucketing by week number alone merges the same week number of different years, and adding the calendar year splits a week that crosses New Year, so each date is truncated to its Monday instead.",
+   "props": [
+    "S7.1/p4",
+    "S7.1/p3",
+    "S8.2/p6",
+    "S8.2/p5",
+    "S2.3/p1"
+   ]
   },
   {
    "slug": "find-stores-with-inventory-imbalance",
@@ -9700,7 +10701,13 @@
    ],
    "tier": "practice",
    "cue": "The stock of each store's most expensive product is compared with the stock of its cheapest one.",
-   "trap": "MAX(price) gives the price, not the product or its quantity, and the ratio of two integers must not be truncated before rounding."
+   "trap": "MAX(price) gives the price, not the product or its quantity, and the ratio of two integers must not be truncated before rounding.",
+   "props": [
+    "S7.4/p4",
+    "S7.4/p2",
+    "S7.1/p1",
+    "S5.4/p4"
+   ]
   },
   {
    "slug": "find-books-with-polarized-opinions",
@@ -9712,7 +10719,13 @@
    ],
    "tier": "practice",
    "cue": "The share of a book's sessions with an extreme rating is reported and thresholded, and the book needs at least one high and one low rating.",
-   "trap": "Filtering to extreme ratings in WHERE makes the share 1 and shrinks the session count; the flag must be averaged over all sessions."
+   "trap": "Filtering to extreme ratings in WHERE makes the share 1 and shrinks the session count; the flag must be averaged over all sessions.",
+   "props": [
+    "S5.3/p4",
+    "S5.3/p1",
+    "S6.5/p6",
+    "S2.3/p3"
+   ]
   },
   {
    "slug": "find-users-with-persistent-behavior-patterns",
@@ -9724,7 +10737,13 @@
    ],
    "tier": "practice",
    "cue": "The longest run of consecutive days with the same single action is asked per user.",
-   "trap": "Days with more than one action break a run and must be removed first, and ties between a user's runs follow a stated order."
+   "trap": "Days with more than one action break a run and must be removed first, and ties between a user's runs follow a stated order.",
+   "props": [
+    "S12.4/p6",
+    "S12.4/p4",
+    "S12.4/p2",
+    "S11.3/p5"
+   ]
   },
   {
    "slug": "game-play-analysis-iv",
@@ -9737,7 +10756,16 @@
    ],
    "tier": "practice",
    "cue": "The fraction of all players who logged in again on the day right after their own first login day.",
-   "trap": "Counting any two consecutive login days (not anchored on the first login) or dividing by something other than the number of distinct players gives the wrong fraction."
+   "trap": "Counting any two consecutive login days (not anchored on the first login) or dividing by something other than the number of distinct players gives the wrong fraction.",
+   "props": [
+    "S8.1/p6",
+    "S8.1/p2",
+    "S8.1/p4",
+    "S7.3/p2",
+    "S4.2/p4",
+    "S5.4/p3",
+    "S2.0/p8"
+   ]
   },
   {
    "slug": "game-play-analysis-v",
@@ -9750,7 +10778,14 @@
    ],
    "tier": "practice",
    "cue": "For each first-login date, how many players started on it and what share of them came back the very next day.",
-   "trap": "An inner join to next-day activity drops the players who did not return, so installs are undercounted and dates with 0.00 retention disappear."
+   "trap": "An inner join to next-day activity drops the players who did not return, so installs are undercounted and dates with 0.00 retention disappear.",
+   "props": [
+    "S8.1/p1",
+    "S8.1/p2",
+    "S7.3/p2",
+    "S4.2/p1",
+    "S3.2/p2"
+   ]
   },
   {
    "slug": "user-purchase-platform",
@@ -9763,7 +10798,15 @@
    ],
    "tier": "practice",
    "cue": "Every date must show all three categories, including 'both' with zeros when nobody qualifies, and 'both' is not a value stored in the data.",
-   "trap": "Grouping the labelled user-days directly produces no row for a (date, category) combination nobody falls in, and its totals come out NULL instead of 0 if the keys are added without defaults."
+   "trap": "Grouping the labelled user-days directly produces no row for a (date, category) combination nobody falls in, and its totals come out NULL instead of 0 if the keys are added without defaults.",
+   "props": [
+    "S6.1/p3",
+    "S6.1/p2",
+    "S6.1/p6",
+    "S3.5/p8",
+    "S3.5/p4",
+    "S10.5/p7"
+   ]
   },
   {
    "slug": "total-sales-amount-by-year",
@@ -9776,7 +10819,14 @@
    ],
    "tier": "practice",
    "cue": "One sales period can span several calendar years and the amount must be reported separately for each year it touches.",
-   "trap": "Both period ends are inclusive, so the day count inside each year needs + 1, and the period must be cut at the year's first and last day rather than counted whole."
+   "trap": "Both period ends are inclusive, so the day count inside each year needs + 1, and the period must be cut at the year's first and last day rather than counted whole.",
+   "props": [
+    "S6.2/p3",
+    "S6.2/p2",
+    "S15.1/p4",
+    "S8.3/p1",
+    "S8.2/p3"
+   ]
   },
   {
    "slug": "league-statistics",
@@ -9789,7 +10839,12 @@
    ],
    "tier": "practice",
    "cue": "Each match row names two teams, home and away, and every statistic is asked per team whichever side it played on.",
-   "trap": "Aggregating only the home side halves each team's matches, and goals for and against must swap when the team is the away side."
+   "trap": "Aggregating only the home side halves each team's matches, and goals for and against must swap when the team is the away side.",
+   "props": [
+    "S10.2/p4",
+    "S10.2/p2",
+    "S10.5/p5"
+   ]
   },
   {
    "slug": "first-and-last-call-on-the-same-day",
@@ -9802,7 +10857,13 @@
    ],
    "tier": "practice",
    "cue": "For each user and day, the person on the earliest call and the person on the latest call must be compared, whichever side of the call the user was on.",
-   "trap": "Looking only at calls the user placed, not received, picks the wrong first or last call; a day with a single call counts as a match and a user matching on several days must be listed once."
+   "trap": "Looking only at calls the user placed, not received, picks the wrong first or last call; a day with a single call counts as a match and a user matching on several days must be listed once.",
+   "props": [
+    "S7.4/p4",
+    "S7.4/p2",
+    "S10.2/p3",
+    "S8.2/p4"
+   ]
   },
   {
    "slug": "popularity-percentage",
@@ -9815,7 +10876,15 @@
    ],
    "tier": "practice",
    "cue": "A friendship is stored once as a pair but each user's friend count must include friendships recorded on either side.",
-   "trap": "Counting only the first column undercounts friends and omits users who appear only in the second column, and the divisor is the number of distinct users across both columns, not the number of rows."
+   "trap": "Counting only the first column undercounts friends and omits users who appear only in the second column, and the divisor is the number of distinct users across both columns, not the number of rows.",
+   "props": [
+    "S10.2/p3",
+    "S10.2/p2",
+    "S5.4/p3",
+    "S2.2/p1",
+    "S7.1/p2",
+    "S10.5/p3"
+   ]
   },
   {
    "slug": "top-three-wineries",
@@ -9828,7 +10897,16 @@
    ],
    "tier": "practice",
    "cue": "The first, second and third wineries of each country by total points are wanted, with the name as tie-break, laid out side by side in one row per country.",
-   "trap": "Points must be summed per winery before ranking (a winery has several rows), and a country with fewer than three wineries must print the stated placeholder text, not NULL."
+   "trap": "Points must be summed per winery before ranking (a winery has several rows), and a country with fewer than three wineries must print the stated placeholder text, not NULL.",
+   "props": [
+    "S11.3/p7",
+    "S11.3/p5",
+    "S11.3/p6",
+    "S10.4/p3",
+    "S2.1/p6",
+    "S9.3/p3",
+    "S7.1/p4"
+   ]
   },
   {
    "slug": "friends-with-no-mutual-friends",
@@ -9841,7 +10919,11 @@
    ],
    "tier": "practice",
    "cue": "A friend pair is kept only when no third user is a friend of both of them.",
-   "trap": "Each friendship is stored once in one direction, so looking for the common friend only in the stored direction misses most of them and keeps pairs that do share a friend."
+   "trap": "Each friendship is stored once in one direction, so looking for the common friend only in the stored direction misses most of them and keeps pairs that do share a friend.",
+   "props": [
+    "S3.3/p2",
+    "S10.2/p3"
+   ]
   },
   {
    "slug": "employee-task-duration-and-concurrent-tasks",
@@ -9854,7 +10936,13 @@
    ],
    "tier": "practice",
    "cue": "Tasks of one employee can overlap in time, and the time worked must count overlapped time once.",
-   "trap": "Adding the raw durations double-counts the overlap, and a task can overlap an earlier task that is not its immediate predecessor, so compare with the running latest end."
+   "trap": "Adding the raw durations double-counts the overlap, and a task can overlap an earlier task that is not its immediate predecessor, so compare with the running latest end.",
+   "props": [
+    "S15.4/p4",
+    "S15.4/p5",
+    "S12.2/p3",
+    "S8.3/p2"
+   ]
   },
   {
    "slug": "calculate-parking-fees-and-duration",
@@ -9867,7 +10955,15 @@
    ],
    "tier": "practice",
    "cue": "For each car, the lot where it spent the most total time is asked alongside the car's own totals.",
-   "trap": "The hourly fee is total fee over total hours, not the mean of per-visit rates, and time per lot is summed over visits before the maximum is taken."
+   "trap": "The hourly fee is total fee over total hours, not the mean of per-visit rates, and time per lot is summed over visits before the maximum is taken.",
+   "props": [
+    "S7.4/p5",
+    "S7.4/p8",
+    "S7.1/p4",
+    "S6.4/p3",
+    "S5.4/p7",
+    "S8.3/p2"
+   ]
   },
   {
    "slug": "find-top-scoring-students-ii",
@@ -9880,7 +10976,14 @@
    ],
    "tier": "practice",
    "cue": "All mandatory courses of the major must be covered with an A, plus at least two electives, plus a GPA over every course taken.",
-   "trap": "The GPA average runs over all of a student's courses, so it cannot be computed after the join has been restricted to courses of the major."
+   "trap": "The GPA average runs over all of a student's courses, so it cannot be computed after the join has been restricted to courses of the major.",
+   "props": [
+    "S6.3/p6",
+    "S6.3/p3",
+    "S5.2/p3",
+    "S2.3/p3",
+    "S6.4/p4"
+   ]
   },
   {
    "slug": "find-overlapping-shifts-ii",
@@ -9893,7 +10996,16 @@
    ],
    "tier": "practice",
    "cue": "For each employee, the largest number of shifts running at the same moment and the total time shared between shifts are asked.",
-   "trap": "An employee with a single shift must still appear with 1 and 0, and the time a pair shares runs from the later start to the earlier end."
+   "trap": "An employee with a single shift must still appear with 1 and 0, and the time a pair shares runs from the later start to the earlier end.",
+   "props": [
+    "S6.2/p3",
+    "S6.2/p6",
+    "S6.2/p2",
+    "S4.3/p2",
+    "S3.2/p2",
+    "S8.3/p2",
+    "S12.2/p7"
+   ]
   },
   {
    "slug": "first-letter-capitalization",
@@ -9901,7 +11013,11 @@
    "requires": [],
    "tier": "practice",
    "cue": "A change of letter case must be applied to every word of a sentence, however many words it has.",
-   "trap": "Recasing only the first character of the whole text (upper first letter, lower rest) leaves the later words uncapitalised; every word has to be recased, with the spaces left as they are."
+   "trap": "Recasing only the first character of the whole text (upper first letter, lower rest) leaves the later words uncapitalised; every word has to be recased, with the spaces left as they are.",
+   "props": [
+    "S9.3/p8",
+    "S9.3/p5"
+   ]
   },
   {
    "slug": "find-circular-gift-exchange-chains",
@@ -9913,7 +11029,11 @@
    ],
    "tier": "practice",
    "cue": "Gifts form loops (A gives to B, B to C, C back to A) of unknown length that must be followed until they close.",
-   "trap": "The walk must stop when it returns to its start or it never ends, and each loop is found once per member, so it has to be collapsed to one row."
+   "trap": "The walk must stop when it returns to its start or it never ends, and each loop is found once per member, so it has to be collapsed to one row.",
+   "props": [
+    "S4.4/p5",
+    "S4.4/p7"
+   ]
   },
   {
    "slug": "find-covid-recovery-patients",
@@ -9926,7 +11046,14 @@
    ],
    "tier": "practice",
    "cue": "The wait is measured from each patient's first positive test to the first negative test after it.",
-   "trap": "The earliest negative overall may precede the positive; only negatives dated after the first positive count."
+   "trap": "The earliest negative overall may precede the positive; only negatives dated after the first positive count.",
+   "props": [
+    "S8.1/p2",
+    "S8.1/p6",
+    "S7.3/p3",
+    "S6.2/p4",
+    "S8.3/p1"
+   ]
   },
   {
    "slug": "find-loyal-customers",
@@ -9939,7 +11066,14 @@
    ],
    "tier": "practice",
    "cue": "A customer must pass several tests at once, each over a different subset of their transactions: number of purchases, share of refunds, days between first and last.",
-   "trap": "Filtering to purchases in WHERE removes the refunds needed for the rate and can shorten the active span."
+   "trap": "Filtering to purchases in WHERE removes the refunds needed for the rate and can shorten the active span.",
+   "props": [
+    "S5.2/p3",
+    "S5.2/p2",
+    "S2.3/p3",
+    "S5.3/p4",
+    "S8.3/p1"
+   ]
   },
   {
    "slug": "find-zombie-sessions",
@@ -9952,7 +11086,14 @@
    ],
    "tier": "practice",
    "cue": "A session is judged by counts of several event types at once: enough scrolls, few clicks per scroll, no purchase.",
-   "trap": "The thresholds are strict (a ratio of exactly 0.20 fails, and so does exactly 30 minutes), and filtering event types in WHERE shortens the session's duration."
+   "trap": "The thresholds are strict (a ratio of exactly 0.20 fails, and so does exactly 30 minutes), and filtering event types in WHERE shortens the session's duration.",
+   "props": [
+    "S5.2/p3",
+    "S5.2/p2",
+    "S2.3/p3",
+    "S6.5/p2",
+    "S8.3/p5"
+   ]
   },
   {
    "slug": "find-golden-hour-customers",
@@ -9965,7 +11106,12 @@
    ],
    "tier": "practice",
    "cue": "The share of a customer's orders placed in peak hours and the share that were rated are both thresholded.",
-   "trap": "The average rating covers rated orders only (NULL is not 0), while the rated share divides by all orders."
+   "trap": "The average rating covers rated orders only (NULL is not 0), while the rated share divides by all orders.",
+   "props": [
+    "S5.3/p1",
+    "S5.3/p3",
+    "S2.2/p7"
+   ]
   },
   {
    "slug": "find-churn-risk-customers",
@@ -9978,7 +11124,12 @@
    ],
    "tier": "practice",
    "cue": "The plan and amount on each user's latest event are compared with the largest amount they ever paid.",
-   "trap": "MIN(amount) or MAX(plan) in the grouped query is not the latest event's value, and a bare plan column is rejected; the row at the last date must be fetched."
+   "trap": "MIN(amount) or MAX(plan) in the grouped query is not the latest event's value, and a bare plan column is rejected; the row at the last date must be fetched.",
+   "props": [
+    "S7.4/p4",
+    "S7.4/p2",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "countries-you-can-safely-invest-in",
@@ -9992,7 +11143,14 @@
    ],
    "tier": "practice",
    "cue": "A call has a caller and a callee, and it counts toward the average of the country of each of them.",
-   "trap": "Attributing a call only to the caller's country leaves out the callee side and shifts the country averages."
+   "trap": "Attributing a call only to the caller's country leaves out the callee side and shifts the country averages.",
+   "props": [
+    "S10.2/p3",
+    "S10.2/p2",
+    "S7.1/p7",
+    "S9.3/p1",
+    "S10.5/p5"
+   ]
   },
   {
    "slug": "dynamic-unpivoting-of-a-table",
@@ -10006,7 +11164,13 @@
    ],
    "tier": "practice",
    "cue": "Each store column must become rows, but the column names are unknown in advance and change between test cases.",
-   "trap": "The generated statement is cut off at the default length limit of the string aggregate when there are many stores, and cells with no price must not produce a row."
+   "trap": "The generated statement is cut off at the default length limit of the string aggregate when there are many stores, and cells with no price must not produce a row.",
+   "props": [
+    "S10.6/p6",
+    "S10.6/p5",
+    "S10.6/p3",
+    "S10.1/p3"
+   ]
   },
   {
    "slug": "first-letter-capitalization-ii",
@@ -10018,7 +11182,16 @@
    ],
    "tier": "practice",
    "cue": "Each word, and each hyphen-separated part of a word, is recased by rules that depend on its first character.",
-   "trap": "Words starting with a non-letter stay unchanged, and the parts of a hyphenated word are capitalised separately; recasing the whole text in one call gets these rules wrong (it also recases words that must stay as they are, and where it starts a word is not where the statement does), so each word is treated on its own and the words are put back in their original order."
+   "trap": "Words starting with a non-letter stay unchanged, and the parts of a hyphenated word are capitalised separately; recasing the whole text in one call gets these rules wrong (it also recases words that must stay as they are, and where it starts a word is not where the statement does), so each word is treated on its own and the words are put back in their original order.",
+   "props": [
+    "S9.5/p5",
+    "S9.5/p2",
+    "S9.5/p3",
+    "S9.3/p4",
+    "S9.3/p5",
+    "S10.3/p2",
+    "S5.1/p4"
+   ]
   },
   {
    "slug": "find-students-with-study-spiral-pattern",
@@ -10032,7 +11205,12 @@
    ],
    "tier": "practice",
    "cue": "Sessions in date order must have no gap over two days, and the subject must repeat in a fixed rotation.",
-   "trap": "Counting distinct subjects alone does not show that the order repeats, and one long gap anywhere disqualifies the student."
+   "trap": "Counting distinct subjects alone does not show that the order repeats, and one long gap anywhere disqualifies the student.",
+   "props": [
+    "S12.1/p1",
+    "S12.1/p3",
+    "S8.3/p1"
+   ]
   },
   {
    "slug": "game-play-analysis-ii",
@@ -10040,7 +11218,11 @@
    "requires": [],
    "tier": "cold",
    "cue": "A non-date column (the device) is asked from the row of each player's earliest login.",
-   "trap": "Selecting the device next to MIN(event_date) in one GROUP BY is rejected (the device is neither grouped nor aggregated), and MIN(device_id) is the smallest device id, not the first login's device."
+   "trap": "Selecting the device next to MIN(event_date) in one GROUP BY is rejected (the device is neither grouped nor aggregated), and MIN(device_id) is the smallest device id, not the first login's device.",
+   "props": [
+    "S7.4/p4",
+    "S7.4/p2"
+   ]
   },
   {
    "slug": "game-play-analysis-iii",
@@ -10048,7 +11230,10 @@
    "requires": [],
    "tier": "cold",
    "cue": "For each player and date, the total games played by that player up to and including that date.",
-   "trap": "Accumulating without restarting per player carries one player's total into the next."
+   "trap": "Accumulating without restarting per player carries one player's total into the next.",
+   "props": [
+    "S12.2/p4"
+   ]
   },
   {
    "slug": "find-median-given-frequency-of-numbers",
@@ -10059,7 +11244,12 @@
    ],
    "tier": "cold",
    "cue": "The middle value of a list that is stored compressed as (value, how many times it occurs).",
-   "trap": "Picking a single value where the cumulative count first passes half misses the case where the two middle positions fall on different values and must be averaged."
+   "trap": "Picking a single value where the cumulative count first passes half misses the case where the two middle positions fall on different values and must be averaged.",
+   "props": [
+    "S15.5/p6",
+    "S15.5/p5",
+    "S12.2/p4"
+   ]
   },
   {
    "slug": "get-highest-answer-rate-question",
@@ -10070,7 +11260,13 @@
    ],
    "tier": "cold",
    "cue": "The single question with the highest answered-to-shown ratio, the smallest id winning a tie.",
-   "trap": "Sorting by the ratio alone returns an arbitrary question among those tied for the top rate, and a ratio of two integer counts is cut to 0 or 1, which ties almost every question."
+   "trap": "Sorting by the ratio alone returns an arbitrary question among those tied for the top rate, and a ratio of two integer counts is cut to 0 or 1, which ties almost every question.",
+   "props": [
+    "S2.4/p4",
+    "S2.4/p3",
+    "S5.2/p2",
+    "S5.4/p4"
+   ]
   },
   {
    "slug": "count-student-number-in-departments",
@@ -10080,7 +11276,11 @@
    ],
    "tier": "cold",
    "cue": "Every department must appear with its student count, even those with no students.",
-   "trap": "Counting rows after the outer join counts the NULL-padded row, so an empty department shows 1 instead of 0."
+   "trap": "Counting rows after the outer join counts the NULL-padded row, so an empty department shows 1 instead of 0.",
+   "props": [
+    "S3.2/p4",
+    "S2.2/p4"
+   ]
   },
   {
    "slug": "friend-requests-i-overall-acceptance-rate",
@@ -10092,7 +11292,18 @@
    ],
    "tier": "cold",
    "cue": "A rate whose numerator and denominator come from two different tables, each counted as unique (sender, receiver) pairs, and which must be 0.00 when there are no requests.",
-   "trap": "Counting rows instead of distinct pairs overcounts repeated requests and acceptances; two integer counts divide to a whole number unless one is made numeric, and with no requests the divisor is 0, which raises a division-by-zero error unless it is guarded (0.00 is expected)."
+   "trap": "Counting rows instead of distinct pairs overcounts repeated requests and acceptances; two integer counts divide to a whole number unless one is made numeric, and with no requests the divisor is 0, which raises a division-by-zero error unless it is guarded (0.00 is expected).",
+   "props": [
+    "S5.4/p3",
+    "S5.4/p5",
+    "S5.4/p4",
+    "S2.2/p2",
+    "S2.2/p5",
+    "S7.1/p7",
+    "S7.1/p2",
+    "S2.0/p8",
+    "S2.0/p5"
+   ]
   },
   {
    "slug": "shortest-distance-in-a-plane",
@@ -10103,14 +11314,23 @@
    ],
    "tier": "cold",
    "cue": "A minimum taken over every pair of different rows of one table whose key is two columns.",
-   "trap": "Pairing a point with itself gives distance 0, and excluding self-pairs by requiring both coordinates to differ throws away pairs that share one coordinate; the square root is double precision, which ROUND(x, 2) rejects until it is cast to numeric."
+   "trap": "Pairing a point with itself gives distance 0, and excluding self-pairs by requiring both coordinates to differ throws away pairs that share one coordinate; the square root is double precision, which ROUND(x, 2) rejects until it is cast to numeric.",
+   "props": [
+    "S4.3/p7",
+    "S4.3/p1",
+    "S2.0/p1",
+    "S3.5/p3"
+   ]
   },
   {
    "slug": "product-sales-analysis-ii",
    "primary": "S2.1",
    "requires": [],
    "tier": "cold",
-   "cue": "One total per product id is asked."
+   "cue": "One total per product id is asked.",
+   "props": [
+    "S2.1/p2"
+   ]
   },
   {
    "slug": "project-employees-ii",
@@ -10120,7 +11340,12 @@
    ],
    "tier": "cold",
    "cue": "All the projects that have the most employees, with no guarantee the top is unique.",
-   "trap": "Sorting by the count and keeping one row returns a single project when several tie for the most."
+   "trap": "Sorting by the count and keeping one row returns a single project when several tie for the most.",
+   "props": [
+    "S2.4/p6",
+    "S2.4/p4",
+    "S2.4/p5"
+   ]
   },
   {
    "slug": "project-employees-iii",
@@ -10130,7 +11355,11 @@
    ],
    "tier": "cold",
    "cue": "The employees themselves with the greatest experience within each project, all of them when tied, the experience living in another table.",
-   "trap": "Keeping one row per project (a unique numbering or a one-row cut) drops employees tied for the most experience."
+   "trap": "Keeping one row per project (a unique numbering or a one-row cut) drops employees tied for the most experience.",
+   "props": [
+    "S7.4/p3",
+    "S7.4/p2"
+   ]
   },
   {
    "slug": "sales-analysis-ii",
@@ -10140,7 +11369,11 @@
    ],
    "tier": "cold",
    "cue": "Buyers who bought one named product but never another, judged over all of a buyer's sale rows.",
-   "trap": "A row filter 'is S8 and is not iPhone' looks at one sale at a time, so a buyer of both is still returned."
+   "trap": "A row filter 'is S8 and is not iPhone' looks at one sale at a time, so a buyer of both is still returned.",
+   "props": [
+    "S6.5/p6",
+    "S6.5/p1"
+   ]
   },
   {
    "slug": "unpopular-books",
@@ -10151,7 +11384,12 @@
    ],
    "tier": "cold",
    "cue": "Books with fewer than ten copies sold in a period, which includes books with no sales at all in that period.",
-   "trap": "Filtering the order date after the join removes the books with no orders in the last year, and a sum over no orders is NULL, which fails the '< 10' test."
+   "trap": "Filtering the order date after the join removes the books with no orders in the last year, and a sum over no orders is NULL, which fails the '< 10' test.",
+   "props": [
+    "S3.2/p3",
+    "S3.2/p5",
+    "S2.3/p5"
+   ]
   },
   {
    "slug": "new-users-daily-count",
@@ -10162,7 +11400,13 @@
    ],
    "tier": "cold",
    "cue": "Users are counted per date by the first time each one ever logged in, and only recent dates are reported.",
-   "trap": "Restricting to the last 90 days before finding each user's first login makes long-standing users look new on their first recent login."
+   "trap": "Restricting to the last 90 days before finding each user's first login makes long-standing users look new on their first recent login.",
+   "props": [
+    "S8.1/p5",
+    "S8.1/p1",
+    "S7.3/p4",
+    "S8.2/p8"
+   ]
   },
   {
    "slug": "highest-grade-for-each-student",
@@ -10170,7 +11414,11 @@
    "requires": [],
    "tier": "cold",
    "cue": "Exactly one row per student, the highest grade, with the smallest course id winning a tie.",
-   "trap": "Matching each student's maximum grade (or a rank that keeps ties) returns two courses when the top grade is shared."
+   "trap": "Matching each student's maximum grade (or a rank that keeps ties) returns two courses when the top grade is shared.",
+   "props": [
+    "S7.4/p8",
+    "S7.4/p3"
+   ]
   },
   {
    "slug": "reported-posts",
@@ -10178,7 +11426,11 @@
    "requires": [],
    "tier": "cold",
    "cue": "The number of posts, not report actions, per reason, where one post can be reported several times and rows may repeat.",
-   "trap": "Counting rows counts a post once per report action, so a post reported twice for the same reason is counted twice."
+   "trap": "Counting rows counts a post once per report action, so a post reported twice for the same reason is counted twice.",
+   "props": [
+    "S2.2/p5",
+    "S2.2/p1"
+   ]
   },
   {
    "slug": "reported-posts-ii",
@@ -10191,7 +11443,13 @@
    ],
    "tier": "cold",
    "cue": "The answer is an average of per-day percentages, so a daily figure has to exist before it can be averaged.",
-   "trap": "Dividing all removed posts by all spam-reported posts gives one overall ratio instead of the mean of the daily ratios, and duplicate report rows inflate the counts unless distinct posts are counted."
+   "trap": "Dividing all removed posts by all spam-reported posts gives one overall ratio instead of the mean of the daily ratios, and duplicate report rows inflate the counts unless distinct posts are counted.",
+   "props": [
+    "S7.1/p4",
+    "S7.1/p5",
+    "S2.2/p5",
+    "S5.4/p7"
+   ]
   },
   {
    "slug": "user-activity-for-the-past-30-days-ii",
@@ -10203,7 +11461,17 @@
    ],
    "tier": "cold",
    "cue": "An average 'per user' is asked from a log with many rows per session, so neither the top nor the bottom of the fraction is the row count.",
-   "trap": "Counting rows instead of distinct sessions and distinct users gives the wrong fraction; two integer counts divide to a whole number unless one is made numeric, and with no activity in the window the divisor is 0, which raises a division-by-zero error unless it is guarded (0 is expected)."
+   "trap": "Counting rows instead of distinct sessions and distinct users gives the wrong fraction; two integer counts divide to a whole number unless one is made numeric, and with no activity in the window the divisor is 0, which raises a division-by-zero error unless it is guarded (0 is expected).",
+   "props": [
+    "S5.4/p3",
+    "S5.4/p5",
+    "S5.4/p4",
+    "S2.2/p5",
+    "S2.2/p1",
+    "S8.2/p3",
+    "S2.0/p8",
+    "S2.0/p5"
+   ]
   },
   {
    "slug": "article-views-ii",
@@ -10214,7 +11482,13 @@
    ],
    "tier": "cold",
    "cue": "'More than one article on the same date' in a table that may hold the same view row twice.",
-   "trap": "Counting rows treats two identical views of one article as two articles, and a viewer who qualifies on two dates is printed twice unless the output is de-duplicated."
+   "trap": "Counting rows treats two identical views of one article as two articles, and a viewer who qualifies on two dates is printed twice unless the output is de-duplicated.",
+   "props": [
+    "S2.2/p5",
+    "S2.2/p1",
+    "S2.3/p4",
+    "S1.3/p3"
+   ]
   },
   {
    "slug": "market-analysis-i",
@@ -10225,7 +11499,12 @@
    ],
    "tier": "cold",
    "cue": "Every user must appear with a count for one year, including users whose count is 0.",
-   "trap": "Putting the 2019 test in WHERE removes users with no 2019 orders, and counting rows instead of an order column reports 1 for them."
+   "trap": "Putting the 2019 test in WHERE removes users with no 2019 orders, and counting rows instead of an order column reports 1 for them.",
+   "props": [
+    "S3.2/p3",
+    "S3.2/p4",
+    "S2.1/p4"
+   ]
   },
   {
    "slug": "market-analysis-ii",
@@ -10237,7 +11516,14 @@
    ],
    "tier": "cold",
    "cue": "The question is about the second item each seller sold when their sales are put in date order.",
-   "trap": "Users with fewer than two sales vanish under an inner join when they must be reported as 'no'."
+   "trap": "Users with fewer than two sales vanish under an inner join when they must be reported as 'no'.",
+   "props": [
+    "S11.3/p6",
+    "S11.3/p1",
+    "S3.2/p2",
+    "S3.2/p3",
+    "S3.1/p6"
+   ]
   },
   {
    "slug": "immediate-food-delivery-i",
@@ -10247,7 +11533,12 @@
    ],
    "tier": "cold",
    "cue": "The percentage of all rows in the table for which a yes/no condition on two of its columns holds.",
-   "trap": "Leaving the non-immediate rows out of the average (no zero for them) makes the result 100."
+   "trap": "Leaving the non-immediate rows out of the average (no zero for them) makes the result 100.",
+   "props": [
+    "S5.3/p2",
+    "S5.3/p1",
+    "S2.0/p6"
+   ]
   },
   {
    "slug": "tournament-winners",
@@ -10260,7 +11551,13 @@
    ],
    "tier": "cold",
    "cue": "One winner per group by total points, with the lowest player id winning a tie.",
-   "trap": "Summing only the first-player column misses points scored as second player, and ignoring the stated tie-break returns two winners or the wrong one."
+   "trap": "Summing only the first-player column misses points scored as second player, and ignoring the stated tie-break returns two winners or the wrong one.",
+   "props": [
+    "S7.4/p8",
+    "S7.4/p7",
+    "S10.2/p4",
+    "S10.5/p5"
+   ]
   },
   {
    "slug": "team-scores-in-football-tournament",
@@ -10273,7 +11570,14 @@
    ],
    "tier": "cold",
    "cue": "Each match row names a host and a guest, and every team's points must be totalled whichever side it played on.",
-   "trap": "Scoring only the host side undercounts, and teams that played no match must still appear with 0 points."
+   "trap": "Scoring only the host side undercounts, and teams that played no match must still appear with 0 points.",
+   "props": [
+    "S10.2/p4",
+    "S10.2/p2",
+    "S3.2/p5",
+    "S3.2/p2",
+    "S10.5/p5"
+   ]
   },
   {
    "slug": "number-of-comments-per-post",
@@ -10285,7 +11589,13 @@
    ],
    "tier": "cold",
    "cue": "Every post must be listed with its number of comments, including posts with none, and posts and comments are rows of the same table.",
-   "trap": "Duplicate post and comment rows inflate the count unless distinct comments are counted, and posts with no comments disappear under an inner join."
+   "trap": "Duplicate post and comment rows inflate the count unless distinct comments are counted, and posts with no comments disappear under an inner join.",
+   "props": [
+    "S3.2/p2",
+    "S4.1/p4",
+    "S2.2/p1",
+    "S2.2/p4"
+   ]
   },
   {
    "slug": "page-recommendations",
@@ -10299,7 +11609,14 @@
    ],
    "tier": "cold",
    "cue": "A friendship is stored once as (user1, user2) and user 1's friends can sit in either column.",
-   "trap": "Reading only one column misses friends recorded on the other side; pages the user already likes must be removed and a page liked by two friends listed once."
+   "trap": "Reading only one column misses friends recorded on the other side; pages the user already likes must be removed and a page liked by two friends listed once.",
+   "props": [
+    "S10.2/p2",
+    "S10.2/p3",
+    "S1.3/p3",
+    "S3.4/p4",
+    "S10.5/p3"
+   ]
   },
   {
    "slug": "find-the-start-and-end-number-of-continuous-ranges",
@@ -10310,7 +11627,12 @@
    ],
    "tier": "cold",
    "cue": "A column of ids with holes, and the start and end of each unbroken run of consecutive ids is asked.",
-   "trap": "Finding rows whose predecessor is missing gives the starts but does not pair each start with its own end."
+   "trap": "Finding rows whose predecessor is missing gives the starts but does not pair each start with its own end.",
+   "props": [
+    "S12.4/p3",
+    "S12.4/p4",
+    "S12.4/p2"
+   ]
   },
   {
    "slug": "weather-type-in-each-country",
@@ -10322,7 +11644,11 @@
    ],
    "tier": "cold",
    "cue": "A three-way label (Cold, Hot, otherwise Warm) is assigned from thresholds on each country's average for one month.",
-   "trap": "The thresholds are inclusive at 15 and 25, and the month filter must apply before averaging so other months do not leak into the average."
+   "trap": "The thresholds are inclusive at 15 and 25, and the month filter must apply before averaging so other months do not leak into the average.",
+   "props": [
+    "S5.1/p7",
+    "S2.1/p2"
+   ]
   },
   {
    "slug": "find-the-team-size",
@@ -10330,7 +11656,11 @@
    "requires": [],
    "tier": "cold",
    "cue": "The output keeps one row per employee but shows a number that belongs to the employee's whole team.",
-   "trap": "Grouping by team collapses the employees into one row per team."
+   "trap": "Grouping by team collapses the employees into one row per team.",
+   "props": [
+    "S7.5/p2",
+    "S7.5/p1"
+   ]
   },
   {
    "slug": "running-total-for-different-genders",
@@ -10340,7 +11670,10 @@
    ],
    "tier": "cold",
    "cue": "The total for each day is the sum of that gender's scores on all days up to and including it.",
-   "trap": "Accumulating over all rows by day without restarting per gender mixes the two teams' totals."
+   "trap": "Accumulating over all rows by day without restarting per gender mixes the two teams' totals.",
+   "props": [
+    "S12.2/p4"
+   ]
   },
   {
    "slug": "ads-performance",
@@ -10351,7 +11684,12 @@
    ],
    "tier": "cold",
    "cue": "A rate whose base is clicks plus views only, while the table also holds rows of a third kind that count for neither.",
-   "trap": "An ad with no clicks or views makes the divisor 0, which raises a division-by-zero error unless it is guarded (0.00 is expected); dividing by all rows counts the ignored ones in the base, and two integer counts divide to a whole number unless one is made numeric."
+   "trap": "An ad with no clicks or views makes the divisor 0, which raises a division-by-zero error unless it is guarded (0.00 is expected); dividing by all rows counts the ignored ones in the base, and two integer counts divide to a whole number unless one is made numeric.",
+   "props": [
+    "S5.4/p5",
+    "S5.4/p4",
+    "S5.2/p2"
+   ]
   },
   {
    "slug": "number-of-transactions-per-visit",
@@ -10362,14 +11700,25 @@
    ],
    "tier": "cold",
    "cue": "The output must list every transaction count from 0 up to the largest observed, including counts that no visit had.",
-   "trap": "Grouping the per-visit counts skips the values no visit has, and visits with no transactions must be counted as 0, not dropped or counted as 1."
+   "trap": "Grouping the per-visit counts skips the values no visit has, and visits with no transactions must be counted as 0, not dropped or counted as 1.",
+   "props": [
+    "S15.1/p5",
+    "S15.1/p4",
+    "S15.1/p6",
+    "S3.2/p4",
+    "S6.4/p5"
+   ]
   },
   {
    "slug": "students-with-invalid-departments",
    "primary": "S3.3",
    "requires": [],
    "tier": "cold",
-   "cue": "Students whose department id has no row in the departments table."
+   "cue": "Students whose department id has no row in the departments table.",
+   "props": [
+    "S3.3/p1",
+    "S3.3/p3"
+   ]
   },
   {
    "slug": "activity-participants",
@@ -10380,7 +11729,11 @@
    ],
    "tier": "cold",
    "cue": "Activities whose participant count is neither the largest nor the smallest among all activities.",
-   "trap": "Cutting off the top and bottom row by sorted position removes only one of several activities tied at the maximum or minimum."
+   "trap": "Cutting off the top and bottom row by sorted position removes only one of several activities tied at the maximum or minimum.",
+   "props": [
+    "S2.4/p7",
+    "S7.1/p4"
+   ]
   },
   {
    "slug": "number-of-trusted-contacts-of-a-customer",
@@ -10392,7 +11745,17 @@
    ],
    "tier": "cold",
    "cue": "Each invoice row must carry two counts about its customer's contacts, and a customer has many invoices and many contacts.",
-   "trap": "Customers with no contacts vanish under an inner join or show 1 when rows are counted, and a trusted contact is matched by email, not by name."
+   "trap": "Customers with no contacts vanish under an inner join or show 1 when rows are counted, and a trusted contact is matched by email, not by name.",
+   "props": [
+    "S6.4/p5",
+    "S6.4/p2",
+    "S6.4/p4",
+    "S3.2/p4",
+    "S3.2/p2",
+    "S2.2/p4",
+    "S3.1/p6",
+    "S3.1/p5"
+   ]
   },
   {
    "slug": "get-the-second-most-recent-activity",
@@ -10402,7 +11765,11 @@
    ],
    "tier": "cold",
    "cue": "The second most recent activity of each user, falling back to the only activity when the user has just one.",
-   "trap": "Keeping only position 2 drops users who have a single activity."
+   "trap": "Keeping only position 2 drops users who have a single activity.",
+   "props": [
+    "S11.3/p6",
+    "S7.5/p1"
+   ]
   },
   {
    "slug": "customers-who-bought-products-a-and-b-but-not-c",
@@ -10412,7 +11779,11 @@
    ],
    "tier": "cold",
    "cue": "A customer qualifies by having some order of A, some order of B and no order of C among all their orders.",
-   "trap": "A row filter such as product in (A, B) and product <> C tests single orders, so it cannot require both A and B or exclude a customer who also bought C."
+   "trap": "A row filter such as product in (A, B) and product <> C tests single orders, so it cannot require both A and B or exclude a customer who also bought C.",
+   "props": [
+    "S6.5/p6",
+    "S6.5/p1"
+   ]
   },
   {
    "slug": "npv-queries",
@@ -10420,7 +11791,11 @@
    "requires": [],
    "tier": "cold",
    "cue": "Every row of the queries table must be answered, with 0 when the value table has no entry for that id and year.",
-   "trap": "Matching on id without the year pairs a query with every year of that id, and a missing entry prints NULL instead of 0."
+   "trap": "Matching on id without the year pairs a query with every year of that id, and a missing entry prints NULL instead of 0.",
+   "props": [
+    "S3.2/p5",
+    "S3.2/p1"
+   ]
   },
   {
    "slug": "evaluate-boolean-expression",
@@ -10430,7 +11805,11 @@
    ],
    "tier": "cold",
    "cue": "Each expression row names two variables whose values both live in the same lookup table.",
-   "trap": "The result must be the strings 'true' and 'false', and the comparison actually applied has to follow the operator stored in the row."
+   "trap": "The result must be the strings 'true' and 'false', and the comparison actually applied has to follow the operator stored in the row.",
+   "props": [
+    "S4.1/p6",
+    "S5.1/p2"
+   ]
   },
   {
    "slug": "rectangles-area",
@@ -10442,7 +11821,12 @@
    ],
    "tier": "cold",
    "cue": "Every rectangle formed by 'any two points' of the table, each reported once as (p1, p2).",
-   "trap": "Without an order on the two ids each pair appears twice and a point pairs with itself; pairs sharing an x or a y have zero area and must be removed."
+   "trap": "Without an order on the two ids each pair appears twice and a point pairs with itself; pairs sharing an x or a y have zero area and must be removed.",
+   "props": [
+    "S4.3/p2",
+    "S4.3/p1",
+    "S3.5/p3"
+   ]
   },
   {
    "slug": "sales-by-day-of-the-week",
@@ -10454,7 +11838,14 @@
    ],
    "tier": "cold",
    "cue": "The output has one row per category and one column for each day of the week.",
-   "trap": "Categories with no orders must still appear with 0 in every column, so the join must start from the items and empty sums must not print NULL."
+   "trap": "Categories with no orders must still appear with 0 in every column, so the join must start from the items and empty sums must not print NULL.",
+   "props": [
+    "S10.4/p3",
+    "S10.4/p8",
+    "S3.2/p5",
+    "S8.2/p6",
+    "S5.2/p4"
+   ]
   },
   {
    "slug": "friendly-movies-streamed-last-month",
@@ -10465,7 +11856,13 @@
    ],
    "tier": "cold",
    "cue": "Only programs streamed in one calendar month count, and the stream column carries a time of day.",
-   "trap": "An inclusive range ending at the month's last date cuts off programs later on that day, and a movie streamed twice in the month is listed twice without de-duplication."
+   "trap": "An inclusive range ending at the month's last date cuts off programs later on that day, and a movie streamed twice in the month is listed twice without de-duplication.",
+   "props": [
+    "S8.2/p2",
+    "S8.2/p1",
+    "S3.1/p5",
+    "S1.3/p3"
+   ]
   },
   {
    "slug": "customer-order-frequency",
@@ -10477,7 +11874,13 @@
    ],
    "tier": "cold",
    "cue": "A customer must reach the spending threshold in each of two named months separately.",
-   "trap": "Summing June and July together lets one large month cover for a small one; each month needs its own total tested."
+   "trap": "Summing June and July together lets one large month cover for a small one; each month needs its own total tested.",
+   "props": [
+    "S5.2/p2",
+    "S5.2/p3",
+    "S2.3/p1",
+    "S8.2/p4"
+   ]
   },
   {
    "slug": "bank-account-summary",
@@ -10490,7 +11893,13 @@
    ],
    "tier": "cold",
    "cue": "Each transfer row names a payer and a receiver, and every user's balance moves down on one side and up on the other.",
-   "trap": "Joining users to transfers once as payer and once as receiver multiplies the rows and inflates the sums, and users with no transfers must keep their starting credit."
+   "trap": "Joining users to transfers once as payer and once as receiver multiplies the rows and inflates the sums, and users with no transfers must keep their starting credit.",
+   "props": [
+    "S10.2/p4",
+    "S5.2/p6",
+    "S3.2/p5",
+    "S10.5/p5"
+   ]
   },
   {
    "slug": "the-most-frequently-ordered-products-for-each-customer",
@@ -10502,7 +11911,13 @@
    ],
    "tier": "cold",
    "cue": "The most frequently ordered 'product or products' for each customer, where the frequency is itself a count per customer and product.",
-   "trap": "Keeping one row per customer drops products tied at the highest count."
+   "trap": "Keeping one row per customer drops products tied at the highest count.",
+   "props": [
+    "S7.4/p5",
+    "S7.4/p3",
+    "S2.1/p6",
+    "S7.1/p4"
+   ]
   },
   {
    "slug": "hopper-company-queries-i",
@@ -10514,7 +11929,13 @@
    ],
    "tier": "cold",
    "cue": "Statistics are demanded for each of the twelve months of one year, including months in which nothing happened.",
-   "trap": "Grouping the rides by month drops the months with no accepted rides, and counting only the drivers who joined in a month (instead of everyone who joined by its end, earlier years included) undercounts."
+   "trap": "Grouping the rides by month drops the months with no accepted rides, and counting only the drivers who joined in a month (instead of everyone who joined by its end, earlier years included) undercounts.",
+   "props": [
+    "S15.1/p5",
+    "S15.1/p6",
+    "S3.2/p4",
+    "S8.2/p4"
+   ]
   },
   {
    "slug": "hopper-company-queries-ii",
@@ -10527,7 +11948,14 @@
    ],
    "tier": "cold",
    "cue": "A monthly percentage whose base is the drivers on the books by month end while the top counts the drivers who accepted a ride that month, with a stated result when the base is zero.",
-   "trap": "Counting accepted rides instead of distinct drivers in the numerator; a month with zero active drivers makes the divisor 0, which raises a division-by-zero error unless it is guarded (0 is expected)."
+   "trap": "Counting accepted rides instead of distinct drivers in the numerator; a month with zero active drivers makes the divisor 0, which raises a division-by-zero error unless it is guarded (0 is expected).",
+   "props": [
+    "S5.4/p5",
+    "S5.4/p3",
+    "S15.1/p6",
+    "S2.2/p5",
+    "S3.2/p4"
+   ]
   },
   {
    "slug": "hopper-company-queries-iii",
@@ -10539,7 +11967,13 @@
    ],
    "tier": "cold",
    "cue": "An average is asked over every stretch of three consecutive months, labelled by its starting month.",
-   "trap": "Unless every month exists as a 0-filled row, a three-row frame spans more than three calendar months, and averaging the existing rows divides by fewer than 3."
+   "trap": "Unless every month exists as a 0-filled row, a three-row frame spans more than three calendar months, and averaging the existing rows divides by fewer than 3.",
+   "props": [
+    "S12.3/p3",
+    "S12.3/p5",
+    "S15.1/p6",
+    "S3.2/p5"
+   ]
   },
   {
    "slug": "number-of-calls-between-two-persons",
@@ -10549,7 +11983,12 @@
    ],
    "tier": "cold",
    "cue": "Calls are totalled per pair of people regardless of who called whom.",
-   "trap": "Grouping by (from_id, to_id) as stored splits one pair into two directional groups."
+   "trap": "Grouping by (from_id, to_id) as stored splits one pair into two directional groups.",
+   "props": [
+    "S10.2/p7",
+    "S10.2/p6",
+    "S2.1/p6"
+   ]
   },
   {
    "slug": "biggest-window-between-visits",
@@ -10561,7 +12000,13 @@
    ],
    "tier": "cold",
    "cue": "For each visit the gap to the same user's next visit is needed, with a fixed 'today' standing in after the last one.",
-   "trap": "The last visit has no next row, so its gap is NULL unless the fixed date is supplied as the default; a single-visit user then has no window at all."
+   "trap": "The last visit has no next row, so its gap is NULL unless the fixed date is supplied as the default; a single-visit user then has no window at all.",
+   "props": [
+    "S12.1/p6",
+    "S12.1/p2",
+    "S7.1/p4",
+    "S8.3/p1"
+   ]
   },
   {
    "slug": "leetflex-banned-accounts",
@@ -10572,7 +12017,13 @@
    ],
    "tier": "cold",
    "cue": "An account is flagged when two of its sessions from different addresses share some moment in time.",
-   "trap": "Strict inequalities miss sessions that touch at a single instant, and leaving out the different-address test matches a session with itself or its duplicate row."
+   "trap": "Strict inequalities miss sessions that touch at a single instant, and leaving out the different-address test matches a session with itself or its duplicate row.",
+   "props": [
+    "S6.2/p2",
+    "S6.2/p6",
+    "S4.1/p1",
+    "S1.3/p3"
+   ]
   },
   {
    "slug": "find-the-subtasks-that-did-not-execute",
@@ -10582,7 +12033,13 @@
    ],
    "tier": "cold",
    "cue": "Each task implies subtasks numbered from 1 up to its own count, a list that is stored nowhere, and the ones never recorded must be listed.",
-   "trap": "The unexecuted subtasks are rows that exist in no table: the numbers 1 to count must be generated per task before the executed ones are removed, so a task with nothing executed still yields all of its subtasks."
+   "trap": "The unexecuted subtasks are rows that exist in no table: the numbers 1 to count must be generated per task before the executed ones are removed, so a task with nothing executed still yields all of its subtasks.",
+   "props": [
+    "S15.1/p4",
+    "S15.1/p5",
+    "S15.1/p8",
+    "S3.3/p3"
+   ]
   },
   {
    "slug": "products-price-for-each-store",
@@ -10590,7 +12047,11 @@
    "requires": [],
    "tier": "cold",
    "cue": "Each store value found in the rows must become its own output column, one row per product.",
-   "trap": "Without an aggregate around each conditional column the product splits into several rows, each with a single non-NULL store."
+   "trap": "Without an aggregate around each conditional column the product splits into several rows, each with a single non-NULL store.",
+   "props": [
+    "S10.4/p4",
+    "S10.4/p3"
+   ]
   },
   {
    "slug": "grand-slam-titles",
@@ -10603,7 +12064,13 @@
    ],
    "tier": "cold",
    "cue": "The same kind of value, a winner's id, sits in four separate columns and must be counted per player.",
-   "trap": "Stacking the columns with a de-duplicating UNION removes repeated wins by the same player."
+   "trap": "Stacking the columns with a de-duplicating UNION removes repeated wins by the same player.",
+   "props": [
+    "S10.1/p5",
+    "S10.1/p4",
+    "S7.1/p1",
+    "S10.5/p5"
+   ]
   },
   {
    "slug": "ad-free-sessions",
@@ -10613,7 +12080,13 @@
    ],
    "tier": "cold",
    "cue": "Report the sessions during which no ad was shown to that session's customer.",
-   "trap": "Matching ads by customer only, or testing the time range in WHERE after the outer join, removes sessions that merely share a customer with an ad shown at another time."
+   "trap": "Matching ads by customer only, or testing the time range in WHERE after the outer join, removes sessions that merely share a customer with an ad shown at another time.",
+   "props": [
+    "S3.3/p4",
+    "S3.3/p3",
+    "S6.2/p5",
+    "S6.2/p1"
+   ]
   },
   {
    "slug": "find-interview-candidates",
@@ -10626,7 +12099,13 @@
    ],
    "tier": "cold",
    "cue": "A user qualifies by appearing among the medalists of three or more contests in a row.",
-   "trap": "Counting medals in any three contests rather than consecutive ones, or listing a user twice when both rules hold."
+   "trap": "Counting medals in any three contests rather than consecutive ones, or listing a user twice when both rules hold.",
+   "props": [
+    "S12.4/p4",
+    "S12.4/p2",
+    "S10.1/p5",
+    "S10.5/p3"
+   ]
   },
   {
    "slug": "find-customers-with-positive-revenue-this-year",
@@ -10634,7 +12113,10 @@
    "requires": [],
    "tier": "cold",
    "cue": "Customers are kept by a test on the year and on the sign of the revenue in that same row.",
-   "trap": "Revenue can be negative, so testing the year alone lets loss-making customers in."
+   "trap": "Revenue can be negative, so testing the year alone lets loss-making customers in.",
+   "props": [
+    "S1.1/p4"
+   ]
   },
   {
    "slug": "suspicious-bank-accounts",
@@ -10647,7 +12129,15 @@
    ],
    "tier": "cold",
    "cue": "An account is flagged when its monthly total breaks a limit in two or more months that follow one another on the calendar.",
-   "trap": "Treating sorted neighbours as consecutive (May and July with a non-qualifying June between), counting withdrawals as income, or month arithmetic that breaks across a year end."
+   "trap": "Treating sorted neighbours as consecutive (May and July with a non-qualifying June between), counting withdrawals as income, or month arithmetic that breaks across a year end.",
+   "props": [
+    "S4.2/p5",
+    "S4.2/p3",
+    "S4.2/p6",
+    "S8.2/p8",
+    "S8.2/p4",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "orders-with-maximum-quantity-above-average",
@@ -10658,7 +12148,12 @@
    ],
    "tier": "cold",
    "cue": "Each order's largest quantity is compared against a figure that comes from the averages of all orders.",
-   "trap": "Comparing with the overall average of all rows, or with the order's own average, instead of the largest per-order average."
+   "trap": "Comparing with the overall average of all rows, or with the order's own average, instead of the largest per-order average.",
+   "props": [
+    "S7.1/p4",
+    "S7.1/p2",
+    "S2.1/p6"
+   ]
   },
   {
    "slug": "group-employees-of-the-same-salary",
@@ -10669,7 +12164,13 @@
    ],
    "tier": "cold",
    "cue": "Team ids are consecutive numbers given by the order of the teams' salaries and shared by all members of a team.",
-   "trap": "Ranking before the unique salaries are removed, or using a rank that skips or does not share numbers, leaves gaps or gives team-mates different ids."
+   "trap": "Ranking before the unique salaries are removed, or using a rank that skips or does not share numbers, leaves gaps or gives team-mates different ids.",
+   "props": [
+    "S11.1/p3",
+    "S11.1/p6",
+    "S7.5/p1",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "page-recommendations-ii",
@@ -10682,7 +12183,11 @@
    ],
    "tier": "cold",
    "cue": "Friendship is stored once per pair, but recommendations are needed for every user from all of their friends.",
-   "trap": "Reading the friendship from one column only misses half of each user's friends, and pages the user already likes must be removed."
+   "trap": "Reading the friendship from one column only misses half of each user's friends, and pages the user already likes must be removed.",
+   "props": [
+    "S10.2/p3",
+    "S10.2/p2"
+   ]
   },
   {
    "slug": "leetcodify-friends-recommendations",
@@ -10696,7 +12201,13 @@
    ],
    "tier": "cold",
    "cue": "Two users are linked when they share three or more different songs on the same day and are not already friends.",
-   "trap": "Duplicate listen rows inflate the shared-song count unless distinct songs are counted, and a pair that qualifies on several days must appear once, in each direction."
+   "trap": "Duplicate listen rows inflate the shared-song count unless distinct songs are counted, and a pair that qualifies on several days must appear once, in each direction.",
+   "props": [
+    "S4.3/p6",
+    "S4.3/p3",
+    "S2.3/p1",
+    "S2.2/p1"
+   ]
   },
   {
    "slug": "leetcodify-similar-friends",
@@ -10708,7 +12219,13 @@
    ],
    "tier": "cold",
    "cue": "A stored pair of friends qualifies when both listened to the same three or more different songs on the same day.",
-   "trap": "Counting listen rows rather than distinct songs (the log has duplicates), dropping the same-day match, or listing a pair twice when it qualifies on two days."
+   "trap": "Counting listen rows rather than distinct songs (the log has duplicates), dropping the same-day match, or listing a pair twice when it qualifies on two days.",
+   "props": [
+    "S4.3/p6",
+    "S4.3/p5",
+    "S2.3/p1",
+    "S2.2/p1"
+   ]
   },
   {
    "slug": "employees-with-missing-information",
@@ -10718,7 +12235,11 @@
    ],
    "tier": "cold",
    "cue": "An employee id is reported when it appears in one of two tables but not in the other, in either direction.",
-   "trap": "Looking for unmatched rows in one direction only finds the missing salaries but not the missing names."
+   "trap": "Looking for unmatched rows in one direction only finds the missing salaries but not the missing names.",
+   "props": [
+    "S3.3/p1",
+    "S3.2/p8"
+   ]
   },
   {
    "slug": "count-the-number-of-experiments",
@@ -10731,7 +12252,17 @@
    ],
    "tier": "cold",
    "cue": "Every (platform, experiment) pair must be listed, including pairs with zero experiments.",
-   "trap": "The pairs cannot be taken from the data, since a platform or experiment with no rows at all would vanish, and counting the padded row gives 1 where 0 is expected."
+   "trap": "The pairs cannot be taken from the data, since a platform or experiment with no rows at all would vanish, and counting the padded row gives 1 where 0 is expected.",
+   "props": [
+    "S6.1/p3",
+    "S6.1/p2",
+    "S6.1/p6",
+    "S3.2/p4",
+    "S7.1/p1",
+    "S3.5/p8",
+    "S3.5/p4",
+    "S10.5/p7"
+   ]
   },
   {
    "slug": "number-of-accounts-that-did-not-stream",
@@ -10743,7 +12274,10 @@
    ],
    "tier": "cold",
    "cue": "Count the accounts with a subscription in a given year that had no stream session in that year.",
-   "trap": "Excluding every account that ever streamed instead of only those that streamed in 2021, or requiring the subscription to start in 2021 rather than cover part of it."
+   "trap": "Excluding every account that ever streamed instead of only those that streamed in 2021, or requiring the subscription to start in 2021 rather than cover part of it.",
+   "props": [
+    "S3.3/p4"
+   ]
   },
   {
    "slug": "low-quality-problems",
@@ -10753,7 +12287,11 @@
    ],
    "tier": "cold",
    "cue": "Rows are kept when a ratio of two of their own columns falls below a threshold.",
-   "trap": "likes / (likes + dislikes) between integers is cut to 0, so every problem passes the test; one side must be made numeric before dividing."
+   "trap": "likes / (likes + dislikes) between integers is cut to 0, so every problem passes the test; one side must be made numeric before dividing.",
+   "props": [
+    "S1.1/p8",
+    "S5.4/p4"
+   ]
   },
   {
    "slug": "the-number-of-rich-customers",
@@ -10764,7 +12302,13 @@
    ],
    "tier": "cold",
    "cue": "The number of customers is asked, but the table has one row per bill and a customer may have several qualifying bills.",
-   "trap": "Counting rows counts qualifying bills, not customers."
+   "trap": "Counting rows counts qualifying bills, not customers.",
+   "props": [
+    "S2.2/p5",
+    "S2.2/p1",
+    "S1.1/p6",
+    "S2.0/p3"
+   ]
   },
   {
    "slug": "drop-type-1-orders-for-customers-with-type-0-orders",
@@ -10774,7 +12318,11 @@
    ],
    "tier": "cold",
    "cue": "Whether a row is kept depends on whether the same customer has any row of the other type.",
-   "trap": "Dropping every type 1 row loses the customers who have only type 1 orders; the test must look at the customer's other rows, not the row alone."
+   "trap": "Dropping every type 1 row loses the customers who have only type 1 orders; the test must look at the customer's other rows, not the row alone.",
+   "props": [
+    "S7.5/p1",
+    "S7.5/p2"
+   ]
   },
   {
    "slug": "order-two-columns-independently",
@@ -10785,7 +12333,13 @@
    ],
    "tier": "cold",
    "cue": "Two columns must each be sorted on their own and then shown side by side.",
-   "trap": "With duplicate values a tie-keeping rank gives equal positions and the join on position multiplies rows; every value needs its own unique position."
+   "trap": "With duplicate values a tie-keeping rank gives equal positions and the join on position multiplies rows; every value needs its own unique position.",
+   "props": [
+    "S11.1/p7",
+    "S11.1/p3",
+    "S3.1/p5",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "longest-winning-streak",
@@ -10797,7 +12351,14 @@
    ],
    "tier": "cold",
    "cue": "The answer is the length of the longest unbroken run of one result value in each player's date-ordered matches.",
-   "trap": "Players with no win vanish once only wins are kept, and match days are not consecutive calendar days, so a date cannot serve as the rising counter."
+   "trap": "Players with no win vanish once only wins are kept, and match days are not consecutive calendar days, so a date cannot serve as the rising counter.",
+   "props": [
+    "S12.4/p5",
+    "S12.4/p4",
+    "S11.1/p1",
+    "S7.1/p4",
+    "S3.2/p2"
+   ]
   },
   {
    "slug": "finding-the-topic-of-each-post",
@@ -10809,7 +12370,16 @@
    ],
    "tier": "cold",
    "cue": "A keyword counts only when it appears as a whole word of the post, and the statement shows 'warning' not matching 'war'.",
-   "trap": "A plain contains test matches a keyword inside a longer word, and posts with no keyword are dropped instead of printing the fallback text; the match must also ignore letter case, which = and LIKE do not."
+   "trap": "A plain contains test matches a keyword inside a longer word, and posts with no keyword are dropped instead of printing the fallback text; the match must also ignore letter case, which = and LIKE do not.",
+   "props": [
+    "S9.1/p3",
+    "S9.1/p4",
+    "S9.1/p7",
+    "S10.3/p4",
+    "S10.3/p2",
+    "S3.2/p2",
+    "S9.3/p2"
+   ]
   },
   {
    "slug": "users-with-two-purchases-within-seven-days",
@@ -10821,7 +12391,12 @@
    ],
    "tier": "cold",
    "cue": "A user qualifies if any two of their purchases are at most 7 days apart, which is decided by the closest two, i.e. neighbours in date order.",
-   "trap": "A self-join that cannot tell a purchase from itself either matches every row to itself or, when dates must differ, misses two purchases on the same day; a qualifying user also repeats."
+   "trap": "A self-join that cannot tell a purchase from itself either matches every row to itself or, when dates must differ, misses two purchases on the same day; a qualifying user also repeats.",
+   "props": [
+    "S12.1/p4",
+    "S1.3/p3",
+    "S8.3/p1"
+   ]
   },
   {
    "slug": "the-users-that-are-eligible-for-discount",
@@ -10832,7 +12407,14 @@
    ],
    "tier": "cold",
    "cue": "The interval's two ends and the threshold are not fixed in the statement: they arrive as named inputs (startDate, endDate, minAmount) and a result set must be returned for whatever values are passed.",
-   "trap": "Comparing by calendar date lets purchases later on the end day in, and a user with two qualifying purchases is listed twice; the function's output column is also called user_id, so the bare column name is rejected as ambiguous inside the function body."
+   "trap": "Comparing by calendar date lets purchases later on the end day in, and a user with two qualifying purchases is listed twice; the function's output column is also called user_id, so the bare column name is rejected as ambiguous inside the function body.",
+   "props": [
+    "S14.3/p2",
+    "S14.3/p8",
+    "S8.2/p2",
+    "S8.2/p1",
+    "S1.3/p3"
+   ]
   },
   {
    "slug": "number-of-times-a-driver-was-a-passenger",
@@ -10844,7 +12426,14 @@
    ],
    "tier": "cold",
    "cue": "Every driver must be listed with a count, including a driver who was never a passenger, who shows 0.",
-   "trap": "Joining the rides to themselves without first reducing drivers to one row each multiplies the count by the driver's own number of rides, and counting rows gives 1 instead of 0 for a driver with no match."
+   "trap": "Joining the rides to themselves without first reducing drivers to one row each multiplies the count by the driver's own number of rides, and counting rows gives 1 instead of 0 for a driver with no match.",
+   "props": [
+    "S3.2/p2",
+    "S3.2/p4",
+    "S4.1/p7",
+    "S7.1/p1",
+    "S2.2/p4"
+   ]
   },
   {
    "slug": "products-with-three-or-more-orders-in-two-consecutive-years",
@@ -10857,7 +12446,15 @@
    ],
    "tier": "cold",
    "cue": "A product qualifies when a per-year condition holds in some year and again in the year right after it.",
-   "trap": "A product that qualifies in three years running is listed twice, and counting orders across the two years together instead of in each year lets a 1 + 5 split pass."
+   "trap": "A product that qualifies in three years running is listed twice, and counting orders across the two years together instead of in each year lets a 1 + 5 split pass.",
+   "props": [
+    "S4.2/p7",
+    "S4.2/p6",
+    "S7.1/p1",
+    "S2.3/p1",
+    "S8.2/p4",
+    "S1.3/p3"
+   ]
   },
   {
    "slug": "product-sales-analysis-iv",
@@ -10869,7 +12466,13 @@
    ],
    "tier": "cold",
    "cue": "For each user report the product with the largest total spend, and report all of them when several products tie.",
-   "trap": "The spend must be summed per user and product before comparing (one product can appear in several sales), and picking a single top row per user drops the tied products."
+   "trap": "The spend must be summed per user and product before comparing (one product can appear in several sales), and picking a single top row per user drops the tied products.",
+   "props": [
+    "S7.4/p5",
+    "S7.4/p3",
+    "S2.1/p6",
+    "S7.1/p4"
+   ]
   },
   {
    "slug": "product-sales-analysis-v",
@@ -10880,7 +12483,11 @@
    ],
    "tier": "cold",
    "cue": "The statement asks for the spending 'of each user', one total per user over that user's sale rows.",
-   "trap": "The order is by spending descending with user id as the tie-break, and dropping the tie-break leaves equal spenders in arbitrary order."
+   "trap": "The order is by spending descending with user id as the tie-break, and dropping the tie-break leaves equal spenders in arbitrary order.",
+   "props": [
+    "S2.1/p2",
+    "S1.3/p4"
+   ]
   },
   {
    "slug": "all-the-matches-of-the-league",
@@ -10891,7 +12498,13 @@
    ],
    "tier": "cold",
    "cue": "Every two teams of a single list meet twice, once with each team at home, and no team plays itself.",
-   "trap": "Keeping only one ordering of each pair halves the matches, and no condition at all pairs each team with itself."
+   "trap": "Keeping only one ordering of each pair halves the matches, and no condition at all pairs each team with itself.",
+   "props": [
+    "S4.3/p3",
+    "S4.3/p1",
+    "S4.1/p1",
+    "S3.5/p3"
+   ]
   },
   {
    "slug": "change-null-values-in-a-table-to-the-previous-value",
@@ -10904,7 +12517,14 @@
    ],
    "tier": "cold",
    "cue": "Each empty cell must take the value of the nearest earlier row that has one, so every filled row starts a stretch that the following empty rows belong to.",
-   "trap": "'Previous' means the table's stored row order, not id order, so the rows must be numbered as they come before anything is carried forward."
+   "trap": "'Previous' means the table's stored row order, not id order, so the rows must be numbered as they come before anything is carried forward.",
+   "props": [
+    "S15.4/p6",
+    "S15.4/p7",
+    "S11.1/p7",
+    "S12.2/p4",
+    "S1.2/p4"
+   ]
   },
   {
    "slug": "employees-with-deductions",
@@ -10916,7 +12536,14 @@
    ],
    "tier": "cold",
    "cue": "An employee with no work sessions at all must still be reported as short of hours.",
-   "trap": "Employees with no log rows disappear in a plain join, and each session's minutes must be rounded up from seconds, not truncated."
+   "trap": "Employees with no log rows disappear in a plain join, and each session's minutes must be rounded up from seconds, not truncated.",
+   "props": [
+    "S3.2/p5",
+    "S2.1/p4",
+    "S2.3/p5",
+    "S8.3/p6",
+    "S8.3/p7"
+   ]
   },
   {
    "slug": "customers-with-strictly-increasing-purchases",
@@ -10928,7 +12555,13 @@
    ],
    "tier": "cold",
    "cue": "Yearly totals must rise from each calendar year to the next between a customer's first and last year, and a year with no orders counts as 0.",
-   "trap": "Comparing each yearly total with the previous existing row skips a missing year, so 700 then 1000 two years later looks increasing."
+   "trap": "Comparing each yearly total with the previous existing row skips a missing year, so 700 then 1000 two years later looks increasing.",
+   "props": [
+    "S4.2/p3",
+    "S4.2/p6",
+    "S7.1/p1",
+    "S8.2/p4"
+   ]
   },
   {
    "slug": "form-a-chemical-bond",
@@ -10939,7 +12572,11 @@
    ],
    "tier": "cold",
    "cue": "Every row of one kind must be paired with every row of another kind, and no column links the two.",
-   "trap": "There is no key to match on: every metal pairs with every nonmetal, and adding a matching condition such as equal electrons drops valid pairs."
+   "trap": "There is no key to match on: every metal pairs with every nonmetal, and adding a matching condition such as equal electrons drops valid pairs.",
+   "props": [
+    "S3.5/p1",
+    "S3.5/p4"
+   ]
   },
   {
    "slug": "concatenate-the-name-and-the-profession",
@@ -10948,7 +12585,11 @@
     "S1.3"
    ],
    "tier": "cold",
-   "cue": "The output text is the name followed by the first letter of another column inside parentheses."
+   "cue": "The output text is the name followed by the first letter of another column inside parentheses.",
+   "props": [
+    "S9.3/p3",
+    "S9.3/p1"
+   ]
   },
   {
    "slug": "count-artist-occurrences-on-spotify-ranking-list",
@@ -10958,7 +12599,11 @@
    ],
    "tier": "cold",
    "cue": "The statement asks how many times each artist appears in the list.",
-   "trap": "The order is by count descending and then artist name ascending; leaving out the second key misorders ties."
+   "trap": "The order is by count descending and then artist name ascending; leaving out the second key misorders ties.",
+   "props": [
+    "S2.1/p1",
+    "S1.3/p4"
+   ]
   },
   {
    "slug": "immediate-food-delivery-iii",
@@ -10966,7 +12611,11 @@
    "requires": [],
    "tier": "cold",
    "cue": "For each date the answer is the percentage of that date's orders that satisfy a row condition.",
-   "trap": "If rows that fail the condition contribute nothing instead of 0, a date with no immediate orders prints NULL and every other date prints 100."
+   "trap": "If rows that fail the condition contribute nothing instead of 0, a date with no immediate orders prints NULL and every other date prints 100.",
+   "props": [
+    "S5.3/p2",
+    "S5.3/p1"
+   ]
   },
   {
    "slug": "viewers-turned-streamers",
@@ -10978,7 +12627,12 @@
    ],
    "tier": "cold",
    "cue": "Only users whose very first session was of one type are in scope, and what is counted is their sessions of the other type.",
-   "trap": "Testing whether a user ever had a viewer session, rather than whether the first one was, lets streamers-first users in, and users with no streaming session must be left out."
+   "trap": "Testing whether a user ever had a viewer session, rather than whether the first one was, lets streamers-first users in, and users with no streaming session must be left out.",
+   "props": [
+    "S8.1/p6",
+    "S8.1/p3",
+    "S11.3/p5"
+   ]
   },
   {
    "slug": "pizza-toppings-cost-analysis",
@@ -10990,7 +12644,12 @@
    ],
    "tier": "cold",
    "cue": "All combinations of three different toppings from one list are wanted, each once, with the names in alphabetical order inside the combination.",
-   "trap": "Requiring the three toppings merely to differ returns every arrangement of each combination, six rows instead of one."
+   "trap": "Requiring the three toppings merely to differ returns every arrangement of each combination, six rows instead of one.",
+   "props": [
+    "S4.3/p4",
+    "S9.3/p3",
+    "S3.5/p7"
+   ]
   },
   {
    "slug": "find-candidates-for-data-scientist-position",
@@ -10998,7 +12657,11 @@
    "requires": [],
    "tier": "cold",
    "cue": "A candidate qualifies only by having every one of three named skills, each stored on its own row.",
-   "trap": "No single row has all three skills, so requiring them together matches nothing, while accepting any of them returns candidates who have only one."
+   "trap": "No single row has all three skills, so requiring them together matches nothing, while accepting any of them returns candidates who have only one.",
+   "props": [
+    "S6.3/p1",
+    "S6.3/p3"
+   ]
   },
   {
    "slug": "snaps-analysis",
@@ -11008,7 +12671,11 @@
    ],
    "tier": "cold",
    "cue": "For each age group two percentages are wanted, each the time of one activity type out of the group's total time.",
-   "trap": "Averaging a yes/no flag gives the share of activity rows, not the share of time spent."
+   "trap": "Averaging a yes/no flag gives the share of activity rows, not the share of time spent.",
+   "props": [
+    "S5.2/p2",
+    "S5.2/p3"
+   ]
   },
   {
    "slug": "employees-project-allocation",
@@ -11019,7 +12686,12 @@
    ],
    "tier": "cold",
    "cue": "Each employee's own workload is compared with the average workload of that employee's team.",
-   "trap": "The average is per team, not per project or over everyone, and a per-group figure placed on each row cannot be tested in the same query level that computes it."
+   "trap": "The average is per team, not per project or over everyone, and a per-group figure placed on each row cannot be tested in the same query level that computes it.",
+   "props": [
+    "S7.5/p4",
+    "S7.5/p1",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "friday-purchase-iii",
@@ -11033,7 +12705,17 @@
    ],
    "tier": "cold",
    "cue": "Every Friday of the month must appear for both membership tiers, with 0 when nobody bought.",
-   "trap": "Grouping the purchases alone drops week and tier combinations with no purchase, and a membership or weekday test in WHERE after the outer join removes the padded rows again."
+   "trap": "Grouping the purchases alone drops week and tier combinations with no purchase, and a membership or weekday test in WHERE after the outer join removes the padded rows again.",
+   "props": [
+    "S6.1/p2",
+    "S6.1/p7",
+    "S6.1/p1",
+    "S3.2/p3",
+    "S3.2/p4",
+    "S8.2/p6",
+    "S3.5/p4",
+    "S15.1/p7"
+   ]
   },
   {
    "slug": "find-overlapping-shifts",
@@ -11044,7 +12726,12 @@
    ],
    "tier": "cold",
    "cue": "Two shifts of the same employee count when one starts before the other has ended.",
-   "trap": "Matching shifts in both orders counts each overlapping pair twice, and a shift must not be matched with itself."
+   "trap": "Matching shifts in both orders counts each overlapping pair twice, and a shift must not be matched with itself.",
+   "props": [
+    "S6.2/p6",
+    "S6.2/p2",
+    "S4.3/p2"
+   ]
   },
   {
    "slug": "find-students-who-improved",
@@ -11055,7 +12742,11 @@
    ],
    "tier": "cold",
    "cue": "The score on a student's earliest exam date in a subject is compared with the score on their latest.",
-   "trap": "MIN(score) and MAX(score) are not the first and latest scores; the rows at the earliest and latest dates must be fetched."
+   "trap": "MIN(score) and MAX(score) are not the first and latest scores; the rows at the earliest and latest dates must be fetched.",
+   "props": [
+    "S7.4/p4",
+    "S4.1/p5"
+   ]
   },
   {
    "slug": "find-valid-emails",
@@ -11063,7 +12754,11 @@
    "requires": [],
    "tier": "cold",
    "cue": "An address is valid only if the whole of it fits a fixed layout: allowed characters, one @, letters, then .com.",
-   "trap": "An unescaped dot matches any character, and without both anchors a string that merely contains a valid piece passes."
+   "trap": "An unescaped dot matches any character, and without both anchors a string that merely contains a valid piece passes.",
+   "props": [
+    "S9.2/p3",
+    "S9.2/p4"
+   ]
   },
   {
    "slug": "dna-pattern-recognition",
@@ -11073,7 +12768,11 @@
    ],
    "tier": "cold",
    "cue": "Each sequence gets 0/1 flags for starting with, ending with, containing, and repeating given letter patterns.",
-   "trap": "In an alternation the end anchor binds only to the last option unless the options are grouped."
+   "trap": "In an alternation the end anchor binds only to the last option unless the options are grouped.",
+   "props": [
+    "S9.2/p5",
+    "S9.2/p2"
+   ]
   },
   {
    "slug": "analyze-organization-hierarchy",
@@ -11085,7 +12784,12 @@
    ],
    "tier": "cold",
    "cue": "Each manager's team size and budget cover everyone below them, direct or indirect, at any depth.",
-   "trap": "Counting direct reports only undercounts; every ancestor-descendant pair is needed, and employees with nobody under them must still show 0 and their own salary."
+   "trap": "Counting direct reports only undercounts; every ancestor-descendant pair is needed, and employees with nobody under them must still show 0 and their own salary.",
+   "props": [
+    "S4.4/p4",
+    "S3.2/p5",
+    "S2.1/p4"
+   ]
   },
   {
    "slug": "analyze-subscription-conversion",
@@ -11095,7 +12799,11 @@
    ],
    "tier": "cold",
    "cue": "Two averages per user are wanted, each over a different subset of the user's rows.",
-   "trap": "An ELSE 0 in the conditional average drags it down with the other period's rows, and users with no paid rows must be dropped."
+   "trap": "An ELSE 0 in the conditional average drags it down with the other period's rows, and users with no paid rows must be dropped.",
+   "props": [
+    "S5.2/p7",
+    "S5.2/p3"
+   ]
   },
   {
    "slug": "find-books-with-no-available-copies",
@@ -11106,7 +12814,12 @@
    ],
    "tier": "cold",
    "cue": "A book qualifies when the number of its unreturned loans equals the number of copies owned.",
-   "trap": "Returned loans must be excluded with an IS NULL test before counting, or the count is too high and the wrong books match."
+   "trap": "Returned loans must be excluded with an IS NULL test before counting, or the count is too high and the wrong books match.",
+   "props": [
+    "S2.3/p3",
+    "S2.3/p1",
+    "S1.2/p4"
+   ]
   },
   {
    "slug": "find-drivers-with-improved-fuel-efficiency",
@@ -11118,7 +12831,11 @@
    ],
    "tier": "cold",
    "cue": "One average per driver for the first half of the year and one for the second, then their difference.",
-   "trap": "An ELSE 0 pulls each average toward zero, and drivers missing either half must be excluded."
+   "trap": "An ELSE 0 pulls each average toward zero, and drivers missing either half must be excluded.",
+   "props": [
+    "S5.2/p7",
+    "S5.2/p3"
+   ]
   },
   {
    "slug": "most-common-course-pairs",
@@ -11131,7 +12848,12 @@
    ],
    "tier": "cold",
    "cue": "Each course is paired with the one the same student completed next, and the pairs are counted.",
-   "trap": "A student's last course has no successor and must not produce a pair, and the top-performer filter applies before pairing."
+   "trap": "A student's last course has no successor and must not produce a pair, and the top-performer filter applies before pairing.",
+   "props": [
+    "S12.1/p7",
+    "S12.1/p6",
+    "S7.1/p1"
+   ]
   },
   {
    "slug": "find-users-with-high-token-usage",
@@ -11139,7 +12861,10 @@
    "requires": [],
    "tier": "cold",
    "cue": "A user qualifies when at least one of their rows exceeds their own average.",
-   "trap": "Comparing with the rounded average, or with the average over all users, changes who qualifies."
+   "trap": "Comparing with the rounded average, or with the average over all users, changes who qualifies.",
+   "props": [
+    "S2.3/p1"
+   ]
   }
  ]
 }

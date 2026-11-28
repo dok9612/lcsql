@@ -1,7 +1,9 @@
 /* workspace.js: the page for one problem (#/p/<slug>): statement, editor, run / submit, results, trace.
  *
  *   const { mount } = await import('./workspace.js');
- *   const handle = mount(containerEl, slug, { onAttempt(result), openTrace(traceId), openBlock(globalBlockId) });
+ *   const handle = mount(containerEl, slug, { onAttempt(result), openTrace(traceId), openBlock(globalBlockId),
+ *                                             openProp(propId) });     // openProp optional: else the link's hash
+ *   onAttempt also hears a grade change: {verdict, origin, mastery, trace_id: null}.
  *   handle.unmount();
  *
  * mount() fills containerEl and returns at once; the problem loads in the background. unmount() saves unsaved code,
@@ -9,12 +11,35 @@
  * answered by js/workspace-fixtures.js instead of the server.
  *
  * Helpers: workspace-editor.js (CodeMirror from static/vendor/, textarea fallback), workspace-sanitize.js (the
- * statement's HTML), workspace-diff.js (table comparison), workspace-results.js, workspace-trace.js, workspace-dom.js.
+ * statement's HTML), workspace-diff.js (table comparison), workspace-results.js, workspace-trace.js, workspace-dom.js,
+ * workspace-copy.js (the Copy button's Markdown).
  *
- * A SQL problem is written in one of the dialects LeetCode offers for it (`langs` from /api/problem, PostgreSQL
- * first): the header holds a PostgreSQL | MySQL switch, or says "MySQL only". A switch is stored at once through
- * PUT /api/code {code, lang}, which also swaps LeetCode's starting snippet for the other dialect's when the code
- * is still that snippet; the editor's highlighting follows. Every save, run and submit sends the dialect.
+ * A SQL problem is written in one of the dialects that can be written and run here (`local_langs` from /api/problem,
+ * PostgreSQL first): the header holds a PostgreSQL | MySQL switch. A switch is stored at once through PUT /api/code
+ * {code, lang}, which also swaps the starting snippet for the other dialect's when the code is still that snippet;
+ * the editor's highlighting follows. Every save, run and submit sends the dialect. `langs` is what LeetCode accepts:
+ * while the chosen dialect is not among them (PostgreSQL on a problem LeetCode offers in MySQL only), Run on LeetCode
+ * and Submit are off and a sentence under the title says why; Run and "Log it myself" keep working.
+ *
+ * Copy (in the title row) puts the problem and the editor's code, unsaved edits included, on the clipboard as Markdown.
+ *
+ * Grades (blocks/grades.py; grade.js draws the words and the control): under the Run / Submit row a grade control
+ * ("How did it go?") always shows how the latest counted attempt of the problem went (a derived grade is marked as
+ * the app's reading) and changes it through POST /api/attempt/{id}/grade, at any time and on any later visit. When
+ * nothing counts yet, or a run passed after the last attempt that counts (runs do not count), picking a grade logs
+ * the sitting as a manual attempt through POST /api/attempt, so "Not solved" works with no attempt at all. "Log it
+ * myself" stays for a sitting done somewhere else, with the same grade words. Hints (workspace-grade.js) are a
+ * ladder of three steps in the block row; opening one records help = 'hint' for the sitting in the workspace file's
+ * header (PUT /api/code {help}); every save, run, submit and log sends `help`, and the server clears it after an
+ * accepted attempt that counts. After such an attempt, and on a visit to a solved problem, the results show the
+ * one next problem (`next`). The Attempts tab lists each attempt with its grade, changeable there too.
+ *
+ * The statement pane fits its widest preformatted block (the ASCII tables of SQL statements, wide examples) when a
+ * problem opens, when the window or the page around it is resized, and when the statement's fonts or images arrive:
+ * it is widened just enough that the widest <pre> line shows without wrapping, never below the default (44%) and
+ * never so far that the editor side gets narrower than EDITOR_MIN px. A <pre> that still does not fit scrolls
+ * sideways on its own (focusable for the keyboard); prose keeps wrapping. A drag of the divider holds for the
+ * problem on screen; the next problem opens fitted again.
  */
 
 import { api as realApi } from './api.js';
@@ -22,14 +47,20 @@ import { el, toast, stateDot, ago, announce } from './ui.js';
 import { clear, fullTime, store, isMac } from './workspace-dom.js';
 import { sanitizeInto, httpsUrl } from './workspace-sanitize.js';
 import { createEditor } from './workspace-editor.js';
-import { resultView, verdictLabel } from './workspace-results.js';
+import { resultView, verdictLabel, masteryLines } from './workspace-results.js';
 import { traceCard } from './workspace-trace.js';
+import { problemMarkdown, copyText } from './workspace-copy.js';
+import { gradeBar, gradeLabel } from './grade.js';
+import { hintLadder, nextCard, counted, gradeTarget, gradeWords } from './workspace-grade.js';
 
 const FIXTURES = /[?&]fixtures(=|&|$)/.test(location.search) || /[?&]fixtures(=|&|$)/.test(location.hash);
 const CSS_URL = new URL('../workspace.css', import.meta.url).href;
 const SPLIT_KEY = 'blocks.workspace.split';
 const TIMER_KEY = 'blocks.workspace.timer';
 const SAVE_DELAY = 900;
+const LEFT_DEFAULT = 44;        // % of the width: the statement pane before it is fitted, and its narrowest fit
+const EDITOR_MIN = 400;         // px the editor side keeps when the statement pane widens to fit its tables (~45 columns of code)
+const RESIZER = 7;              // px of the divider between the panes (workspace.css)
 
 const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
 const ORIGIN = { run_local: 'local run', run_leetcode: 'LeetCode run', submit: 'submit', manual: 'logged by hand', legacy: 'imported' };
@@ -103,6 +134,60 @@ function vocabulary(api, track) {
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
+// A line of a <pre> that must stay on one line: a row or rule of a table drawn in text, or an example's Input /
+// Output. Other lines in a <pre> (LeetCode puts sentences under its schema tables, and an example's Explanation) wrap.
+const DRAWN = /^\s*[|+]|[|+]-{2,}|-{2,}[|+]|^\s*(?:Input|Output)\b/;
+
+/** The lines of a <pre>, each as a Range over its text (a line may run across elements such as <strong>). */
+function linesOf(pre) {
+  const out = [];
+  const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+  let start = null;
+  let last = null;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    start ??= [node, 0];
+    for (let i = node.nodeValue.indexOf('\n'); i !== -1; i = node.nodeValue.indexOf('\n', i + 1)) {
+      const range = document.createRange();
+      range.setStart(...start);
+      range.setEnd(node, i);
+      out.push(range);
+      start = [node, i + 1];
+    }
+    last = node;
+  }
+  if (start && last) {
+    const range = document.createRange();
+    range.setStart(...start);
+    range.setEnd(last, last.nodeValue.length);
+    out.push(range);
+  }
+  return out;
+}
+
+/** The rendered width (px) of what must not wrap in a block: the widest drawn line of a <pre>, laid out on one line
+ *  (measured with wrapping off for that moment), or the whole content of a <table>; 0 when there is none. */
+function drawnWidth(node) {
+  if (node.localName !== 'pre') {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return Math.ceil(range.getBoundingClientRect().width);
+  }
+  const before = node.style.whiteSpace;
+  node.style.whiteSpace = 'pre';
+  let widest = 0;
+  for (const line of linesOf(node)) {
+    if (DRAWN.test(line.toString())) widest = Math.max(widest, line.getBoundingClientRect().width);
+  }
+  node.style.whiteSpace = before;
+  return Math.ceil(widest);
+}
+
+/** The width inside a block's padding (px): where its lines are laid out. */
+function roomOf(node) {
+  const style = getComputedStyle(node);
+  return node.clientWidth - parseFloat(style.paddingLeft || '0') - parseFloat(style.paddingRight || '0');
+}
+
 export function mount(container, slug, hooks = {}) {
   const ws = new Workspace(container, slug, hooks);
   ws.start();
@@ -118,7 +203,8 @@ class Workspace {
     this.api = null;
     this.problem = null;
     this.lang = null;               // the solution's language: the SQL dialect of its file, or python3
-    this.langs = [];                // the languages LeetCode offers for the problem
+    this.langs = [];                // the languages LeetCode accepts the problem in (its Run and Submit)
+    this.localLangs = [];           // the languages it can be written and run in here (the dialect switch)
     this.switching = false;         // a change of dialect is being stored
     this.quiet = false;             // the page, not the learner, is replacing the editor's text
     this.dialectInputs = [];
@@ -133,8 +219,15 @@ class Workspace {
     this.last = null;               // {result, kind} on show, to draw it again
     this.revealButton = null;
     this.abort = new AbortController();
-    this.split = { left: 44, editor: 46, ...store.get(SPLIT_KEY, {}) };
+    // The editor / results split is kept across problems; the statement's width is fitted per problem (fitStatement)
+    // unless the learner drags the divider, which then holds for this problem only.
+    this.split = { editor: 46, ...store.get(SPLIT_KEY, {}), left: LEFT_DEFAULT };
+    this.manualLeft = false;
     this.timer = { ms: 0, since: 0, paused: false, tick: 0 };
+    this.help = '';                 // help used in this sitting: '' | 'hint' | 'solution' (the file's header keeps it)
+    this.ladder = null;             // the hint ladder, {el, setHelp}
+    this.gradeCtl = null;           // the grade control, gradeBar()'s {el, set, disable}
+    this.grading = false;           // a grade is being stored
   }
 
   // ── life cycle ───────────────────────────────────────────────────────────────────────────────────────────
@@ -149,9 +242,13 @@ class Workspace {
       const problem = await api.get(`/api/problem/${encodeURIComponent(this.slug)}`);
       if (!this.alive) return;
       this.problem = problem;
+      this.hooks.onProblem?.(problem);                    // the page follows the problem's track
       this.lang = problem.lang || (problem.track === 'sql' ? 'mysql' : 'python3');
       this.langs = Array.isArray(problem.langs) && problem.langs.length ? problem.langs : [this.lang];
+      this.localLangs = Array.isArray(problem.local_langs) && problem.local_langs.length
+        ? problem.local_langs : this.langs;
       this.attempts = [...(problem.attempts || [])].sort((a, b) => b.ts - a.ts);
+      this.help = typeof problem.help === 'string' ? problem.help : '';
       vocabulary(api, problem.track);
       await this.render();
     } catch (error) {
@@ -223,6 +320,7 @@ class Workspace {
         panels[k].hidden = k !== i;
       });
       if (focus) tabs[i].focus();
+      if (i === 0) this.fitStatement();             // measured only while it shows
     };
     tabs.forEach((tab, i) => {
       tab.addEventListener('click', () => select(i));
@@ -233,14 +331,15 @@ class Workspace {
         }
       });
     });
-    const left = el('section.ws-left', { 'aria-label': 'Problem' },
+    const left = this.leftPane = el('section.ws-left', { 'aria-label': 'Problem' },
       el('div.tabs', { role: 'tablist', 'aria-label': 'Problem' }, tabs),
       this.statement, this.attemptsPanel);
 
     // right: editor, actions, results
     this.editorHost = el('div.ws-editor');
     this.results = el('div.ws-results', { role: 'region', 'aria-label': 'Results', tabindex: '0' },
-      el('p.empty', `Run your code to see how it does on the examples. ${KEYS.run} runs it here, ${KEYS.submit} submits it to LeetCode.`));
+      el('p.empty', `Run your code to see how it does on the examples. ${KEYS.run} runs it here, ${KEYS.submit} submits it to LeetCode.`),
+      p.next ? el('div.ws-solved', el('p.ws-note', 'You have solved this problem.'), nextCard(p.next)) : null);
     const right = el('section.ws-right', { 'aria-label': 'Solution' },
       this.editorHost,
       el('p.sr-only', { id: 'ws-editor-hint' }, 'Tab indents. Press Escape, then Tab, to leave the editor.'),
@@ -252,6 +351,29 @@ class Workspace {
     clear(this.root).append(this.buildHeader(), this.body);
     this.applySplit();
     this.renderAttempts();
+    this.showGrade();
+
+    // the statement pane fits its widest table: now, when the page around it resizes, when fonts or images arrive
+    this.fitStatement();
+    if (typeof ResizeObserver === 'function') {
+      let width = 0;
+      const watch = new ResizeObserver(([entry]) => {
+        const now = Math.round(entry.contentRect.width);
+        if (now !== width) {
+          width = now;
+          this.fitStatement();
+        }
+      });
+      watch.observe(this.body);
+      signal.addEventListener('abort', () => watch.disconnect(), { once: true });
+    }
+    if (document.fonts) {
+      document.fonts.ready.then(() => this.fitStatement());
+      document.fonts.addEventListener?.('loadingdone', () => this.fitStatement(), { signal });
+    }
+    for (const img of this.statement.querySelectorAll('img')) {
+      img.addEventListener('load', () => this.fitStatement(), { once: true, signal });
+    }
 
     // editor
     const editor = await createEditor(this.editorHost, {
@@ -284,6 +406,10 @@ class Workspace {
       type: 'button', 'aria-pressed': 'false', title: 'Time on this problem; it stops while the tab is hidden. Press to pause or resume.',
       onclick: () => this.toggleTimer(),
     });
+    this.copyButton = el('button.btn.ghost.small.ws-copy', {
+      type: 'button', title: 'Copy the problem and your code (unsaved edits too) as Markdown',
+      onclick: () => this.copyProblem(),
+    }, 'Copy', el('span.sr-only', ' the problem and your code as Markdown'));
     return el('header.ws-head',
       el('div.ws-title',
         el('h1', p.num ? el('span.mono.ws-num', `${p.num}.`) : null, ' ', p.title || p.slug),
@@ -291,6 +417,7 @@ class Workspace {
         p.premium ? el('span.tag', 'Premium') : null,
         url ? el('a.ws-lc', { href: url, target: '_blank', rel: 'noopener noreferrer' },
           'LeetCode', el('span', { 'aria-hidden': 'true' }, ' ↗'), el('span.sr-only', ' (opens in a new tab)')) : null,
+        this.copyButton,
         el('span.ws-head-end', this.buildDialect(), this.timerButton)),
       this.buildDialectNote(),
       this.buildBlocks(),
@@ -303,8 +430,14 @@ class Workspace {
     return this.problem.track === 'sql';
   }
 
+  /** The dialects the switch offers: those that can be written and run here (local_langs). */
   offeredDialects() {
-    return this.isSql() ? this.langs.filter((lang) => DIALECT[lang]) : [];
+    return this.isSql() ? this.localLangs.filter((lang) => DIALECT[lang]) : [];
+  }
+
+  /** Does LeetCode accept the solution's current language, so that Run on LeetCode and Submit can send it? */
+  onLeetCode() {
+    return this.langs.includes(this.lang);
   }
 
   editorLang() {
@@ -341,15 +474,49 @@ class Workspace {
   }
 
   buildDialectNote() {
-    const offered = this.offeredDialects();
-    if (offered.length !== 1 || offered[0] !== 'mysql') return null;
-    return el('p.ws-dialect-note',
-      'LeetCode offers this problem in MySQL only, so it is written in MySQL here. Run checks it on a MySQL-to-SQLite ',
-      'translation; Run on LeetCode and Submit use LeetCode\'s own MySQL.');
+    if (!this.isSql()) return null;
+    this.dialectNote = el('p.ws-dialect-note', { id: 'ws-dialect-note', hidden: true });
+    this.showDialectNote();
+    return this.dialectNote;
+  }
+
+  /** The sentence under the title for a problem LeetCode does not judge in every dialect offered here. */
+  showDialectNote() {
+    const note = this.dialectNote;
+    if (!note) return;
+    const name = DIALECT[this.lang] || this.lang;
+    const judged = this.langs.filter((lang) => DIALECT[lang]).map((lang) => DIALECT[lang]).join(' or ');
+    const localOnly = this.offeredDialects().filter((lang) => !this.langs.includes(lang)).map((lang) => DIALECT[lang]);
+    if (!this.onLeetCode()) {
+      clear(note).append(el('strong', `LeetCode has no ${name} judge for this problem`),
+        `, so Run checks your ${name} here on the examples; switch to ${judged} to run it on LeetCode or submit it.`);
+    } else if (localOnly.length) {
+      clear(note).append(`LeetCode judges this problem in ${judged} only: Run checks ${name} here on a translation to `,
+        `SQLite, and Run on LeetCode and Submit use LeetCode's ${name}. ${localOnly.join(' and ')} runs here only.`);
+    }
+    note.hidden = this.onLeetCode() && !localOnly.length;
   }
 
   showDialect() {
     for (const input of this.dialectInputs) input.checked = input.value === this.lang;
+  }
+
+  /** Run, Run on LeetCode and Submit: off while a request is out; the two LeetCode ones also while LeetCode does not
+   * accept the chosen dialect. */
+  enableButtons() {
+    if (!this.buttons) return;
+    const leetcode = this.onLeetCode();
+    for (const [name, button] of Object.entries(this.buttons)) {
+      const blocked = name !== 'local' && !leetcode;
+      button.disabled = !!this.pending || blocked;
+      if (blocked) {
+        button.title = `LeetCode has no ${DIALECT[this.lang] || this.lang} judge for this problem.`;
+        button.setAttribute('aria-describedby', 'ws-dialect-note');
+      } else {
+        button.removeAttribute('title');
+        button.removeAttribute('aria-describedby');
+      }
+    }
   }
 
   enableDialect() {
@@ -406,9 +573,31 @@ class Workspace {
     }
     this.editor.setLang(this.editorLang(), this.editorLabel());
     this.showDialect();
+    this.showDialectNote();
+    this.enableButtons();
     const name = DIALECT[this.lang];
-    toast(swapped ? `Now in ${name}: the editor holds LeetCode's ${name} starting code.`
-      : `Now in ${name}. Your code was kept as it is; make sure it is valid ${name}.`);
+    const here = this.onLeetCode() ? '' : ` It runs here only: LeetCode has no ${name} judge for this problem.`;
+    const whose = this.onLeetCode() ? 'LeetCode\'s' : 'a';
+    toast((swapped ? `Now in ${name}: the editor holds ${whose} ${name} starting code.`
+      : `Now in ${name}. Your code was kept as it is; make sure it is valid ${name}.`) + here);
+  }
+
+  // ── copy ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /** Puts the problem and the editor's code, as it is now, on the clipboard as Markdown. */
+  async copyProblem() {
+    const code = this.editor ? this.editor.getValue() : this.problem.code || '';
+    const text = problemMarkdown(this.problem, code, this.isSql() ? this.lang : 'python3');
+    try {
+      await copyText(text);
+    } catch (error) {
+      if (this.alive) {
+        toast(`Nothing was copied: ${String(error.message).replace(/\.$/, '')}.`,
+          { kind: 'error', action: 'Try again', onAction: () => this.copyProblem() });
+      }
+      return;
+    }
+    if (this.alive) toast('Copied the problem and your code');
   }
 
   setLogin(login) {
@@ -441,13 +630,12 @@ class Workspace {
       if (primary.tier) list.append(el('span.tag', TIER[primary.tier] || primary.tier));
     }
     if (requires.length) list.append(el('span.ws-block-label', 'also uses'), ...requires.map((b) => chip(b, false)));
-    if (primary && (primary.cue || primary.trap)) {
-      list.append(el('details.ws-cue',
-        el('summary', 'Cue and trap'),
-        el('div.ws-cue-body',
-          primary.cue ? el('p', el('strong', 'Cue: '), primary.cue) : null,
-          primary.trap ? el('p', el('strong', 'Trap: '), primary.trap) : null)));
-    }
+    this.ladder = hintLadder({
+      primary, turnsOn: p.turns_on, help: this.help,
+      onOpen: () => this.useHint(),
+      openProp: this.hooks.openProp ? (prop) => this.hooks.openProp(prop.id) : null,   // else the link's own hash
+    });
+    if (this.ladder) list.append(this.ladder.el);
 
     const cold = primary && primary.tier === 'cold';
     if (cold && !this.revealed) {
@@ -482,17 +670,18 @@ class Workspace {
     };
     this.progress = el('span.ws-progress', { role: 'status' });
     this.saveState = el('span.ws-save', { role: 'status' });
+    this.enableButtons();
 
-    // "Log it myself": an attempt made somewhere else
+    // "Log it myself": a sitting done somewhere else, graded with the same words as the grade control
+    this.logChoice = { grade: '', miss: '' };
+    this.logGrade = gradeBar({ name: 'ws-log-grade', onChange: (choice) => { this.logChoice = choice; } });
     this.logMinutes = el('input', { type: 'number', id: 'ws-log-minutes', name: 'minutes', min: '0', max: '1440', step: '1', required: true, inputmode: 'numeric' });
     this.logNote = el('input', { type: 'text', id: 'ws-log-note', name: 'note', maxlength: '300', autocomplete: 'off' });
     this.logError = el('p.ws-form-error', { id: 'ws-log-error', role: 'alert', hidden: true });
     this.logSubmit = el('button.btn.small.primary', { type: 'submit' }, 'Log attempt');
     this.logForm = el('form.ws-log', { id: 'ws-log', hidden: true, novalidate: true, onsubmit: (e) => this.logAttempt(e) },
-      el('fieldset',
-        el('legend', 'Solved or tried it somewhere else?'),
-        el('label.ws-radio', el('input', { type: 'radio', name: 'verdict', value: 'accepted', required: true }), ' Accepted'),
-        el('label.ws-radio', el('input', { type: 'radio', name: 'verdict', value: 'wrong' }), ' Wrong')),
+      el('p.ws-log-title', 'Solved or tried it somewhere else? Log that sitting.'),
+      this.logGrade.el,
       el('label', { for: 'ws-log-minutes' }, 'Minutes'), this.logMinutes,
       el('label', { for: 'ws-log-note' }, 'Note ', el('span.faint', '(optional)')), this.logNote,
       this.logSubmit,
@@ -507,18 +696,195 @@ class Workspace {
         this.buttons.local, this.buttons.leetcode, this.buttons.submit,
         this.progress,
         el('span.ws-actions-end', this.saveState, this.logToggle)),
+      this.buildGrade(),
       this.logForm);
+  }
+
+  // ── the grade of the sitting ─────────────────────────────────────────────────────────────────────────────
+
+  /** The grade control under the Run / Submit row: how the latest counted attempt went, changeable at any time. */
+  buildGrade() {
+    this.gradeSubject = el('p.ws-grade-subject', { id: 'ws-grade-subject' });
+    this.gradeAfter = el('div.ws-grade-after');
+    this.gradeCtl = gradeBar({ name: 'ws-grade', onChange: (choice) => this.onGrade(choice) });
+    this.gradeCtl.el.setAttribute('aria-describedby', 'ws-grade-subject');
+    return el('div.ws-grade', this.gradeSubject, this.gradeCtl.el, this.gradeAfter);
+  }
+
+  /** Draws the grade control for what it now speaks for (workspace-grade.js gradeTarget). */
+  showGrade() {
+    if (!this.gradeCtl) return;
+    const { attempt, passedRun } = gradeTarget(this.attempts);
+    if (attempt) {
+      this.gradeCtl.set({ grade: attempt.grade || '', miss: attempt.miss || '', graded: !attempt.grade || !!attempt.graded });
+      this.gradeSubject.textContent = `Your latest attempt that counts: ${ORIGIN[attempt.origin] || attempt.origin}, `
+        + `${ago(attempt.ts)}. Change its grade at any time.`;
+    } else {
+      this.gradeCtl.set({ grade: '', miss: '', graded: true });
+      this.gradeSubject.textContent = passedRun
+        ? 'Your last run passed, and runs do not count: picking a grade records this solve.'
+        : 'Nothing that counts is recorded yet: picking a grade logs this sitting (gave up? pick Not solved).';
+    }
+  }
+
+  /** The learner picked a grade (or what was missing) in the grade control. */
+  async onGrade(choice) {
+    if (this.grading) return;
+    const { attempt } = gradeTarget(this.attempts);
+    if (attempt) await this.regrade(attempt.id, choice, this.gradeCtl);
+    else await this.logSitting(choice);
+  }
+
+  /** Changes the grade of a recorded attempt (POST /api/attempt/{id}/grade) and shows what it moved. */
+  async regrade(id, choice, control) {
+    const attempt = this.attempts.find((a) => a.id === id);
+    if (!attempt || this.grading) return;
+    this.grading = true;
+    control.disable(true);
+    let answer;
+    try {
+      answer = await this.api.post(`/api/attempt/${encodeURIComponent(id)}/grade`, { grade: choice.grade, miss: choice.miss || '' });
+    } catch (error) {
+      if (!this.alive) return;
+      control.set({ grade: attempt.grade || '', miss: attempt.miss || '', graded: !attempt.grade || !!attempt.graded });
+      const missing = error.status === 404 && !(error.data && error.data.error);
+      toast(`The grade was not saved: ${missing ? 'the server cannot store grades yet (it needs a restart).' : error.message}`, { kind: 'error' });
+      return;
+    } finally {
+      this.grading = false;
+      if (this.alive) control.disable(false);
+    }
+    if (!this.alive) return;
+    const stored = (answer && answer.attempt) || {};
+    Object.assign(attempt, { grade: stored.grade ?? choice.grade, miss: stored.miss ?? (choice.miss || ''), graded: stored.graded ?? true });
+    this.afterGrade(attempt, (answer && answer.mastery) || []);
+  }
+
+  /** Logs this sitting by hand with the grade picked: nothing that counts is recorded for it yet. */
+  async logSitting(choice) {
+    this.grading = true;
+    this.gradeCtl.disable(true);
+    let result;
+    try {
+      result = await this.api.post('/api/attempt', { slug: this.slug, grade: choice.grade, miss: choice.miss || '',
+        help: this.help, minutes: this.minutes() });
+    } catch (error) {
+      if (this.alive) {
+        this.showGrade();
+        toast(`The sitting was not logged: ${error.message}`, { kind: 'error' });
+      }
+      return;
+    } finally {
+      this.grading = false;
+      if (this.alive) this.gradeCtl.disable(false);
+    }
+    const verdict = choice.grade === 'fail' ? 'wrong' : 'accepted';
+    try {
+      if (this.hooks.onAttempt) this.hooks.onAttempt({ verdict, origin: 'manual', ...result });
+    } catch (error) {
+      console.error(error);
+    }
+    if (!this.alive) return;
+    this.resetTimer();
+    const attempt = { id: result.attempt_id, ts: Date.now() / 1000, verdict, origin: 'manual', trace_id: result.trace_id ?? null,
+      counts: true, grade: result.grade || '', miss: result.miss || '', graded: !!result.graded };
+    this.addAttempt(attempt);
+    this.setHelp(result.help);
+    await this.showResult({ verdict, message: `Logged by hand: ${gradeLabel(choice.grade)}`, symptoms: [],
+      mastery: result.mastery, trace_id: result.trace_id ?? null, next: result.next || null }, 'manual');
+  }
+
+  /** After a grade change: the lists, the control, the blocks it moved (here and on the map), a spoken line. */
+  afterGrade(attempt, mastery) {
+    this.renderAttempts();
+    this.showGrade();
+    const lines = masteryLines(mastery, (id) => this.openBlock(id));
+    clear(this.gradeAfter).append(el('p.ws-note', `Saved: ${gradeLabel(attempt.grade)}.`), lines);
+    announce(`Grade saved: ${gradeLabel(attempt.grade)}.`);
+    try {
+      if (this.hooks.onAttempt) this.hooks.onAttempt({ verdict: attempt.verdict, origin: attempt.origin, mastery, trace_id: null });
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  // ── hints ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /** A hint step was opened: this sitting counts as "With a hint" from now on, recorded in the file's header. */
+  async useHint() {
+    if (this.help) return;
+    this.setHelp('hint');
+    announce('Hint opened: this solve now counts as With a hint.');
+    const code = this.editor ? this.editor.getValue() : (this.problem.code || '');
+    try {
+      const answer = await this.api.put(`/api/code/${encodeURIComponent(this.slug)}`, { ...this.codeBody(code), help: 'hint' });
+      if (this.alive && answer && typeof answer.help === 'string' && answer.help) this.setHelp(answer.help);
+    } catch (error) {
+      if (this.alive) toast(`The hint was not recorded on the server (${error.message}); Run and Submit still send it.`, { kind: 'error' });
+    }
+  }
+
+  setHelp(help) {
+    if (typeof help !== 'string') return;
+    this.help = help;
+    if (this.ladder) this.ladder.setHelp(help);
   }
 
   // ── the two resizable splits ─────────────────────────────────────────────────────────────────────────────
 
   applySplit() {
-    this.split.left = clamp(Number(this.split.left) || 44, 20, 75);
+    this.split.left = clamp(Number(this.split.left) || LEFT_DEFAULT, 20, 90);    // a fit may pass 75 on a wide screen
     this.split.editor = clamp(Number(this.split.editor) || 46, 15, 85);
     this.body.style.setProperty('--ws-left', `${this.split.left}%`);
     this.body.style.setProperty('--ws-editor', `${this.split.editor}%`);
     this.colResizer.setAttribute('aria-valuenow', String(Math.round(this.split.left)));
+    this.colResizer.setAttribute('aria-valuemax', String(Math.max(75, Math.round(this.split.left))));
     this.rowResizer.setAttribute('aria-valuenow', String(Math.round(this.split.editor)));
+  }
+
+  /**
+   * Widens the statement pane just enough that its widest preformatted block (a <pre>: the ASCII tables of a SQL
+   * statement, a wide example; or a table) shows without wrapping or scrolling: the pane grows by the most any such
+   * block overflows (scrollWidth - clientWidth, the real rendered widths, padding included). Never narrower than
+   * LEFT_DEFAULT %, never so wide that the editor side gets less than EDITOR_MIN px; what still does not fit scrolls
+   * sideways in its own block (made focusable then, so the keyboard can scroll it). Skipped after the learner
+   * dragged the divider on this problem, and while the statement is hidden (nothing to measure). A second pass on
+   * the next frame settles a change of the pane's own scrollbar.
+   */
+  fitStatement(again = true) {
+    if (!this.alive || !this.body || !this.statement || this.statement.hidden || !this.statement.isConnected) return;
+    const total = this.body.clientWidth;
+    const pane = this.leftPane.getBoundingClientRect().width;
+    if (!total || !pane) return;
+    const wide = [...this.statement.querySelectorAll('pre, table')];
+    const need = new Map(wide.map((node) => [node, drawnWidth(node)]));
+    if (!this.manualLeft) {
+      // How far each block's drawn lines are from the room inside its padding: positive when they would wrap or
+      // overflow, negative when the pane could be narrower.
+      const over = wide.reduce((most, node) => (need.get(node) ? Math.max(most, need.get(node) - roomOf(node)) : most), -Infinity);
+      const floor = (LEFT_DEFAULT / 100) * total;
+      const cap = Math.max(floor, total - RESIZER - EDITOR_MIN);
+      const want = Number.isFinite(over) ? clamp(pane + over + 1, floor, cap) : floor;
+      const percent = (want / total) * 100;
+      if (Math.abs(percent - this.split.left) > 0.05) {
+        this.split.left = percent;
+        this.applySplit();
+        if (again) requestAnimationFrame(() => this.fitStatement(false));
+      }
+    }
+    for (const node of wide) {             // drawn lines that still do not fit scroll; the keyboard can scroll them too
+      const scrolls = need.get(node) > roomOf(node) + 1;
+      node.classList.toggle('ws-scroll', scrolls);
+      if (scrolls && !node.hasAttribute('tabindex')) {
+        node.setAttribute('tabindex', '0');
+        node.setAttribute('role', 'region');
+        node.setAttribute('aria-label', node.localName === 'pre' ? 'Wide example: scroll sideways' : 'Wide table: scroll sideways');
+      } else if (!scrolls && node.getAttribute('role') === 'region') {
+        node.removeAttribute('tabindex');
+        node.removeAttribute('role');
+        node.removeAttribute('aria-label');
+      }
+    }
   }
 
   makeResizer(which) {
@@ -529,12 +895,26 @@ class Workspace {
       'aria-orientation': horizontalBar ? 'horizontal' : 'vertical',
       'aria-valuemin': String(lo), 'aria-valuemax': String(hi),
       'aria-label': horizontalBar ? 'Resize the editor and the results (arrow keys)' : 'Resize the statement and the editor (arrow keys)',
-      title: 'Drag to resize; double-click to reset',
+      title: horizontalBar ? 'Drag to resize; double-click to reset'
+        : 'Drag to resize (holds for this problem); double-click to fit the statement again',
     });
+    // The editor / results split is remembered across problems. The statement's width is the learner's for this
+    // problem once dragged; a reset (double-click, Enter) hands it back to fitStatement.
     const set = (value, persist) => {
+      if (!horizontalBar) this.manualLeft = true;
       this.split[which] = clamp(value, lo, hi);
       this.applySplit();
-      if (persist) store.set(SPLIT_KEY, { left: this.split.left, editor: this.split.editor });
+      if (persist) store.set(SPLIT_KEY, { editor: this.split.editor });
+    };
+    const reset = () => {
+      if (horizontalBar) {
+        set(initial, true);
+        return;
+      }
+      this.manualLeft = false;
+      this.split.left = initial;
+      this.applySplit();
+      this.fitStatement();
     };
     bar.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
@@ -549,13 +929,14 @@ class Workspace {
       const up = () => {
         bar.classList.remove('dragging');
         bar.removeEventListener('pointermove', move);
-        store.set(SPLIT_KEY, { left: this.split.left, editor: this.split.editor });
+        store.set(SPLIT_KEY, { editor: this.split.editor });
+        if (!horizontalBar) this.fitStatement();    // tables that no longer fit get their own scroll
       };
       bar.addEventListener('pointermove', move);
       bar.addEventListener('pointerup', up, { once: true });
       bar.addEventListener('pointercancel', up, { once: true });
     });
-    bar.addEventListener('dblclick', () => set(initial, true));
+    bar.addEventListener('dblclick', reset);
     bar.addEventListener('keydown', (e) => {
       const step = e.shiftKey ? 10 : 2;
       const [less, more] = horizontalBar ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
@@ -563,9 +944,10 @@ class Workspace {
       else if (e.key === more) set(this.split[which] + step, true);
       else if (e.key === 'Home') set(lo, true);
       else if (e.key === 'End') set(hi, true);
-      else if (e.key === 'Enter') set(initial, true);
+      else if (e.key === 'Enter') reset();
       else return;
       e.preventDefault();
+      if (!horizontalBar) this.fitStatement();
     });
     return bar;
   }
@@ -713,8 +1095,8 @@ class Workspace {
   setPending(kind) {
     this.pending = kind;
     clearInterval(this.pendingTick);
+    this.enableButtons();
     for (const [name, button] of Object.entries(this.buttons)) {
-      button.disabled = !!kind;
       button.classList.toggle('busy', name === kind);
       if (name === kind) button.setAttribute('aria-busy', 'true');
       else button.removeAttribute('aria-busy');
@@ -736,6 +1118,13 @@ class Workspace {
 
   async act(kind) {
     if (this.pending || this.switching || !this.editor) return;
+    if (kind !== 'local' && !this.onLeetCode()) {           // the shortcut, while the button is off
+      const name = DIALECT[this.lang] || this.lang;
+      const judged = this.langs.map((lang) => DIALECT[lang] || lang).join(' or ');
+      this.showMessage(`LeetCode has no ${name} judge for this problem.`,
+        `Run checks your ${name} here; switch to ${judged} to run it on LeetCode or submit it.`);
+      return;
+    }
     const code = this.editor.getValue();
     if (!code.trim()) {
       this.showMessage('There is no code to run yet.', 'Write a solution in the editor first.');
@@ -743,7 +1132,7 @@ class Workspace {
     }
     this.save();                       // not awaited: the code travels in the request itself
     this.setPending(kind);
-    const body = { slug: this.slug, ...this.codeBody(code) };     // SQL: in the dialect the switch shows
+    const body = { slug: this.slug, ...this.codeBody(code), help: this.help };     // SQL: in the dialect the switch shows
     let result;
     try {
       result = kind === 'submit'
@@ -765,10 +1154,13 @@ class Workspace {
     if (!this.alive) return;
     this.setPending(null);
     if (result.attempt_id) {
-      this.addAttempt({ id: result.attempt_id, ts: Date.now() / 1000, verdict: result.verdict,
+      const attempt = { id: result.attempt_id, ts: Date.now() / 1000, verdict: result.verdict,
         origin: kind === 'submit' ? 'submit' : kind === 'leetcode' ? 'run_leetcode' : 'run_local',
-        trace_id: result.trace_id ?? null });
+        trace_id: result.trace_id ?? null, grade: result.grade || '', miss: result.miss || '', graded: !!result.graded };
+      if (typeof result.counts === 'boolean') attempt.counts = result.counts;
+      this.addAttempt(attempt);
     }
+    this.setHelp(result.help);
     if (kind === 'submit' && result.verdict === 'accepted') this.resetTimer();
     await this.showResult(result, kind);
   }
@@ -797,9 +1189,10 @@ class Workspace {
       });
       node.append(this.card);
     }
+    if (result.next) node.prepend(nextCard(result.next));            // solved: the one next step comes first
     clear(this.results).append(node);
     this.results.scrollTop = 0;
-    announce(sentence);
+    announce(result.next ? `${sentence}. Next problem: ${result.next.title || result.next.slug}.` : sentence);
   }
 
   showMessage(title, text) {
@@ -821,8 +1214,10 @@ class Workspace {
   addAttempt(attempt) {
     this.attempts.unshift(attempt);
     this.renderAttempts();
+    this.showGrade();
   }
 
+  /** The Attempts tab: every attempt, newest first; one that counts shows its grade, which can be changed there. */
   renderAttempts() {
     const p = this.problem;
     this.attemptsCount.textContent = this.attempts.length ? String(this.attempts.length) : '';
@@ -830,23 +1225,38 @@ class Workspace {
       clear(this.attemptsPanel).append(el('p.empty', 'No attempts on this problem yet.'));
       return;
     }
-    clear(this.attemptsPanel).append(el('ol.ws-attempt-list', this.attempts.map((a) => {
-      const good = a.verdict === 'accepted';
-      const traced = a.trace_id !== null && a.trace_id !== undefined;
-      return el('li',
-        stateDot(good ? 'accepted' : 'failed', verdictLabel(a.verdict)),
-        el('span.ws-attempt-verdict', verdictLabel(a.verdict)),
-        el('span.ws-attempt-origin', ORIGIN[a.origin] || a.origin || ''),
-        el('time.ws-attempt-time', { datetime: new Date(a.ts * 1000).toISOString(), title: fullTime(a.ts) }, ago(a.ts)),
-        traced ? el('a.ws-attempt-trace', {
-          href: `#/${p.track}/t/${a.trace_id}`,
-          onclick: (e) => {
-            if (!this.hooks.openTrace || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-            e.preventDefault();
-            this.hooks.openTrace(a.trace_id);
-          },
-        }, 'trace', el('span.sr-only', ` of this ${verdictLabel(a.verdict)} attempt`)) : null);
-    })));
+    const open = new Set([...this.attemptsPanel.querySelectorAll('details.ws-att-change[open]')].map((d) => d.dataset.id));
+    clear(this.attemptsPanel).append(
+      el('p.ws-note.ws-att-intro', 'Each attempt that counts carries a grade: how that sitting went. Change any of them here.'),
+      el('ol.ws-attempt-list', this.attempts.map((a) => {
+        const good = a.verdict === 'accepted';
+        const traced = a.trace_id !== null && a.trace_id !== undefined;
+        const counts = counted(a);
+        let change = null;
+        if (counts && a.id) {
+          const control = gradeBar({ grade: a.grade || '', miss: a.miss || '', graded: !a.grade || !!a.graded,
+            name: `ws-att-${a.id}`, onChange: (choice) => this.regrade(a.id, choice, control) });
+          change = el('details.ws-att-change', { dataset: { id: String(a.id) }, open: open.has(String(a.id)) },
+            el('summary', 'Change the grade', el('span.sr-only', ` of the ${ORIGIN[a.origin] || a.origin} ${ago(a.ts)}`)),
+            control.el);
+        }
+        return el('li',
+          el('div.ws-att-line',
+            stateDot(good ? 'accepted' : 'failed', verdictLabel(a.verdict)),
+            el('span.ws-attempt-verdict', verdictLabel(a.verdict)),
+            el('span.ws-attempt-origin', ORIGIN[a.origin] || a.origin || ''),
+            el('time.ws-attempt-time', { datetime: new Date(a.ts * 1000).toISOString(), title: fullTime(a.ts) }, ago(a.ts)),
+            traced ? el('a.ws-attempt-trace', {
+              href: `#/${p.track}/t/${a.trace_id}`,
+              onclick: (e) => {
+                if (!this.hooks.openTrace || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+                e.preventDefault();
+                this.hooks.openTrace(a.trace_id);
+              },
+            }, 'trace', el('span.sr-only', ` of this ${verdictLabel(a.verdict)} attempt`)) : el('span')),
+          el('div.ws-att-grade-line', counts ? gradeWords(a) : el('span.ws-att-grade.faint', 'a passing run: it does not count')),
+          change);
+      })));
   }
 
   toggleLog(open = this.logForm.hidden) {
@@ -855,27 +1265,29 @@ class Workspace {
     if (open) {
       this.logMinutes.value = String(Math.max(1, this.minutes()));
       this.logError.hidden = true;
-      this.logForm.querySelector('input[name="verdict"]').focus();
+      this.logForm.querySelector('input[type="radio"]').focus();
     }
   }
 
   async logAttempt(e) {
     e.preventDefault();
     const data = new FormData(this.logForm);
-    const verdict = data.get('verdict');
+    const { grade, miss } = this.logChoice;
+    const verdict = grade === 'fail' ? 'wrong' : 'accepted';
     const minutes = Number(data.get('minutes'));
     const fail = (message, field) => {
       this.logError.textContent = message;
       this.logError.hidden = false;
       if (field) field.focus();
     };
-    if (verdict !== 'accepted' && verdict !== 'wrong') return fail('Choose Accepted or Wrong.', this.logForm.querySelector('input[name="verdict"]'));
+    if (!grade) return fail('Choose how it went: Clean, Self-fixed, With a hint or Not solved.', this.logForm.querySelector('input[type="radio"]'));
     if (data.get('minutes') === '' || !Number.isFinite(minutes) || minutes < 0) return fail('Enter the minutes you spent, 0 or more.', this.logMinutes);
     this.logError.hidden = true;
     this.logSubmit.disabled = true;
     let result;
     try {
-      result = await this.api.post('/api/attempt', { slug: this.slug, verdict, minutes, note: String(data.get('note') || '').trim() });
+      result = await this.api.post('/api/attempt', { slug: this.slug, grade, miss: miss || '', help: this.help, minutes,
+        note: String(data.get('note') || '').trim() });
     } catch (error) {
       if (this.alive) {
         this.logSubmit.disabled = false;
@@ -891,11 +1303,16 @@ class Workspace {
     if (!this.alive) return;
     this.logSubmit.disabled = false;
     this.logForm.reset();
+    this.logChoice = { grade: '', miss: '' };
+    this.logGrade.set({ grade: '', miss: '', graded: true });
     this.toggleLog(false);
     this.logToggle.focus();
     this.resetTimer();
-    this.addAttempt({ id: result.attempt_id, ts: Date.now() / 1000, verdict, origin: 'manual', trace_id: result.trace_id ?? null });
-    await this.showResult({ verdict, message: `${minutes} min`, symptoms: [], mastery: result.mastery, trace_id: result.trace_id ?? null }, 'manual');
+    this.addAttempt({ id: result.attempt_id, ts: Date.now() / 1000, verdict, origin: 'manual', trace_id: result.trace_id ?? null,
+      counts: true, grade: result.grade || '', miss: result.miss || '', graded: !!result.graded });
+    this.setHelp(result.help);
+    await this.showResult({ verdict, message: `Logged by hand: ${gradeLabel(grade)} · ${minutes} min`, symptoms: [],
+      mastery: result.mastery, trace_id: result.trace_id ?? null, next: result.next || null }, 'manual');
   }
 
   // ── leaving for the map ──────────────────────────────────────────────────────────────────────────────────

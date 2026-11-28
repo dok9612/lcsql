@@ -10,8 +10,11 @@
  *   svg(tag, attrs, ...children) -> SVGElement        the same, in the SVG namespace
  *   fill(node, ...children) -> node                    replace a node's children (same child rules as el)
  *   toast(message, {action, onAction, kind, timeout}) -> {close()}
- *       A notification at the bottom left. With `action` (a button label) it stays until closed and calls
- *       onAction on click; without, it leaves after `timeout` ms (default 6000; 0 keeps it). kind: 'info' | 'error'.
+ *       A notification at the bottom left. It leaves by itself after `timeout` ms (default 6000, or 9000 when it
+ *       has an `action`, a button label whose click calls onAction; 0 keeps it until it is closed), and waits while
+ *       the pointer or the keyboard focus is on it. The same notice again replaces the one on screen instead of
+ *       stacking under it. What a notice says must also be findable without it (a failure's trace is in the
+ *       workspace's results and in the map's open traces). kind: 'info' | 'error'.
  *   STATE     {unseen|weak|shaky|solid: {label, glyph, cssVar}}   the mastery states: text label, the glyph that
  *             goes with the colour, and the name of the CSS custom property holding the colour.
  *   stateDot(state) -> Element    the round state mark (also takes a problem status: accepted | failed | unseen)
@@ -176,11 +179,14 @@ function showRegion(region, on) {
   } catch { /* no Popover API: the .open class shows it */ }
 }
 
-export function toast(message, { action, onAction, kind = 'info', timeout = 6000 } = {}) {
+export function toast(message, { action, onAction, kind = 'info', timeout } = {}) {
   const region = toastRegion();
   const prior = document.activeElement;
+  const life = timeout ?? (action ? 9000 : 6000);         // something to press gets a little longer
+  const key = `${kind}|${String(message)}|${action ?? ''}`;
+  for (const old of [...region.children]) if (old.dataset.key === key) old.remove();   // said again: once on screen
   let timer = 0;
-  const node = el('div.toast', { class: kind === 'error' ? 'error' : null },
+  const node = el('div.toast', { class: kind === 'error' ? 'error' : null, dataset: { key } },
     el('span.msg', message),
     action ? el('button.btn.small', { type: 'button', onclick: () => { close(); onAction?.(); } }, action) : null,
     el('button.x', { type: 'button', 'aria-label': 'Close notification', onclick: () => close(true) }, '×'));
@@ -203,8 +209,8 @@ export function toast(message, { action, onAction, kind = 'info', timeout = 6000
 
   const arm = () => {
     clearTimeout(timer);
-    if (!action && timeout > 0) {
-      timer = setTimeout(() => (node.matches(':hover') || node.contains(document.activeElement) ? arm() : close()), timeout);
+    if (life > 0) {
+      timer = setTimeout(() => (node.matches(':hover') || node.contains(document.activeElement) ? arm() : close()), life);
     }
   };
   region.append(node);

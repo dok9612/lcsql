@@ -423,6 +423,94 @@ def test_sync_refuses_an_unknown_track(con, log):
     assert out["stopped"].startswith("Unknown track 'math'") and log == []
 
 
+# ───────────────────────── what LeetCode offers ─────────────────────────
+
+MY_ONLY = [{"langSlug": "mysql", "code": "# mine\n"}]
+BOTH = [{"langSlug": "mysql", "code": "# mine\n"}, {"langSlug": "postgresql", "code": "-- pg\n"}]
+
+
+class OfferingLeetCode(FakeLeetCode):
+    """Answers each question with the starting code and metadata given for its slug; a slug not given gets none."""
+
+    def __init__(self, log, offers, **kw):
+        super().__init__([], log, **kw)
+        self.offers = offers
+
+    def fetch_question(self, slug: str) -> dict | None:
+        question = super().fetch_question(slug)
+        snippets, meta = self.offers.get(slug, (None, None))
+        return {**question, "codeSnippets": snippets, "metaData": json.dumps(meta) if meta is not None else None}
+
+
+@pytest.fixture
+def offered(con):
+    """q-one and q-two stored with MySQL only (q-two's tables in MySQL DDL), a-one with Python."""
+    con.executemany("UPDATE problem SET snippets = ?, meta = ? WHERE slug = ?",
+                    [(json.dumps(MY_ONLY), json.dumps({"mysql": ["create table t (a int)"]}), "q-one"),
+                     (json.dumps(MY_ONLY), "{}", "q-two"),
+                     (json.dumps([{"langSlug": "python3", "code": "class Solution: ..."}]), "{}", "a-one")])
+    con.commit()
+    return con
+
+
+def _stored(con, slug: str) -> tuple:
+    snippets, meta = con.execute("SELECT snippets, meta FROM problem WHERE slug = ?", (slug,)).fetchone()
+    return json.loads(snippets), json.loads(meta)
+
+
+def test_refresh_stores_a_dialect_leetcode_now_offers(offered, log):
+    pg_meta = {"mysql": ["create table t (a int)"], "postgresql": ["create table t (a int)"]}
+    client = OfferingLeetCode(log, {"q-one": (BOTH, pg_meta), "q-two": (MY_ONLY, {})})
+
+    out = importer.refresh_offers(offered, "sql", client=client)
+
+    assert out == {"asked": 2, "changed": ["q-one"], "stopped": "",
+                   "offers": {"q-one": ["mysql", "postgresql"], "q-two": ["mysql"]}}
+    assert log == [("whoami",), ("sleep", 1.5), ("fetch", "q-one"), ("sleep", 1.5), ("fetch", "q-two")]
+    assert _stored(offered, "q-one") == (BOTH, pg_meta)                    # the workspace now offers PostgreSQL
+    assert _stored(offered, "q-two") == (MY_ONLY, {})
+    assert offered.execute("SELECT content FROM problem WHERE slug = 'q-one'").fetchone()[0] == "<p>x</p>"
+    assert not offered.in_transaction
+    del log[:]
+    again = importer.refresh_offers(offered, "sql", client=client)        # q-one has PostgreSQL now: not asked
+    assert again == {"asked": 1, "changed": [], "offers": {"q-two": ["mysql"]}, "stopped": ""}
+
+
+def test_refresh_dry_run_and_named_slugs_change_nothing(offered, log):
+    before = _dump(offered, "problem", "testcase")
+    client = OfferingLeetCode(log, {"q-one": (BOTH, {}), "a-one": (MY_ONLY, {})})
+
+    out = importer.refresh_offers(offered, slugs=["q-one", "a-one", "not-stored"], dry_run=True, client=client)
+
+    assert out["changed"] == ["q-one", "a-one"] and out["asked"] == 2       # only stored problems are asked for
+    assert _dump(offered, "problem", "testcase") == before
+
+
+def test_refresh_keeps_a_row_when_leetcode_sends_no_code(offered, log):
+    before = _dump(offered, "problem")
+    out = importer.refresh_offers(offered, "sql", client=OfferingLeetCode(log, {"q-two": ([], {})}))
+
+    assert out == {"asked": 2, "changed": [], "offers": {}, "stopped": ""}
+    assert _dump(offered, "problem") == before
+
+
+@pytest.mark.parametrize("error", [leetcode.Refused(403), leetcode.Refused(429)])
+def test_refresh_stops_at_the_first_refusal(offered, log, error):
+    client = OfferingLeetCode(log, {"q-two": (BOTH, {})}, fails={"q-one": error})
+
+    out = importer.refresh_offers(offered, "sql", client=client)
+
+    assert out == {"asked": 0, "changed": [], "offers": {}, "stopped": str(error)}
+    assert log[-1] == ("fetch", "q-one")                                   # nothing was sent after it
+
+
+def test_refresh_needs_a_login_and_a_known_track(offered, log):
+    no_login = OfferingLeetCode(log, {}, login_why="No LeetCode login found.")
+    assert importer.refresh_offers(offered, "sql", client=no_login)["stopped"] == "No LeetCode login found."
+    assert importer.refresh_offers(offered, "math", client=no_login)["stopped"].startswith("Unknown track 'math'")
+    assert log == [("whoami",)]
+
+
 # ───────────────────────── everything ─────────────────────────
 
 def test_import_all_runs_every_step_and_is_repeatable(con, src):

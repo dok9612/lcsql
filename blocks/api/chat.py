@@ -1,7 +1,9 @@
-"""Ask AI over HTTP: /api/ai/status, /api/chat (server-sent events), /api/chat/{thread}, /api/trace/{id}/explain.
+"""Ask AI over HTTP: /api/ai (the model picker: GET, PUT), /api/ai/test, /api/ai/status, /api/chat (server-sent
+events), /api/chat/{thread}, /api/trace/{id}/explain.
 
 The model sees the tutor's system prompt followed by the packed map (blocks/context.py) and the last messages of
 the thread; the map is in the system prompt once, not repeated per message. Each request opens its own connection.
+Chat, pinpoint and the test all use the selection of blocks/ai.py: the owner's stored choice, else the environment.
 """
 from __future__ import annotations
 
@@ -33,11 +35,58 @@ def _event(name: str, data: dict) -> str:
 
 
 async def ai_status(request: Request) -> JSONResponse:
-    return JSONResponse(ai.status())
+    return JSONResponse(await run_in_threadpool(ai.status))
+
+
+async def ai_picker(request: Request) -> JSONResponse:
+    """GET: ai.overview(), {"status", "selected", "providers"}. PUT {"provider", "model", "effort"} validates and
+    stores the choice ('' model / effort: the default), PUT {"reset": true} forgets it; both answer like GET. A bad
+    body or choice is a 400 with {"error": "<a sentence>"}."""
+    if request.method == "GET":
+        return JSONResponse(await run_in_threadpool(ai.overview))
+    try:
+        body = await request.json()
+    except ValueError:
+        return _error("The request body must be JSON.")
+    if not isinstance(body, dict):
+        return _error("The request body must be a JSON object.")
+    if body.get("reset") is True:
+        choice = None
+    else:
+        choice = (body.get("provider"), body.get("model") or "", body.get("effort") or "")
+        if not all(isinstance(x, str) for x in choice):
+            return _error('The body needs a provider, and optionally a model and an effort, as strings: '
+                          '{"provider": "claude-cli", "model": "sonnet", "effort": ""}, or {"reset": true}.')
+    try:
+        return JSONResponse(await run_in_threadpool(_choose, choice))
+    except ValueError as e:
+        return _error(str(e))
+
+
+def _choose(choice: tuple[str, str, str] | None) -> dict:
+    con = db.connect()
+    try:
+        if choice is None:
+            ai.reset(con)
+        else:
+            ai.choose(con, *choice)
+        return ai.overview(con)
+    finally:
+        con.close()
+
+
+async def ai_test(request: Request) -> JSONResponse:
+    """A one-line prompt through the current selection, at most ai.CHECK_TIMEOUT_S seconds, off the event loop:
+    {"ok", "model" (the id that answered), "ms", "error"}."""
+    return JSONResponse(await run_in_threadpool(ai.check))
 
 
 async def chat(request: Request):
-    """Store the learner's message, then stream the answer: `delta` events, then `done` (or `error`)."""
+    """Store the learner's message, then stream the answer: `delta` events, then `done` (or `error`). The body is
+    {"thread", "message", "track", "block_id", "slug", "trace_id", "prop_id"}, the last four optional (null): the
+    focus the map is packed for, stored with both messages. `prop_id` (a proposition's global id, 'sql:S2.1/p7')
+    must be in `block_id` when that is given, and decides the focus block when it is not. A bad body, or a focus
+    that does not exist, is a 400 with {"error": "<a sentence>"}."""
     try:
         body = await request.json()
     except ValueError:
@@ -50,15 +99,17 @@ async def chat(request: Request):
         return _error('The body needs a thread, a message and a track: '
                       '{"thread": "t1", "message": "…", "track": "sql"}')
     focus = {"track": track, "block_id": body.get("block_id"), "slug": body.get("slug"),
-             "trace_id": body.get("trace_id")}
+             "trace_id": body.get("trace_id"), "prop_id": body.get("prop_id")}
     if not (isinstance(focus["block_id"], str | None) and isinstance(focus["slug"], str | None)
-            and isinstance(focus["trace_id"], int | None)):
-        return _error("block_id and slug must be strings or null, and trace_id a number or null.")
+            and isinstance(focus["prop_id"], str | None) and isinstance(focus["trace_id"], int | None)):
+        return _error("block_id, slug and prop_id must be strings or null, and trace_id a number or null.")
     con = db.connect()
     try:
         try:
-            context = pack(con, track, block_id=focus["block_id"], slug=focus["slug"], trace_id=focus["trace_id"])
-        except ValueError as e:                           # a track, block, problem or trace that does not exist
+            context = pack(con, track, block_id=focus["block_id"], slug=focus["slug"], trace_id=focus["trace_id"],
+                           prop_id=focus["prop_id"])
+        except ValueError as e:              # a track, block, problem, trace or proposition that does not exist, or
+                                             # a proposition outside the block in focus
             return _error(str(e))
         con.execute("INSERT INTO chat (thread, ts, role, content, focus) VALUES (?, ?, 'user', ?, ?)",
                     (thread, time.time(), message, db.jdump(focus)))
@@ -121,7 +172,7 @@ async def _answer(request: Request, thread: str, focus: dict, system: str, histo
         finally:
             con.close()
         yield _event("done", {"id": cur.lastrowid, "tokens_in": usage.get("tokens_in"),
-                              "tokens_out": usage.get("tokens_out")})
+                              "tokens_out": usage.get("tokens_out"), "model": usage.get("model")})
     finally:
         cancel.set()
 
@@ -189,6 +240,8 @@ def _trace_from_rows(con, trace_id: int) -> dict:
 
 
 routes = [
+    Route("/api/ai", ai_picker, methods=["GET", "PUT"]),
+    Route("/api/ai/test", ai_test, methods=["POST"]),
     Route("/api/ai/status", ai_status),
     Route("/api/chat", chat, methods=["POST"]),
     Route("/api/chat/{thread}", chat_thread),

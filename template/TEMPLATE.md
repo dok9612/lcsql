@@ -11,7 +11,8 @@ one conversation (single mode, section 4.1), or as the coordinator of several ag
 
 Contents: 0 why the file has this shape · 1 inputs · 2 the output format · 3 the procedure, nine stages (milestones
 are defined in stage 1 and blocks are assigned to them in stage 4) ·
-4 the two modes · 5 quality bars · 6 anti-patterns · 7 after the file exists.
+4 the two modes · 5 quality bars · 6 anti-patterns · 7 after the file exists (using it, revising it, linking each
+problem to the propositions it turns on).
 
 ---
 
@@ -113,7 +114,7 @@ wins. No key outside the ones listed here is allowed anywhere.
 | `name` | yes | Display name. |
 | `goal` | yes | The goal sentence of stage 1. |
 | `context` | no (fill it) | What the file was compiled from: sources, counts, date, the assumed floor, how weights were computed, agreement numbers, assumptions you made. |
-| `lang` | no | The language answers are written in: `mysql`, `python3`, or `text` for answers in words and numbers. |
+| `lang` | no | The language answers are written in: `postgresql`, `mysql`, `python3`, or `text` for answers in words and numbers. |
 | `symptoms` | no (fill it) | The track's failure vocabulary: `{ "<tag>": "<what the learner sees>" }`. Tags match `^[a-z][a-z0-9_]*$`. |
 
 **A milestone** (one entry of `milestones`)
@@ -175,6 +176,7 @@ wins. No key outside the ones listed here is allowed anywhere.
 | `tier` | no (fill it) | `learn`: first contact, the cue is plain. `practice`: the cue is varied or combined. `cold`: held back as an unseen test. Missing means `practice`. |
 | `cue` | no (fill it) | What in this statement should bring the primary block to mind. |
 | `trap` | no (fill it) | What this task punishes. |
+| `props` | no (fill it last) | The propositions this task turns on: the claims its solution has to apply on purpose and the traps it springs. The primary block's first (at most 3, the most decisive first), then at most 2 for each block in `requires`, in that order. Each is a proposition of the primary block or of a block in `requires`. Written after the rest of the file is final (section 7.3). |
 
 The file refers to tasks by `slug` only. Statements live outside it: do not paste a task's text into any field
 (a `cue` quotes a few words at most). Levels are computed on load; never write them.
@@ -202,6 +204,8 @@ A file with any of these does not load.
   rests on a block, the learner is stuck without that block.
 - Circular reasoning: a proposition that is, through any number of steps, its own premise.
 - A problem whose `primary` or `requires` names a block that does not exist, or lists its primary in `requires`.
+- A problem whose `props` names a proposition that does not exist, or one that is neither in its primary block nor
+  in a block it requires.
 
 ### 2.3 What the linter warns about
 
@@ -220,6 +224,9 @@ Loadable, but unfinished or weak. A finished file has none of these.
 - When the file has `milestones`: a milestone with no `bar`; a milestone with no block; a milestone none of
   whose blocks has a `learn` problem; a last milestone that holds more than half of all blocks; a `foundation`
   block that is not in the first milestone.
+- When any problem has `props` (section 7.3): a `trap` proposition that no problem turns on (`trap-unsprung`: it
+  teaches a mistake nobody gets to make); a problem with no `props` whose primary block has propositions
+  (`problem-unlinked`: it leads back to nothing).
 
 ### 2.4 The shape, in miniature
 
@@ -258,7 +265,8 @@ Loadable, but unfinished or weak. A finished file has none of these.
   ],
   "problems": [
     {"slug": "deposit-left-for-thirty-years", "primary": "T1.3", "requires": [], "tier": "learn",
-     "cue": "one deposit, never touched, and its value after many years asked", "trap": "adding thirty times the first year's interest"}
+     "cue": "one deposit, never touched, and its value after many years asked", "trap": "adding thirty times the first year's interest",
+     "props": ["T1.3/p1", "T1.3/p2"]}
   ]
 }
 ```
@@ -601,6 +609,7 @@ claim; and 8a has been run again after the last edit.
 - Report, outside the file: the counts; the deepest level; per milestone, its number of blocks and its share of
   the total weight; what stage 8 changed; which blocks are thin (one task, or needed-only); which links were
   decided on little evidence; what was not executed.
+- Then link each problem to the propositions it turns on (section 7.3), lint again, and load.
 
 **Exit when:** the emitted file, read back from where it was written, passes stage 8a.
 
@@ -840,15 +849,18 @@ From the repository root:
 uv run python -m blocks validate curricula/<track>/curriculum.json   # prints every error, or "valid"
 uv run python -m blocks.curriculum lint curricula/<track>/curriculum.json   # warnings; --summary for counts
 uv run python -m blocks load <track>          # validates, replaces the track's curriculum, rebuilds relations and mastery
+uv run python -m blocks link <track>          # once the file is final: link each problem to its propositions (7.3)
 uv run python -m blocks                       # the app, http://127.0.0.1:8620
 ```
 
 `load` reads `curricula/<track>/curriculum.json` (`--file` for another path). It replaces the track's milestones,
-blocks, propositions, chains, edges and problem labels, and leaves the stored problems and the learner's attempts
-alone. The app shows each milestone with how many of its blocks are solid, and which milestone is next.
-The app then shows the blocks by level, colours each from the attempts on its problems, and on a failed attempt
-ranks suspect blocks by how closely they are linked under the failed block, how weak or unproven they are, and
-whether the failure's symptoms point at them.
+blocks, propositions, chains, edges, problem labels and their links to propositions, and leaves the stored problems
+and the learner's attempts alone; then it re-grades and replays every attempt against the new blocks, so merging,
+splitting or relabelling never strands what was solved. The app opens on the path to the next milestone, shows each
+milestone with how many of its blocks are done, colours each block and each proposition from the graded attempts on
+its problems, shows how far each proposition has climbed, and on a failed attempt ranks suspect blocks by how
+closely they are linked under the failed block, how weak or unproven they are, and whether the failure's symptoms
+point at them.
 
 ### 7.2 Revising it from the learner's results
 
@@ -864,6 +876,8 @@ acting on, once they repeat (one attempt is noise):
 | A block's problems all pass first time, for every learner, with no practice | It is under the floor, or a trick of its parent | Fold it into the parent, or assume it. |
 | The same symptom points at many blocks and never narrows a trace | The tag is too broad | Split the tag, or point it at fewer blocks. |
 | A `cold` problem fails after its block went solid on `practice` | The cues are too narrow, or the task's crux is another block | Widen the cues with this task's feature, or re-label the task. |
+| A proposition can climb no higher than Firm (the app shows the higher rung as not open) | It has one problem, or only plain ones (`learn` problems of its own block), so carrying over cannot be shown | Link a problem with a less plain cue to it (7.3), or find one in the bank. |
+| A trap no problem turns on (`trap-unsprung`) | No task punishes the belief, or the link was missed | Link the problem that springs it, or drop the trap. |
 
 How to change the file without losing the learner's history:
 
@@ -876,5 +890,33 @@ How to change the file without losing the learner's history:
 - Change the smallest thing that explains the results, then rerun stage 8 on what you touched: 8a on the file,
   8b on every changed block and edge and their neighbours.
 - Recompute `evidence` and `weight` after any change to `problems`.
+- Re-link every block whose propositions or problems changed (7.3): a link names a proposition id, and a reworded
+  proposition may no longer be what the problem turns on.
 - Add a dated line to `track.context`: what changed and which results prompted it.
 - Validate, lint, load.
+
+### 7.3 Linking each problem to the propositions it turns on
+
+A problem label names blocks. A learner who meets a proposition needs to know which problems exercise it, and a
+failed problem should lead back to a claim, not only to a concept. So, once the blocks, their propositions and the
+problem labels are final, each problem gets `props`: the propositions it **turns on**. A problem turns on a
+proposition when a solver who does not hold it would most likely get the problem wrong or get stuck: it is the claim
+the solution has to apply on purpose, or the trap the problem springs.
+
+Rules (the same ones `blocks link` gives the model):
+
+- Only propositions of the primary block (at most 3, the most decisive first) and of the blocks in `requires` (at
+  most 2 each, in the order of `requires`).
+- A primary problem gets at least one, unless nothing fits. A required block gets none when the problem only passes
+  through it.
+- A `trap` belongs to a problem only when the problem really springs it: its statement, its data or its hidden cases
+  punish the wrong belief. Not because the mistake is conceivable there.
+- A proposition that is simply true of every solution in the block does not count, except for a plain first-contact
+  problem that exercises exactly that definition or rule.
+
+In the repository, `uv run python -m blocks link <track>` does it block by block: it sends a model the block's name,
+definition and propositions and, for each problem that uses the block, its title, difficulty, role, cue and trap
+(the opening of its statement only when it has neither), checks the answer, caches it under
+`data/work/links/<track>/` and writes `props` into the file. Run it with `--dry-run` first to see the size; use
+`--block <id>` to redo one block (the others keep their links). Elsewhere, do it by hand with the rules above. Then
+lint: `trap-unsprung` and `problem-unlinked` (section 2.3) are the to-do list, and load.

@@ -84,7 +84,8 @@
           "requires": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
           "tier": {"enum": ["learn", "practice", "cold"], "description": "learn: first contact, the cue is plain. practice: the cue is varied or combined. cold: held back as an unseen test."},
           "cue": {"type": "string", "description": "What in the statement should bring the primary block to mind."},
-          "trap": {"type": "string", "description": "What this problem punishes."}
+          "trap": {"type": "string", "description": "What this problem punishes."},
+          "props": {"type": "array", "items": {"type": "string"}, "uniqueItems": true, "description": "The propositions this problem turns on: the claims its solution has to apply on purpose and the traps it springs; the primary block's first (at most 3, the most decisive first), then at most 2 for each block in `requires`. Each is a proposition of the primary block or of a block in `requires`. Written by `blocks link`; optional."}
         }
       }
     }

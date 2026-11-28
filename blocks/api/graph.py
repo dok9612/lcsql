@@ -6,6 +6,7 @@ fields of /api/tracks, /api/graph and /api/block/{id}). Each request opens its o
 """
 from __future__ import annotations
 
+import traceback
 from collections.abc import Callable
 
 from starlette.requests import Request
@@ -13,6 +14,11 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from .. import db, engine, roadmap
+
+try:                                  # the climb is a read model on top of the engine: the map works without it
+    from .. import climb
+except Exception:                     # missing, or still being written: the block is served without its climb
+    climb = None
 
 
 def _answer(build: Callable, *args) -> JSONResponse:
@@ -27,14 +33,51 @@ def _answer(build: Callable, *args) -> JSONResponse:
 
 
 async def tracks(request: Request) -> JSONResponse:
-    return _answer(engine.tracks)
+    return _answer(_tracks)
+
+
+def _with_done(con, payload: dict, track: str) -> dict:
+    """Mark what is done (blocks/roadmap.py `_done`: the one rule for the path, the map and the milestones) on a graph
+    payload: each block gets `done` and `open` (not done, and everything it needs is done); each milestone gets
+    `done` (how many of its blocks are) and `reached` (every block of it and of the earlier ones is done)."""
+    done = roadmap.done_blocks(con, track)
+    for b in payload["blocks"]:
+        b["done"] = done.get(b["id"], b["state"] == "solid")
+    is_done = {b["id"]: b["done"] for b in payload["blocks"]}
+    needs: dict[str, list[str]] = {}
+    for e in payload["edges"]:
+        if e["kind"] == "needs":
+            needs.setdefault(e["dst"], []).append(e["src"])
+    for b in payload["blocks"]:
+        b["open"] = not b["done"] and all(is_done.get(src, False) for src in needs.get(b["id"], []))
+    reached = True
+    for m in payload["milestones"]:
+        mine = [b for b in payload["blocks"] if b["milestone"] == m["id"]]
+        m["done"] = sum(b["done"] for b in mine)
+        reached = reached and m["done"] == len(mine)
+        m["reached"] = reached
+    return payload
+
+
+def _graph(con, track: str) -> dict:
+    return _with_done(con, engine.graph(con, track), track)
+
+
+def _tracks(con) -> list[dict]:
+    """engine.tracks with each track's milestone progress by the same rule for done as everywhere else."""
+    out = engine.tracks(con)
+    for t in out:
+        ms = _graph(con, t["id"])["milestones"]
+        t["milestone"] = {"reached": next((m["id"] for m in reversed(ms) if m["reached"]), None),
+                          "next": next((m["id"] for m in ms if not m["reached"]), None)}
+    return out
 
 
 async def graph(request: Request) -> JSONResponse:
     track = request.query_params.get("track")
     if not track:
         return JSONResponse({"error": "Say which track: /api/graph?track=sql"}, status_code=400)
-    return _answer(engine.graph, track)
+    return _answer(_graph, track)
 
 
 async def props(request: Request) -> JSONResponse:
@@ -44,8 +87,27 @@ async def props(request: Request) -> JSONResponse:
     return _answer(engine.props_graph, track)
 
 
+def _block(con, block_id: str) -> dict:
+    """The block as the engine describes it, with its climb (blocks/climb.py): the block gets `climb` (how far its
+    propositions have climbed, and the next step), each of its propositions gets `climb` (its rung, standing, ladder,
+    solves and next step)."""
+    detail = engine.block_detail(con, block_id)
+    view: dict = {}
+    if hasattr(climb, "block_view"):
+        try:
+            view = climb.block_view(con, block_id)
+        except engine.NotFound:
+            raise
+        except Exception:                 # the climb is an addition: a fault in it must not hide the block itself
+            traceback.print_exc()
+    detail["climb"] = view.get("climb")
+    for p in detail["props"]:
+        p["climb"] = (view.get("props") or {}).get(p["id"])
+    return detail
+
+
 async def block(request: Request) -> JSONResponse:
-    return _answer(engine.block_detail, request.path_params["id"])
+    return _answer(_block, request.path_params["id"])
 
 
 async def trace(request: Request) -> JSONResponse:

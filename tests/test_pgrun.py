@@ -8,6 +8,7 @@ No test reaches the network.
 """
 from __future__ import annotations
 
+import json
 import shutil
 import socket
 import sqlite3
@@ -245,6 +246,23 @@ def test_identifiers_work_in_any_case_without_quotes(cluster):
     assert quoted["symptom"] == "runtime_error" and 'column "customerName" does not exist' in quoted["error"]
 
 
+def test_a_table_the_schema_does_not_declare_keeps_its_column_names(cluster):
+    """A problem whose columns change from one case to the next declares no schema; its column names are data the
+    answer reports, so they keep their case (the table's name is still folded)."""
+    shelves = {"headers": {"Shelves": ["item", "Corner_Shop", "bigMart"]},
+               "rows": {"Shelves": [[1, 5, None], [2, None, 7]]}}
+    unpivot = ("SELECT s.item, j.key AS shop, j.value::int AS price FROM SHELVES s"
+               " CROSS JOIN LATERAL jsonb_each_text(to_jsonb(s) - 'item') AS j WHERE j.value IS NOT NULL ORDER BY 1")
+    assert pgrun.run(unpivot, shelves, {}) == table(["item", "shop", "price"],
+                                                    [[1, "Corner_Shop", 5], [2, "bigMart", 7]])
+    catalog = pgrun.run("SELECT column_name FROM information_schema.columns WHERE table_name = 'shelves'"
+                        " ORDER BY ordinal_position", shelves, {})
+    assert catalog["values"] == [["item"], ["Corner_Shop"], ["bigMart"]]
+    declared = pgrun.run("SELECT column_name FROM information_schema.columns WHERE table_name = 'shelves'"
+                         " ORDER BY ordinal_position", shelves, {"shelves": {"item": "INT"}})
+    assert declared["values"] == [["item"], ["corner_shop"], ["bigmart"]]   # a declared table folds every name
+
+
 def test_a_syntax_error_shows_where_it_is(cluster):
     result = pgrun.run("select id,\n  from Orders", SHOP, SHOP_TYPES)
     assert result == {"error": 'syntax error at or near "from"\nLINE 2:   from Orders\n          ^',
@@ -412,3 +430,34 @@ def test_a_real_function_problem_in_postgresql(cluster, con, attempts):
     ambiguous = judge.run(con, "nth-highest-salary", correct.replace("e.salary", "salary"))
     assert (ambiguous["verdict"], ambiguous["symptoms"]) == ("error", ["runtime_error"])
     assert 'column reference "salary" is ambiguous' in ambiguous["message"]
+
+
+def test_a_problem_leetcode_offers_in_mysql_only_runs_in_postgresql_here(cluster, con, attempts):
+    """A made-up problem LeetCode offers in MySQL only: its tables are built from the example with the MySQL types
+    of its schema, PostgreSQL is the default, and the judge says right or wrong; LeetCode is never asked."""
+    statement = ("<p>Total per visitor, by visitor.</p><p><strong>Example 1:</strong></p><pre><strong>Input:</strong>\n"
+                 "Visits table:\n+-----+------------+---+\n| who | day        | n |\n+-----+------------+---+\n"
+                 "| ann | 2024-01-02 | 2 |\n| bob | 2024-01-03 | 1 |\n| ann | 2024-02-01 | 3 |\n"
+                 "+-----+------------+---+\n"
+                 "<strong>Output:</strong>\n+-----+-------+\n| who | total |\n+-----+-------+\n| ann | 5     |\n"
+                 "| bob | 1     |\n+-----+-------+\n</pre>")
+    meta = {"database_schema": {"Visits": {"who": "VARCHAR(5)", "day": "DATE", "n": "INT"}},
+            "mysql": ["Create table If Not Exists Visits (who varchar(5), day date, n int)"]}
+    example = {"headers": {"Visits": ["who", "day", "n"]},
+               "rows": {"Visits": [["ann", "2024-01-02", 2], ["bob", "2024-01-03", 1], ["ann", "2024-02-01", 3]]}}
+    con.execute("INSERT INTO problem (slug, track, num, qid, title, diff, content, meta, snippets, source)"
+                " VALUES ('toy-visits', 'sql', 9100, '9100', 'Toy Visits', 'E', ?, ?, ?, 'test')",
+                (statement, json.dumps(meta), json.dumps([{"langSlug": "mysql", "code": "# MySQL\n"}])))
+    con.execute("INSERT INTO testcase (slug, kind, pos, input, source) VALUES ('toy-visits', 'example', 0, ?, 'test')",
+                (json.dumps(example),))
+    con.commit()
+    problem = judge.get_problem(con, "toy-visits")
+    assert (files.langs(problem), files.default_lang(problem)) == (["mysql"], "postgresql")
+    good = judge.run(con, "toy-visits", "SELECT who, SUM(n) AS total FROM Visits"
+                                        " WHERE day >= DATE '2024-01-01' GROUP BY who ORDER BY who")
+    assert (good["verdict"], good["lang"]) == ("accepted", "postgresql"), good
+    bad = judge.run(con, "toy-visits", "SELECT who, MAX(n) AS total FROM Visits GROUP BY who ORDER BY who")
+    assert (bad["verdict"], bad["symptoms"]) == ("wrong", ["wrong_values"]), bad
+    with pytest.raises(judge.JudgeError, match="LeetCode has no PostgreSQL judge"):
+        judge.submit(con, "toy-visits", "SELECT 1")
+    assert leftover_schemas() == []

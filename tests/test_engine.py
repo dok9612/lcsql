@@ -118,11 +118,14 @@ def test_mastery_states_across_the_thresholds():
     assert (one_pass["state"], one_pass["p"]) == ("shaky", pytest.approx(2 / 3, abs=1e-4))
 
     two_passes = mastery.estimate([(1.0, "primary_pass", now), (1.0, "primary_pass", now - 5)], now)
-    assert (two_passes["state"], two_passes["p"]) == ("solid", pytest.approx(0.75, abs=1e-4))
+    assert (two_passes["state"], two_passes["p"]) == ("solid", pytest.approx(2.8 / 3.8, abs=1e-4))   # older: x 0.8
     assert (two_passes["n_pass"], two_passes["n_fail"], two_passes["last_ts"]) == (2, 0, now)
 
     unproven = mastery.estimate([(0.5, "required_pass", now)] * 3, now)      # p = 2.5 / 3.5, but never its own problem
     assert unproven["p"] >= mastery.SOLID_P and unproven["state"] == "shaky"
+    one_proof = mastery.estimate([(1.0, "primary_pass", now), (0.5, "required_pass", now - 5),
+                                  (0.5, "required_pass", now - 9)], now)
+    assert one_proof["p"] >= mastery.SOLID_P and one_proof["state"] == "shaky"   # PROOF_COUNT = 2 solves of its own
 
     failed = mastery.estimate([(-1.0, "suspect", now)], now)
     assert (failed["state"], failed["p"], failed["n_fail"]) == ("weak", pytest.approx(1 / 3, abs=1e-4), 1)
@@ -134,25 +137,41 @@ def test_mastery_states_across_the_thresholds():
     assert (mixed["state"], mixed["p"], mixed["n_pass"], mixed["n_fail"]) == ("shaky", 0.6, 2, 1)
 
 
-def test_mastery_decays_with_the_half_life():
+def test_time_alone_changes_nothing_the_order_of_the_evidence_does():
     now = 1_000_000_000.0
 
-    def passes(age_days: float) -> list[tuple]:
-        return [(1.0, "primary_pass", now - age_days * DAY)] * 2
+    def rows(*steps: tuple[float, str], age_days: float = 0) -> list[tuple]:   # oldest first, a minute apart
+        start = now - age_days * DAY - len(steps) * MINUTE
+        return [(signal, reason, start + i * MINUTE) for i, (signal, reason) in enumerate(steps)]
 
-    assert mastery.estimate(passes(0), now)["state"] == "solid"
-    month_old = mastery.estimate(passes(mastery.HALF_LIFE_DAYS), now)                     # each weighs 0.5
-    assert (month_old["state"], month_old["p"]) == ("shaky", pytest.approx(2 / 3, abs=1e-4))
-    two_months_old = mastery.estimate(passes(2 * mastery.HALF_LIFE_DAYS), now)            # each weighs 0.25
-    assert two_months_old["p"] == pytest.approx(1.5 / 2.5, abs=1e-4)
-    assert two_months_old["n_pass"] == 2
+    clean, fail = (1.0, "primary_pass"), (-1.0, "suspect")
+
+    def standing(evidence: list[tuple]) -> tuple:
+        e = mastery.estimate(evidence, now)
+        return e["state"], e["p"], e["n_pass"], e["n_fail"]
+
+    for age in (0, 30, 60, 365):                              # no calendar: old evidence weighs what new does
+        assert standing(rows(clean, clean, age_days=age)) == standing(rows(clean, clean))
+        assert standing(rows(fail, age_days=age)) == ("weak", pytest.approx(1 / 3, abs=1e-4), 0, 1)
+    assert mastery.estimate(rows(clean, clean), now)["state"] == "solid"
+
+    later_fail = mastery.estimate(rows(clean, clean, fail), now)              # 1 + 0.8 + 0.64 for, 1 against
+    assert (later_fail["state"], later_fail["p"]) == ("shaky", pytest.approx(2.44 / 4.44, abs=1e-4))
+    assert mastery.estimate(rows(clean, fail), now)["p"] < mastery.estimate(rows(fail, clean), now)["p"]
+
+    implied = (0.25, "implied_pass")                          # small rows age older ones by their size only
+    kept = mastery.estimate(rows(clean, clean, *[implied] * 10), now)
+    assert (kept["state"], kept["p"]) == ("solid", pytest.approx(0.80, abs=1e-3))
+
+    together = mastery.estimate([(1.0, "primary_pass", now), (-1.0, "suspect", now)], now)   # same ts: no order
+    assert together["p"] == 0.5
 
 
 def test_mastery_is_recomputed_from_the_evidence_rows(con):
     old = time.time() - 60 * DAY
     engine.record_attempt(con, slug="p-b", origin="submit", verdict="accepted", ts=old)
     row = db.one(con, "SELECT state, p, n_pass, last_ts FROM mastery WHERE block_id = 't:B'")
-    assert row == {"state": "shaky", "p": pytest.approx(1.25 / 2.25, abs=1e-3), "n_pass": 1, "last_ts": old}
+    assert row == {"state": "shaky", "p": pytest.approx(2 / 3, abs=1e-3), "n_pass": 1, "last_ts": old}   # no fading
 
     con.execute("DELETE FROM evidence")                       # the rows are the only input
     assert mastery.recompute(con, "t:B") == {"block_id": "t:B", "state": "unseen", "p": 0.5, "was": "shaky"}
@@ -163,7 +182,8 @@ def test_mastery_is_recomputed_from_the_evidence_rows(con):
 # ───────────────────────── record_attempt ─────────────────────────
 
 def test_a_pass_credits_the_primary_and_required_blocks(con):
-    out = engine.record_attempt(con, slug="p-d", origin="submit", verdict="accepted", code="select 1", minutes=7)
+    out = engine.record_attempt(con, slug="p-d", origin="submit", verdict="accepted", code="select 1", minutes=7,
+                                ts=time.time() - 4 * 3600)          # a sitting of its own: past grades.SITTING_S
     assert out["block_id"] == "t:D" and out["trace_id"] is None
     assert _evidence(con, out["attempt_id"]) == {
         "t:D": (1.0, "primary_pass"), "t:B": (0.5, "required_pass"), "t:C": (0.5, "required_pass")}
@@ -171,11 +191,11 @@ def test_a_pass_credits_the_primary_and_required_blocks(con):
         "t:D": ("shaky", "unseen"), "t:B": ("shaky", "unseen"), "t:C": ("shaky", "unseen")}
     attempt = db.one(con, "SELECT track, block_id, counts, minutes, code, day FROM attempt WHERE id = ?", (out["attempt_id"],))
     assert attempt == {"track": "t", "block_id": "t:D", "counts": 1, "minutes": 7, "code": "select 1",
-                       "day": time.strftime("%Y-%m-%d")}
+                       "day": time.strftime("%Y-%m-%d", time.localtime(time.time() - 4 * 3600))}
 
     again = engine.record_attempt(con, slug="p-d", origin="manual", verdict="accepted")
     d = next(m for m in again["mastery"] if m["block_id"] == "t:D")
-    assert (d["state"], d["was"], d["p"]) == ("solid", "shaky", 0.75)
+    assert (d["state"], d["was"], d["p"]) == ("solid", "shaky", pytest.approx(2.8 / 3.8, abs=1e-3))   # 2 proofs
 
 
 def test_a_pass_without_requires_credits_the_direct_needs(con):
@@ -185,29 +205,33 @@ def test_a_pass_without_requires_credits_the_direct_needs(con):
     assert _evidence(con, out["attempt_id"]) == {"t:B": (1.0, "primary_pass"), "t:A": (0.25, "implied_pass")}
 
 
-def test_a_failure_stores_a_trace_and_blames_its_suspects(con):
+def test_a_failure_stores_a_trace_and_blames_the_problems_own_blocks(con):
     out = engine.record_attempt(con, slug="p-d", origin="submit", verdict="wrong", symptoms=["missing_rows"])
     assert out["trace_id"] is not None and out["block_id"] == "t:D"
     stored = db.one(con, "SELECT attempt_id, origin, suspects, confirmed FROM trace WHERE id = ?", (out["trace_id"],))
     suspects = db.jload(stored["suspects"], [])
     assert (stored["attempt_id"], stored["origin"], stored["confirmed"]) == (out["attempt_id"], "t:D", "")
+    assert sum(s["score"] for s in suspects) == pytest.approx(1.0, abs=1e-3)
+    assert "t:A" in {s["block_id"] for s in suspects}          # the trace still names blocks below the problem
 
-    evidence = _evidence(con, out["attempt_id"])
-    assert set(evidence) == {s["block_id"] for s in suspects}
-    assert all(signal < 0 and reason == "suspect" for signal, reason in evidence.values())
+    evidence = _evidence(con, out["attempt_id"])                # ... but the blame stays on its own blocks
+    assert set(evidence) == {"t:D", "t:B", "t:C"}               # the primary block and the two it requires
+    assert all(reason == "suspect" for _, reason in evidence.values())
+    assert [evidence[b][0] for b in ("t:D", "t:B", "t:C")] == [pytest.approx(-1 / 3, abs=1e-4)] * 3  # all unseen
     assert sum(signal for signal, _ in evidence.values()) == pytest.approx(-1.0, abs=1e-3)
-    total = sum(s["score"] for s in suspects)
-    for s in suspects:
-        assert evidence[s["block_id"]][0] == pytest.approx(-s["score"] / total, abs=1e-3)
     assert {m["block_id"] for m in out["mastery"]} == set(evidence)
-    assert all(m["was"] == "unseen" and m["state"] in ("weak", "shaky") for m in out["mastery"])
+    assert all(m["was"] == "unseen" and m["state"] == "weak" for m in out["mastery"])
+
+    alone = engine.record_attempt(con, slug="p-b", origin="submit", verdict="wrong")       # requires nothing
+    assert _evidence(con, alone["attempt_id"]) == {"t:B": (-1.0, "suspect")}
 
 
 def test_an_unlabelled_problem_gets_an_attempt_and_nothing_else(con):
     out = engine.record_attempt(con, slug="p-free", origin="submit", verdict="wrong", symptoms=["missing_rows"])
-    assert out == {"attempt_id": out["attempt_id"], "trace_id": None, "block_id": None, "mastery": []}
-    assert db.one(con, "SELECT block_id, counts, symptoms FROM attempt WHERE id = ?", (out["attempt_id"],)) == {
-        "block_id": None, "counts": 1, "symptoms": '["missing_rows"]'}
+    assert out == {"attempt_id": out["attempt_id"], "trace_id": None, "block_id": None, "grade": "fail", "mastery": []}
+    assert db.one(con, "SELECT block_id, counts, symptoms, grade, graded FROM attempt WHERE id = ?",
+                  (out["attempt_id"],)) == {"block_id": None, "counts": 1, "symptoms": '["missing_rows"]',
+                                            "grade": "fail", "graded": 0}      # graded, though it proves nothing
     assert con.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
     assert con.execute("SELECT COUNT(*) FROM trace").fetchone()[0] == 0
 
@@ -261,8 +285,8 @@ def test_failures_within_thirty_minutes_count_once(con):
 # ───────────────────────── trace ─────────────────────────
 
 def _weak_b_solid_c(con) -> None:
-    """B has failed its own problem once; C has passed its own twice."""
-    engine.record_attempt(con, slug="p-c", origin="submit", verdict="accepted")
+    """B has failed its own problem once; C has passed its own twice, in two sittings."""
+    engine.record_attempt(con, slug="p-c", origin="submit", verdict="accepted", ts=time.time() - 4 * 3600)
     engine.record_attempt(con, slug="p-c", origin="submit", verdict="accepted")
     engine.record_attempt(con, slug="p-b", origin="submit", verdict="wrong")
     assert (_state(con, "t:B"), _state(con, "t:C")) == ("weak", "solid")
@@ -347,14 +371,17 @@ def test_rebuild_restores_relation_and_mastery(con):
 
 TRACK_FIELDS = {"id", "name", "goal", "blocks", "problems", "labelled", "states", "milestone"}
 GRAPH_BLOCK_FIELDS = {"id", "code", "chapter", "milestone", "name", "short", "kind", "level", "effort", "weight",
-                      "state", "p", "n_pass", "n_fail", "last_ts", "n_problems", "n_solved", "n_failed"}
+                      "state", "p", "n_pass", "n_fail", "last_ts", "n_problems", "n_solved", "n_failed",
+                      "done", "open"}                    # the last two are added by the route (blocks/roadmap.py `_done`)
 BLOCK_FIELDS = {"id", "code", "track", "chapter", "chapter_name", "milestone", "name", "short", "kind", "definition",
                 "motivation", "cues", "symptoms", "level", "effort", "weight", "mastery", "props", "needs", "unlocks",
-                "related", "problems", "evidence"}
+                "related", "problems", "evidence", "climb"}        # `climb`: merged in by the route (blocks/climb.py)
 MILESTONE_FIELDS = {"id", "name", "description", "bar", "pos", "blocks", "solid", "shaky", "weak", "unseen", "share",
-                    "reached"}
+                    "reached", "done"}
 NEIGHBOUR_FIELDS = {"id", "code", "short", "name", "kind", "why", "state"}
-PROBLEM_FIELDS = {"slug", "num", "title", "diff", "premium", "role", "tier", "cue", "trap", "status", "last_ts", "have"}
+PROBLEM_FIELDS = {"slug", "num", "title", "diff", "premium", "role", "tier", "cue", "trap", "status", "last_ts", "have",
+                  "home", "props", "grade", "solved_ts"}
+EVIDENCE_FIELDS = {"attempt_id", "ts", "slug", "signal", "reason", "grade"}
 TRACE_FIELDS = {"id", "created", "origin", "confirmed", "attempt", "suspects", "ai"}
 SUSPECT_FIELDS = {"block_id", "code", "short", "name", "state", "score", "relation", "weakness", "symptom", "why", "path"}
 
@@ -430,11 +457,11 @@ def test_milestones_in_the_graph_the_tracks_and_the_block(con, client):
     assert all(set(m) == MILESTONE_FIELDS for m in body["milestones"])
     assert body["milestones"] == [
         {"id": "m1", "name": "Fundamentals", "description": "The base.", "bar": "Solve p-a.", "pos": 0,
-         "blocks": 2, "solid": 0, "shaky": 1, "weak": 0, "unseen": 1, "share": 0.125, "reached": False},
+         "blocks": 2, "solid": 0, "shaky": 1, "weak": 0, "unseen": 1, "share": 0.125, "reached": False, "done": 0},
         {"id": "m2", "name": "Screening", "description": "", "bar": "Solve p-b and p-c.", "pos": 1,
-         "blocks": 2, "solid": 0, "shaky": 0, "weak": 1, "unseen": 1, "share": 0.375, "reached": False},
+         "blocks": 2, "solid": 0, "shaky": 0, "weak": 1, "unseen": 1, "share": 0.375, "reached": False, "done": 0},
         {"id": "m3", "name": "Confident", "description": "", "bar": "", "pos": 2,
-         "blocks": 2, "solid": 0, "shaky": 0, "weak": 0, "unseen": 2, "share": 0.5, "reached": False}]
+         "blocks": 2, "solid": 0, "shaky": 0, "weak": 0, "unseen": 2, "share": 0.5, "reached": False, "done": 0}]
     assert {b["code"]: b["milestone"] for b in body["blocks"]} == {
         "A": "m1", "F": "m1", "B": "m2", "C": "m2", "D": "m3", "E": "m3"}
     assert all(set(b) == GRAPH_BLOCK_FIELDS for b in body["blocks"])
@@ -475,8 +502,10 @@ def test_milestone_share_is_zero_when_no_block_has_a_weight(con):
 
 def test_props_graph_lists_every_proposition_and_chain_link(con, client):
     assert engine.props_graph(con, "t") == {
-        "props": [{"id": "t:A/p1", "block_id": "t:A", "kind": "axiom", "text": "A holds.", "pos": 0},
-                  {"id": "t:B/p1", "block_id": "t:B", "kind": "derived", "text": "B follows.", "pos": 0}],
+        "props": [{"id": "t:A/p1", "block_id": "t:A", "kind": "axiom", "text": "A holds.", "pos": 0,
+                   "n_problems": 0, "n_solved": 0},
+                  {"id": "t:B/p1", "block_id": "t:B", "kind": "derived", "text": "B follows.", "pos": 0,
+                   "n_problems": 0, "n_solved": 0}],
         "chains": [{"premise": "t:A/p1", "conclusion": "t:B/p1"}],
     }
     with pytest.raises(engine.NotFound):
@@ -489,7 +518,7 @@ def test_props_graph_lists_every_proposition_and_chain_link(con, client):
 
 
 def test_get_block(con, client):
-    engine.record_attempt(con, slug="p-d", origin="submit", verdict="accepted")
+    passed = engine.record_attempt(con, slug="p-d", origin="submit", verdict="accepted", ts=time.time() - 5 * MINUTE)
     failed = engine.record_attempt(con, slug="p-d", origin="submit", verdict="wrong")
 
     body = client.get("/api/block/t:D").json()
@@ -503,24 +532,27 @@ def test_get_block(con, client):
     assert [(n["id"], n["kind"], n["why"]) for n in body["unlocks"]] == [("t:E", "needs", "E uses D")]
     assert [set(r) for r in body["related"]] == [{"id", "code", "short", "score", "state"}]
     assert body["related"][0]["id"] == "t:F"                  # reached through B; A, B, C, E are already listed
+    solved_ts = db.one(con, "SELECT ts FROM attempt WHERE id = ?", (passed["attempt_id"],))["ts"]
     assert body["problems"] == [{"slug": "p-d", "num": 103, "title": "P-D", "diff": "E", "premium": 0, "role": "primary",
                                  "tier": "learn", "cue": "a cue", "trap": "a trap", "status": "failed",
-                                 "last_ts": body["problems"][0]["last_ts"], "have": True}]
-    assert all(set(e) == {"attempt_id", "ts", "slug", "signal", "reason"} for e in body["evidence"])
-    assert [(e["attempt_id"], e["reason"]) for e in body["evidence"]] == [
-        (failed["attempt_id"], "suspect"), (failed["attempt_id"] - 1, "primary_pass")]
+                                 "last_ts": body["problems"][0]["last_ts"], "have": True, "home": "D", "props": [],
+                                 "grade": "fail", "solved_ts": solved_ts}]   # the latest attempt failed; solved before
+    assert all(set(e) == EVIDENCE_FIELDS for e in body["evidence"])
+    assert [(e["attempt_id"], e["reason"], e["grade"]) for e in body["evidence"]] == [
+        (failed["attempt_id"], "suspect", "fail"), (passed["attempt_id"], "primary_pass", "clean")]
 
     b = client.get("/api/block/t:B").json()
     assert b["symptoms"] == ["missing_rows"] and b["cues"] == []
-    assert b["props"] == [{"id": "t:B/p1", "kind": "derived", "text": "B follows.", "example": "", "why": "one step",
-                           "from": ["t:A/p1"]}]
+    assert [{k: v for k, v in p.items() if k != "climb"} for p in b["props"]] == [
+        {"id": "t:B/p1", "kind": "derived", "text": "B follows.", "example": "", "why": "one step", "from": ["t:A/p1"]}]
     assert [(p["slug"], p["role"]) for p in b["problems"]] == [("p-b", "primary"), ("p-d", "requires")]
 
     e = client.get("/api/block/t:E").json()                   # its problem is labelled but was never fetched
     assert set(e["problems"][0]) == PROBLEM_FIELDS
     assert e["problems"][0] | {"tier": ""} == {"slug": "p-e", "num": 0, "title": "P E", "diff": "", "premium": 0,
                                                "role": "primary", "tier": "", "cue": "", "trap": "", "status": "unseen",
-                                               "last_ts": 0, "have": False}
+                                               "last_ts": 0, "have": False, "home": "E", "props": [], "grade": "",
+                                               "solved_ts": 0}
     assert e["mastery"] == {"state": "unseen", "p": 0.5, "n_pass": 0, "n_fail": 0, "last_ts": 0}
 
 

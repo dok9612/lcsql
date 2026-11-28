@@ -1,0 +1,225 @@
+/* climb.css: the climb (js/climb.js) and what the side panel adds for it (js/panel.js): the rung meter, a
+   proposition's ladder, the climb bar of a block or a track, the next step, the climb card, and a proposition card's
+   focus controls, its folded line and its ladder disclosure.
+
+   Rungs are an ordered scale, so they take one hue in steps (the accent's hue, OKLCH h 266), lighter to deeper with
+   the rung in light mode and the other way round in dark; rung 0 (unseen) is the empty track. Checked with the
+   dataviz validator in ordinal mode: monotone lightness, adjacent steps >= 0.06 apart, the lightest step >= 2:1 on
+   --surface and --surface-2 in both schemes. A rung is always also a word (its name) and a shape (the height of a
+   step), never a colour alone. --rung-N-ink is the text or sign drawn on a fill of rung N. */
+:root {
+  --rung-rest: color-mix(in oklab, var(--st-unseen) 26%, transparent);
+}
+:is(.rung-meter, .climb, .ladder) {
+  & [data-rung="1"] { --rung: var(--rung-1); --rung-ink: var(--rung-1-ink); }
+  & [data-rung="2"] { --rung: var(--rung-2); --rung-ink: var(--rung-2-ink); }
+  & [data-rung="3"] { --rung: var(--rung-3); --rung-ink: var(--rung-3-ink); }
+  & [data-rung="4"] { --rung: var(--rung-4); --rung-ink: var(--rung-4-ink); }
+  & [data-rung="5"] { --rung: var(--rung-5); --rung-ink: var(--rung-5-ink); }
+}
+
+/* ── the rung meter: five steps that rise like stairs, filled up to the rung; a step its problems cannot reach is a
+   flat dash at the foot ── */
+.rung-meter {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0;
+  font-size: var(--fs-xs); line-height: 1.2; color: var(--text-2);
+  & > * { white-space: nowrap; }                    /* the flags wrap under the name when the line is short */
+  & .rm-steps { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex: none; }
+  & .rm-steps i {
+    display: block; width: 5px; border-radius: 1.5px; border: 1px solid var(--border-strong); box-sizing: border-box;
+    &[data-rung="1"] { height: 4px; } &[data-rung="2"] { height: 6px; } &[data-rung="3"] { height: 8px; }
+    &[data-rung="4"] { height: 10px; } &[data-rung="5"] { height: 12px; }
+    &.on { background: var(--rung); border-color: var(--rung); }
+    &.closed { height: 2px; border: 0; background: var(--text-3); opacity: .55; }
+  }
+  & .rm-name { font-weight: 650; color: var(--text); }
+  & .rm-flag {
+    display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; min-height: 18px; border-radius: 999px;
+    border: 1px solid var(--st-shaky); background: var(--st-shaky-bg); color: var(--text); font-weight: 600;
+    & .sign { color: var(--st-shaky); font-weight: 700; }
+  }
+}
+
+/* ── the climb bar: a block's or a track's propositions by rung, highest first; what is unseen is the track. The
+   list under it is the text equivalent and the legend in one ── */
+.climb { display: grid; gap: 6px; min-width: 0; }
+.climb-bar {
+  display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; min-width: 40px;
+  & > i { display: block; flex: 1 1 0; min-width: 3px; height: 100%; background: var(--rung); }
+  & > i.rest { background: var(--rung-rest); }
+}
+.climb-legend {
+  display: flex; flex-wrap: wrap; gap: 2px var(--sp-3); font-size: var(--fs-sm); color: var(--text-2);
+  & li { display: inline-flex; align-items: center; gap: 5px; }
+  & li > i { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--rung); }
+  & li[data-rung="0"] > i { background: var(--rung-rest); box-shadow: inset 0 0 0 1px var(--st-unseen); }
+  & b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+}
+.climb-none { font-size: var(--fs-sm); color: var(--text-3); }
+
+/* ── a proposition's ladder: rungs 1 to 5 as a stepper, each with its test and the solve that earned it ── */
+.ladder {
+  display: grid; min-width: 0;
+  & > li {
+    position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0 var(--sp-2);
+    padding-bottom: var(--sp-2);
+  }
+  & > li:last-child { padding-bottom: 0; }
+  & > li:not(:last-child)::before {                 /* the rail to the next rung */
+    content: ""; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 2px; border-radius: 1px;
+    background: var(--border);
+  }
+  & > li:is(.lr-reached, .lr-here):not(:last-child)::before { background: var(--border-strong); }
+  & .lr-mark {
+    display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box;
+    border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text-3);
+    font: 700 var(--fs-xs)/1 var(--font-mono);
+  }
+  & :is(.lr-reached, .lr-here) .lr-mark { background: var(--rung); border-color: var(--rung); color: var(--rung-ink); }
+  & .lr-here .lr-mark { box-shadow: 0 0 0 3px color-mix(in oklab, var(--rung) 30%, transparent); }
+  & .lr-next .lr-mark { border-color: var(--accent); color: var(--accent); }
+  & .lr-closed .lr-mark { border-style: dashed; border-color: var(--border); }
+  & .lr-body { display: grid; gap: 2px; min-width: 0; padding-top: 2px; }
+  & .lr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-2); }
+  & .lr-head b { font-weight: 650; color: var(--text); }
+  & .lr-state { font-size: var(--fs-xs); color: var(--text-3); }
+  & .lr-here .lr-state { padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--text);
+    font-weight: 600; }
+  & .lr-next .lr-state { color: var(--accent); font-weight: 600; }
+  & .lr-test { font-size: var(--fs-sm); color: var(--text-2); text-wrap: pretty; }
+  & :is(.lr-later, .lr-closed) :is(.lr-head b, .lr-test) { color: var(--text-3); }
+  & .lr-by { font-size: var(--fs-sm); }
+  & .lr-note { font-size: var(--fs-xs); color: var(--text-3); }
+}
+.solve {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0;
+  & a { overflow-wrap: anywhere; }
+  & .when { font-size: var(--fs-xs); color: var(--text-3); }
+}
+
+/* ── the next step: the problem as the one primary action of its card, then why ── */
+.next-step { display: grid; gap: 4px; min-width: 0; }
+.ns-go {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 2px var(--sp-2);
+  min-height: 40px; padding: 6px var(--sp-3); border-radius: var(--radius);
+  background: var(--accent); color: var(--accent-text); font-weight: 600;
+  transition: background var(--dur) var(--ease);
+  &:hover { background: color-mix(in oklab, var(--accent) 86%, var(--text)); text-decoration: none; }
+  & .num { font: 700 var(--fs-sm)/1 var(--font-mono); opacity: .85; }
+  & .ttl { overflow-wrap: anywhere; text-wrap: pretty; }
+  & .ns-meta { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); font-weight: 500;
+    white-space: nowrap; opacity: .9; }
+  & .ns-meta:empty { display: none; }
+  & .grade-mark:not([data-grade="clean"]) { background: var(--surface); }
+  & .go { font-weight: 700; }
+}
+.next-step .ns-why { font-size: var(--fs-sm); color: var(--text-2); text-wrap: pretty; }
+.next-step .ns-earns { font-size: var(--fs-sm); color: var(--text-3); & b { color: var(--text-2); font-weight: 650; } }
+.next-step.compact {
+  gap: 1px;
+  & .ns-line { font-size: var(--fs-sm); color: var(--text-2); }
+  & .lab { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+  & .ns-link { font-weight: 600; & .num { font-family: var(--font-mono); } }
+  & .ns-meta { color: var(--text-3); font-size: var(--fs-xs); }
+  & .ns-why { font-size: var(--fs-xs); color: var(--text-3); }
+}
+.next-step.wait .ns-line { color: var(--text); & .sign { color: var(--text-3); } }
+.next-step.none .ns-line { font-size: var(--fs-sm); color: var(--text-3); }
+
+/* ── the climb card: under the mastery box (a block) or above Open now (the overview) ── */
+.climb-card {
+  padding: var(--sp-3); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius);
+  background: var(--surface-2);
+  & > h3 .n { text-transform: none; letter-spacing: 0; margin-left: auto; }
+  & .cc-sum { font-size: var(--fs-sm); color: var(--text-2); }
+  & .cc-next { display: grid; gap: 6px; padding-top: var(--sp-2); margin-top: 2px; border-top: 1px solid var(--border); }
+  & .cc-lab { display: flex; align-items: center; flex-wrap: wrap; font-size: var(--fs-xs); font-weight: 650;
+    text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+  & .cc-lab b { font: 700 var(--fs-sm)/1 var(--font-mono); text-transform: none; letter-spacing: 0; color: var(--text);
+    margin-left: 3px; }
+  & .cc-prop { font-size: var(--fs-sm); color: var(--text-2);                 /* the proposition's first sentence, two lines */
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+}
+/* a button that reads as a word in a sentence (the proposition the next step serves) */
+.linkish {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 4px; margin-left: 2px;
+  border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+  font: 700 var(--fs-sm)/1 var(--font-mono); text-transform: none; letter-spacing: 0;
+  &:hover { background: var(--accent-soft); }
+}
+
+/* ── a proposition card: its rung and controls in the head, its next step, its ladder ── */
+.prop {
+  scroll-margin-top: calc(var(--bp-nav-h, 40px) + 12px);   /* clears the sticky jump bar (panel.js measures it) when a card is brought into view */
+  & .prop-end { justify-self: end; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+    gap: 4px var(--sp-2);
+    & .rung-meter { justify-content: flex-end; } }
+  & .prop-focus, & .prop-fold { min-height: 24px; }
+  /* the card in focus: a bar that says so, with "Only this one" / "Show every proposition" and the way out */
+  & .prop-focusbar {
+    grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px;
+    min-width: 0; margin-bottom: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    & .lab { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--accent);
+      white-space: nowrap; }
+    & .pf-tools { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+  }
+  & .prop-leave { min-width: 24px; min-height: 24px; padding: 0 4px; font-size: var(--fs-lg); line-height: 1; }
+  & > .next-step, & .prop-next, & .prop-climb, & .prop-ladder { grid-column: 1 / -1; }
+  & > .next-step { margin-top: 4px; }
+  & .prop-next, & .prop-climb { display: grid; gap: 6px; margin-top: 6px; }
+  &.focused { border-color: var(--accent); }
+}
+.prop-ladder {
+  margin-top: 2px;
+  & > summary {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 4px 0 0; border-radius: var(--radius-sm);
+    list-style: none; cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2);
+    &::-webkit-details-marker { display: none; }
+    &::before { content: "▸"; width: 10px; color: var(--text-3); }   /* the marker right before its label */
+    &:hover { color: var(--text); }
+  }
+  &[open] > summary::before { rotate: 90deg; }
+  &[open] > .ladder { margin-top: 6px; }
+  @media (prefers-reduced-motion: no-preference) { & > summary::before { transition: rotate var(--dur); } }
+}
+
+/* the others while one is "Only this one": a line each, a button that moves the focus to it */
+.prop.folded {
+  display: block; padding: 0;
+  & .prop-line {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px var(--sp-2);
+    width: 100%; min-height: 34px; padding: 4px var(--sp-3); border: 0; border-radius: inherit;
+    background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
+    &:hover { background: color-mix(in oklab, var(--text) 5%, transparent); }
+    &:focus-visible { outline-offset: -2px; }
+  }
+  & .pl-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-2); }
+}
+
+/* a problem's mark is its grade (grade.css), sized to the row's first column */
+.prob .grade-mark { width: 16px; height: 16px; font-size: 10px; }
+
+@container panel (width < 480px) {
+  /* a folded line keeps the kind's sign and says its word only to a screen reader, so the sentence has room */
+  .prop.folded .k small {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+@container panel (width < 340px) {
+  .ns-go { grid-template-columns: auto minmax(0, 1fr) auto; & .ns-meta { grid-row: 2; grid-column: 2; } }
+  .prop.folded .prop-line {
+    grid-template-columns: auto minmax(0, 1fr);
+    & .pl-t { grid-row: 2; grid-column: 1 / -1; }
+    & .rung-meter { justify-self: end; }
+  }
+  .climb-legend { column-gap: var(--sp-2); }
+}
+
+@media (forced-colors: active) {
+  .rung-meter .rm-steps i.on, .climb-bar > i, .climb-legend li > i, .ladder :is(.lr-reached, .lr-here) .lr-mark {
+    forced-color-adjust: none; background: CanvasText; border-color: CanvasText; color: Canvas;
+  }
+  .climb-bar > i.rest, .climb-legend li[data-rung="0"] > i { background: GrayText; }
+  .ns-go { border: 1px solid ButtonText; }
+}

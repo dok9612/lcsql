@@ -24,22 +24,40 @@ export const ARRANGEMENTS = [
 
 /** The label of a milestone's cluster: its id and name, how many of its blocks are solid, reached or next. */
 export function milestoneGuide(m, next) {
-  return `${m.id} ${m.name} · ${m.solid}/${m.blocks}${m.reached ? ' ✓' : m === next ? ' · next' : ''}`;
+  return `${m.id} ${m.name} · ${m.done ?? m.solid}/${m.blocks} done${m.reached ? ' ✓' : m === next ? ' · next' : ''}`;
 }
 
 const ROW = { blocks: 96, props: 40 };                       // distance between two depth rows
 const ROOM = { blocks: 15, props: 7.5 };                     // space a node takes in a cluster, beyond its radius
 const LINK = {                                               // rest length (plus both radii) and strength per kind
-  needs: [36, 0.9], helps: [66, 0.22], relates: [80, 0.1], chain: [16, 0.9], cross: [56, 0.3],
+  needs: [36, 0.9], helps: [66, 0.22], relates: [80, 0.1], chain: [16, 0.9], cross: [56, 0.08],
 };
+// a block's propositions are drawn in a box (graph.js: their extent plus 8, the block's code and name on a line above
+// it): the boxes keep this gap, and are at least as wide as a short name
+const BOX = { pad: 8, top: 16, gap: 16, minW: 60, stiff: 0.5, passes: 2 };
 const SIM = {
   blocks: { charge: 200, chargeRange: 240, pad: 6 },
-  props: { charge: 45, chargeRange: 160, pad: 4, gravity: 0.03, groupPull: 0.4, groupRoom: 11, groupPad: 26 },
+  props: { charge: 45, chargeRange: 160, pad: 4, gravity: 0.03, groupPull: 0.4, groupRoom: 11, groupPad: 26, groupBox: BOX },
 };
 const SINK = { blocks: 5, props: 2 };                         // how much harder gravity pulls what the most is built on
 
+/* The layered layout costs much on a large track (more than half a second for 150 blocks) and depends only on the
+   structure: kept for the last few structures seen, so a level switch or a reset does not pay it again. */
+const layered = new Map();
+function layeredLayout(graph) {
+  const key = `${graph.track?.id}|${graph.blocks.map((b) => `${b.id}@${b.level}:${b.chapter}`).join(',')}`
+    + `|${graph.edges.map((e) => `${e.src}>${e.dst}>${e.kind}`).join(',')}`;
+  let layout = layered.get(key);
+  if (!layout) {
+    layout = computeLayout(graph.blocks, graph.edges, graph.chapters, { w: 1500, h: 900 });
+    layered.set(key, layout);
+    if (layered.size > 4) layered.delete(layered.keys().next().value);
+  }
+  return layout;
+}
+
 export function seed(model, graph, mode) {
-  const layout = computeLayout(graph.blocks, graph.edges, graph.chapters, { w: 1500, h: 900 });
+  const layout = layeredLayout(graph);
   const at = new Map();
   for (const [id, p] of layout.pos) {
     const x = (p.x + BW / 2 - layout.width / 2) * 0.5;

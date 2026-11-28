@@ -1,0 +1,222 @@
+/* path.css: the Path page (js/roadmap.js). Loads after app.css, whose roadmap rules (.rm-*) it builds on and corrects.
+ * Owner: path.
+ *
+ * Reading order on the page: Now (what to do, why, what to solve again), then how far along, then the steps. Done rows
+ * recede (two quiet lines), the row you are on stands out (tint, edge, its next problem marked), the rows ahead stay
+ * plain. Nothing is told by colour alone: every state has a word or a sign beside it.
+ *
+ * Rungs of the climb (0 unseen .. 5 mastered) take one hue, lighter to deeper in light mode and darker to brighter in
+ * dark mode (an ordered scale); unseen is the empty track. --rung-1 .. --rung-5 are set on the page: other views can
+ * use the same scale once they are hoisted to :root in app.css.
+ */
+
+
+/* ── the title (no longer in the held header: the header holds only the goals and Show on map) ── */
+
+.pa-head { padding-block: var(--sp-4) 0; }
+.pa-head .rm-title { font-size: var(--fs-xl); font-weight: 700; line-height: 1.25; white-space: normal; text-wrap: balance; }
+.rm-body { gap: var(--sp-4); padding-block: var(--sp-3) var(--sp-6); }
+
+.pa-lab { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+.pa-soft { color: var(--text-3); }
+.pa-sep { color: var(--text-3); }
+.pa-code { font: 700 var(--fs-sm)/1.2 var(--font-mono); }
+
+/* ── Now ── */
+
+.pa-now {
+  display: grid; gap: var(--sp-2); justify-items: start; padding: var(--sp-4);
+  border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: var(--shadow-1);
+}
+.pa-kicker { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); }
+.pa-where {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); font-size: var(--fs-sm); color: var(--text-2);
+}
+.pa-blk, .pa-find {
+  min-height: 24px; padding: 0 4px; margin-inline: -4px; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer;
+  font: inherit; color: var(--text);
+  &:hover { background: var(--surface-3); }
+}
+.pa-blk { font-weight: 600; }
+.pa-find { margin-inline-start: auto; color: var(--accent); &:hover { text-decoration: underline; background: none; } }
+
+/* the one primary action of the page: the next problem */
+.pa-go {
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px var(--sp-2);
+  max-width: 100%; min-height: 44px; padding: 10px var(--sp-4); border-radius: var(--radius);
+  font-size: var(--fs-lg); line-height: 1.3; white-space: normal; text-align: left;
+  &:hover { text-decoration: none; }
+  & .pa-go-verb { font-weight: 500; opacity: .9; }
+  & .pa-go-t { font-weight: 700; }
+  & .pa-go-meta { font-size: var(--fs-sm); font-weight: 500; opacity: .85; }
+  & .pa-go-arrow { margin-inline-start: auto; padding-inline-start: var(--sp-2); }
+}
+.pa-why { max-width: 70ch; color: var(--text-2); text-wrap: pretty; }
+.pa-why .pa-lab { margin-inline-end: 2px; }
+.pa-alldone { font-size: var(--fs-lg); font-weight: 650; }
+.pa-tick { color: var(--st-solid); }
+.pa-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
+/* solve again: secondary, under the primary action */
+.pa-again {
+  justify-self: stretch; display: grid; gap: 6px; margin-top: var(--sp-2); padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+  & h3 { font-size: var(--fs-md); font-weight: 650; }
+}
+.pa-again-list { display: grid; gap: var(--sp-2); }
+.pa-again-list li { display: grid; gap: 1px; min-width: 0; }
+.pa-ag {
+  display: inline-flex; align-items: center; gap: 6px; justify-self: start; max-width: 100%; min-height: 24px;
+  color: var(--text); font-weight: 600;
+  & .num { font: 500 var(--fs-xs)/1 var(--font-mono); color: var(--text-2); }
+  & .ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .diff {
+    flex: none; display: grid; place-items: center; width: 17px; height: 17px; border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm); font: 700 10px/1 var(--font-mono); color: var(--text-2);
+  }
+  & .diff[data-d="M"] { background: var(--surface-3); }
+  & .diff[data-d="H"] { background: var(--text-2); border-color: var(--text-2); color: var(--surface); }
+  &:hover .ttl { text-decoration: underline; text-underline-offset: 3px; }
+  &:hover { text-decoration: none; }
+}
+.pa-flag {
+  flex: none; display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%;
+  border: 1.5px solid var(--st-shaky); color: var(--st-shaky); font: 700 11px/1 var(--font-ui);
+}
+[data-flag="due"] .pa-flag { border-style: dashed; border-color: var(--text-3); color: var(--text-2); }
+.pa-ag-why { padding-inline-start: 23px; font-size: var(--fs-sm); color: var(--text-2); text-wrap: pretty; }
+.pa-ag-meta { white-space: nowrap; }
+.pa-journey { font-size: var(--fs-sm); }
+
+/* ── how far along ── */
+
+.pa-how {
+  display: grid; gap: 6px; padding: var(--sp-2) 2px 0;
+  & h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: var(--fs-lg); font-weight: 700; }
+  & h2 .ms-tag { font-size: var(--fs-sm); }
+}
+.pa-count { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-3); font-size: var(--fs-md); color: var(--text-2);
+  & b { color: var(--text); font-variant-numeric: tabular-nums; } }
+.pa-count .pa-progress { inline-size: min(220px, 100%); block-size: 8px; }
+.pa-pathclimb, .pa-bclimb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); }
+/* in a row, the climb lines up with the Learn and Practice labels */
+.pa-bclimb { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-2); }
+.pa-left { font-size: var(--fs-sm); color: var(--text-2); text-wrap: pretty; }
+.pa-rough { color: var(--text-3); }
+.pa-review {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--fs-sm);
+  & .pa-lab { color: var(--st-weak); }
+  & .rm-rcode {
+    min-height: 24px; padding: 0 7px; border: 1px dashed var(--st-weak); border-radius: var(--radius-sm); background: var(--st-weak-bg);
+    color: var(--text); font: 700 var(--fs-xs)/1 var(--font-mono); cursor: pointer;
+    &:hover { border-style: solid; }
+  }
+}
+
+/* a native <progress>, fully styled (appearance none; the -webkit- and -moz- fills in rules of their own) */
+.pa-progress {
+  appearance: none; border: 0 solid; overflow: clip; flex: none;
+  inline-size: 110px; block-size: 6px; border-radius: 999px; vertical-align: middle;
+  background: var(--rung-0);
+}
+.pa-progress::-webkit-progress-bar { background: transparent; }
+.pa-progress::-webkit-progress-value { background: var(--st-solid); border-radius: 999px; }
+.pa-progress::-moz-progress-bar { background: var(--st-solid); border-radius: 999px; }
+
+/* ── the climb: a thin stacked bar by rung (highest first, unseen the empty part) and its words ── */
+
+.pa-climb { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); min-width: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.pa-bar {
+  display: flex; gap: 2px; flex: none; inline-size: 120px; block-size: 6px;
+  & > i { min-inline-size: 3px; border-radius: 1px; background: var(--rung-0); }
+  & > i:first-child { border-start-start-radius: 3px; border-end-start-radius: 3px; }
+  & > i:last-child { border-start-end-radius: 3px; border-end-end-radius: 3px; }
+}
+.pa-bar > i[data-rung="1"], .pa-rung[data-rung="1"] > i { background: var(--rung-1); }
+.pa-bar > i[data-rung="2"], .pa-rung[data-rung="2"] > i { background: var(--rung-2); }
+.pa-bar > i[data-rung="3"], .pa-rung[data-rung="3"] > i { background: var(--rung-3); }
+.pa-bar > i[data-rung="4"], .pa-rung[data-rung="4"] > i { background: var(--rung-4); }
+.pa-bar > i[data-rung="5"], .pa-rung[data-rung="5"] > i { background: var(--rung-5); }
+.pa-climb-t { display: inline-flex; flex-wrap: wrap; gap: 0 var(--sp-2); }
+.pa-rung {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  & > i { inline-size: 7px; block-size: 7px; border-radius: 2px; background: var(--rung-0); flex: none; }
+  & b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+}
+.pa-climb.compact { margin-inline-start: auto; }
+.pa-climb.compact .pa-bar { inline-size: 72px; block-size: 5px; }
+
+/* ── stages ── */
+
+.rm-shead h3 { font-size: var(--fs-lg); }
+.rm-smeta { padding-left: 20px; }
+.rm-stage.alldone:not(.current) .rm-shead { opacity: .85; }
+.rm-stage.alldone .rm-toggle .rm-sname { color: var(--text-2); }
+
+/* ── block rows ── */
+
+/* done: recedes to two quiet lines, still there to look back at */
+.rm-step.done:not(.here) {
+  padding-block: var(--sp-2);
+  background: var(--surface-2);
+  & .rm-b { gap: 4px; }
+  & .rm-short { font-size: var(--fs-md); font-weight: 550; color: var(--text-2); }
+  & .rm-code { color: var(--text-2); }
+  & .rm-n { font-size: var(--fs-sm); padding-top: 2px; color: var(--text-2); }
+  &:hover { background: var(--surface-3); }
+}
+.rm-step.done.sel:not(.here) { background: var(--surface-2); }
+.pa-donechips { gap: 4px; }
+.rm-prob.compact {
+  min-height: 24px; gap: 4px; padding: 0 5px 0 3px; background: transparent; color: var(--text-2); font-size: var(--fs-xs);
+  & .ttl { max-inline-size: 18ch; }
+  & .grade-mark, & .state-dot { width: 15px; height: 15px; font-size: 9px; }
+  & .diff { display: none; }
+}
+
+/* where you are: stands out */
+.rm-step.here {
+  background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--accent);
+  & .rm-short { font-size: var(--fs-xl); }
+}
+.rm-here { flex: none; }
+
+/* a problem: the grade mark (or the verdict) first */
+.rm-prob .grade-mark { flex: none; }
+
+/* a step: its heading (step number for screen readers, code and name), then one status in words, then why it is not
+   solid yet */
+.pa-steph { display: inline-flex; min-width: 0; font-size: inherit; font-weight: inherit; }
+.pa-status {
+  display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2);
+  & .state-dot { width: 15px; height: 15px; }
+}
+.pa-statewhy { max-width: 80ch; font-size: var(--fs-sm); color: var(--text-2); text-wrap: pretty; }
+.pa-more {
+  min-height: 24px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; text-align: left;
+  &:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+
+/* faint text on the inset surfaces keeps 4.5:1 (--text-3 on --surface-2 is 4.27:1 in light) */
+.rm-cp h4 .n, .rm-step.done .rm-meta { color: var(--text-2); }
+
+/* what the stage is and what reaching it takes: read once, then out of the way of the steps */
+.rm-desc, .rm-endpoint { font-size: var(--fs-sm); max-width: 90ch; }
+.rm-endpoint .rm-lab { margin-inline-end: 2px; }
+
+@container roadmap (width < 620px) {
+  .pa-now { padding: var(--sp-3); }
+  .pa-go { inline-size: 100%; font-size: var(--fs-md); }
+  .pa-find { margin-inline-start: 0; }
+  .pa-climb.compact { margin-inline-start: 0; }
+  .pa-bclimb { display: flex; }
+  .rm-step.here .rm-short { font-size: var(--fs-lg); }
+  .rm-smeta { padding-left: 0; }
+}
+
+@media (forced-colors: active) {
+  .pa-bar > i, .pa-rung > i { forced-color-adjust: none; border: 1px solid CanvasText; }
+  .rm-step.here { outline: 2px solid Highlight; outline-offset: -2px; }
+  .pa-now { border-color: CanvasText; }
+}

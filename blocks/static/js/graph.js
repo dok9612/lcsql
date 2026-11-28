@@ -4,7 +4,27 @@
  * arrange, pins), so main.js can drive either view.
  *
  *   hooks: onSelect(blockId | null, {via: 'pointer' | 'key', activate, prop}), onView(view), onState(),
+ *          onPoint({block, prop} | null) (what the pointer is on, or nothing),
  *          definition(blockId) -> Promise<string>, store {get(key, fallback), set(key, value)}
+ *
+ * Links are drawn to be read: at rest a plain line with a head; the links of the node in focus are bright (`needs`
+ * and reasoning steps; `helps` and `relates` lit but quieter), and a flow runs along them in the direction of the
+ * arrow. At the proposition level every block is a box and the blocks' own links run from box to box, under the
+ * other boxes (`needs` always; `helps` and `relates` for the block in focus); a step between two propositions of
+ * different blocks is faint until one of its ends is in focus. With a whole block in focus its box links and its own
+ * steps are lit, not its steps into other blocks (the box links carry them).
+ * A hover dims the rest strongly; a selection alone dims it only a little, so the map stays readable.
+ * setPoint({block, prop} | null) points at a block or a proposition from outside the map (a row of the side panel
+ * under the pointer): it is lit together with the selected block and the link between them, and when it is outside
+ * the view a marker at the edge of the view shows which way it lies.
+ *
+ * setClimb(climb | null) shows the /api/climb payload (it may come late, or be for another track: it is shown while
+ * its track is): with colour by mastery, each proposition takes its own standing and a ring of rungs, a block an arc
+ * for the share of its propositions at Solo or above (graph-dom.js); the hover cards say the rung and the next step.
+ * The proposition in focus (setSelected(id, {prop})) carries a sight that keeps one size on screen.
+ *
+ * A new layout is computed in slices of a frame while its seed stays on screen (the page keeps answering), then the
+ * nodes glide to it; under prefers-reduced-motion the rest is computed in slices too and shown once.
  *
  * Colour by and arrange by 'milestone' are kept as chosen, but a track without milestones is shown by mastery and
  * arranged freely (state.colour and state.arrange report what is shown). setMilestoneFocus(id) steps back every node
@@ -12,26 +32,35 @@
  * shows the blocks level and suspends the milestone focus while it is drawn.
  */
 import { openBlocks, chapterHue } from './map.js';
-import { milestoneInfo } from './ui.js';
+import { el, milestoneInfo } from './ui.js';
 import { createSim } from './sim.js';
 import { blockModel, propModel } from './graph-model.js';
 import { seed, arrange, linkPhysics, milestoneGuide, ARRANGEMENTS } from './arrange.js';
 import { createViewport, reducedMotion } from './viewport.js';
 import { createTooltip, blockCard, propCard } from './tooltip.js';
 import { declutter, placeLabel, placeGuide } from './graph-labels.js';
-import { skeleton, buildNodes, buildEdges, buildHulls, buildGuides, nodeClass, nodeLabel, paintHull, GLYPH } from './graph-dom.js';
+import {
+  skeleton, buildNodes, buildEdges, buildBlockEdges, buildHulls, buildGuides, nodeClasses, paintNode, paintHull, nodeState,
+  ringRadius,
+} from './graph-dom.js';
 import { drawTrace, emphasize } from './graph-trace.js';
 import { drawRoute } from './graph-route.js';
 
 const FULL_LABELS = { blocks: 0.42, props: 1.05 };         // below this zoom only the labels that matter are shown
+const TINY = 3;                                            // a proposition this small on screen (radius, px) carries no mark
+const ROOMY = 5.5;                                         // from this large it shows its rungs
+const LARGE = 8;                                           // and from this large its state glyph
 const f1 = (v) => v.toFixed(1);
 
 export function createGraph(host, hooks = {}) {
   const store = hooks.store ?? { get: (k, fallback) => fallback, set() {} };
-  const { root, world, gHulls, gGuides, gEdges, gRoute, gTrace, gNodes } = skeleton();
+  const { root, world, gBlockEdges, gHulls, gGuides, gBlockLit, gEdges, gRoute, gTrace, gNodes, mark: sight } = skeleton();
+  const markers = [...root.querySelectorAll('marker')];
   host.append(root);
+  const chip = el('div.gpoint', { hidden: true }, el('span.gp-arrow', { 'aria-hidden': 'true' }, '➜'), el('b'));   // toward a pointed block outside the view
+  host.append(chip);
   const tip = createTooltip(host.parentNode);              // beside the surface, so a press on the card is not a pan
-  const pick = (key, allowed) => { const v = store.get(`graph.${key}`, allowed[0]); return allowed.includes(v) ? v : allowed[0]; };
+  const pick = (key, allowed, first = allowed[0]) => { const v = store.get(`graph.${key}`, first); return allowed.includes(v) ? v : first; };
 
   let graph = null;
   let propsData = { props: [], chains: [] };
@@ -41,7 +70,7 @@ export function createGraph(host, hooks = {}) {
   let open = new Set();
   let level = pick('level', ['blocks', 'props']);
   let colour = pick('colour', ['mastery', 'generators', 'chapter', 'milestone']);
-  let mode = pick('arrange', ARRANGEMENTS.map((a) => a[0]));
+  let mode = pick('arrange', ARRANGEMENTS.map((a) => a[0]), 'milestone');   // by milestone until chosen otherwise: the foundations at the bottom
   let msFocus = null;                                      // milestone id: the nodes outside it step back
   const hasMilestones = () => (graph?.milestones?.length ?? 0) > 0;
   const shownColour = () => (colour === 'milestone' && !hasMilestones() ? 'mastery' : colour);
@@ -51,6 +80,7 @@ export function createGraph(host, hooks = {}) {
   let selected = null;                                     // block id
   let selectedProp = null;
   let hover = null;                                        // node
+  let point = null;                                        // {block, prop}: pointed at from outside the map
   let carded = null;                                       // node the hover card is about (hovered, or focused by keyboard)
   let roving = null;                                       // node id with tabindex 0
   let trace = null;
@@ -70,16 +100,25 @@ export function createGraph(host, hooks = {}) {
   let last = 0;
   let frames = 0;
   let labelK = 0;
+  let warming = 0;                                         // the unseen part of a new layout, a slice per frame
+  let climb = null;                                        // the /api/climb payload (setClimb)
+  let surfaceSize = null;                                  // the surface's size and place, kept until it is resized:
+  let surfaceRect = null;                                  // never read inside a frame, after the frame has written
+  let sightAt = '';
   const views = new Map();                                 // track|level -> view, restored when coming back
   const defs = new Map();                                  // block id -> definition, for the hover card
   let els = new Map();                                     // node id -> {g, lab, badge, glyph, where, glyphed}
   let edgeEls = new Map();                                 // link key -> path
+  let bedgeEls = new Map();                                // block link key -> path (proposition level)
   let hullEls = [];
   let guideEls = [];
 
   const shownLevel = () => (level === 'props' && propsData.props.length && !trace && !route ? 'props' : 'blocks');
   const nodeOf = (id) => model?.byId.get(id) ?? null;
   const linkShown = (l) => !(needsOnly && (l.kind === 'helps' || l.kind === 'relates'));
+  const size = () => (surfaceSize ??= vp.size());
+  const climbShown = () => (climb && graph && climb.track === graph.track.id ? climb : null);
+  const climbMarks = () => shownColour() === 'mastery' && !!climbShown() && !trace && !route;
   const focusNodes = () => {
     if (hover) return [hover];
     if (!model) return [];
@@ -149,7 +188,7 @@ export function createGraph(host, hooks = {}) {
   function fitView(nodes, { maxK = 1.6, pad = 44, inset = {} } = {}) {
     const b = bounds(nodes);
     if (!b) return null;
-    const { w, h } = vp.size();
+    const { w, h } = size();
     const left = (inset.left ?? 0) + (guides[0]?.y != null ? 30 : 0);   // room for the row labels
     const top = inset.top ?? 0;                              // a bar floating over the map
     const bottom = inset.bottom ?? 46;                       // the floating tools
@@ -157,10 +196,18 @@ export function createGraph(host, hooks = {}) {
     return { k, x: left + (w - left) / 2 - ((b.x0 + b.x1) / 2) * k, y: top + (h - top - bottom) / 2 - ((b.y0 + b.y1) / 2) * k };
   }
 
+  /** What a fitted view frames: with a milestone in focus, that milestone and the selected block (leaving the focus
+   *  shows the whole map again); otherwise the whole map. */
+  function framed() {
+    if (!msFocus || trace || route) return model.nodes;
+    const keep = model.nodes.filter((n) => n.block.milestone === msFocus || n.blockId === selected);
+    return keep.length ? keep : model.nodes;
+  }
+
   function fit(ids, { glide = true, ...opts } = {}) {
     if (!model) return;
     const want = ids && new Set(ids);                       // block ids frame their propositions at that level
-    const nodes = ids ? model.nodes.filter((n) => want.has(n.id) || want.has(n.blockId)) : model.nodes;
+    const nodes = ids ? model.nodes.filter((n) => want.has(n.id) || want.has(n.blockId)) : framed();
     const view = fitView(nodes, ids ? { maxK: 1.2, pad: 90, ...opts } : opts);
     if (!view) return;
     vp.set(view, { glide });
@@ -172,7 +219,7 @@ export function createGraph(host, hooks = {}) {
     const members = model?.level === 'props' && !nodeOf(id) ? model.nodes.filter((n) => n.blockId === id) : [nodeOf(id)].filter(Boolean);
     const b = bounds(members);
     if (!b) return;
-    const { w, h } = vp.size();
+    const { w, h } = size();
     const v = vp.view;
     const k = Math.max(v.k, minK);
     const cx = (b.x0 + b.x1) / 2;
@@ -197,12 +244,17 @@ export function createGraph(host, hooks = {}) {
       : 'Blocks. Arrow keys move to the nearest linked block in that direction.');
     els = buildNodes(model, graph, matches);
     edgeEls = buildEdges(model);
+    bedgeEls = buildBlockEdges(model);
     hullEls = buildHulls(model);
     gNodes.replaceChildren(...[...els.values()].map((e) => e.g));
     gEdges.replaceChildren(...edgeEls.values());
+    gBlockEdges.replaceChildren(...bedgeEls.values());
+    gBlockLit.replaceChildren();
     gHulls.replaceChildren(...hullEls.map((h) => h.g));
     lit = [];
     labelK = 0;
+    sightAt = '';
+    applyClimb();
   }
 
   /* ── layout: arrangement, pins, the simulation loop ── */
@@ -213,6 +265,9 @@ export function createGraph(host, hooks = {}) {
   function layout({ fresh = false } = {}) {
     cancelAnimationFrame(raf);
     raf = 0;
+    cancelAnimationFrame(warming);
+    warming = 0;
+    root.classList.remove('laying');
     linkPhysics(model, needsOnly);
     const a = arrange(model, graph, shownMode());
     for (const l of model.links) l.k *= a.linkScale;
@@ -230,17 +285,35 @@ export function createGraph(host, hooks = {}) {
     sim.alpha = 0.6;
     if (fresh) {
       for (const n of model.nodes) { n.px = n.x; n.py = n.y; }   // painted from the seed, gliding to the layout
-      sim.balance();                                        // the rough part of a new layout is never seen
-    }
-    if (fresh || auto) {
-      const saved = fresh ? views.get(`${graph.track.id}|${model.level}`) : null;
+      const saved = views.get(`${graph.track.id}|${model.level}`);
       if (saved) { vp.set(saved); auto = saved.auto; follow = false; }
-      else if (fresh) { fit(null, { glide: false }); follow = true; }
-      else follow = true;
-    }
+      else { fit(null, { glide: false }); follow = true; }  // the seed, framed; the camera then follows the glide
+      render();
+    } else if (auto) follow = true;
     applyFocus();                                           // the guides are new
-    run();
     hooks.onState?.();
+    // The rough part of a new layout is never seen: the physics runs ahead without cooling until its forces balance,
+    // while the seed stays on screen. In slices of a frame, so the page keeps answering (a large track needs a few
+    // hundred milliseconds), then the nodes glide from the seed to the result.
+    if (fresh && !warm(32)) {                               // a small graph is done here, under a long task's 50ms
+      root.classList.add('laying');
+      const step = () => {
+        warming = 0;
+        if (!warm(10)) { warming = requestAnimationFrame(step); return; }
+        root.classList.remove('laying');
+        run();
+      };
+      warming = requestAnimationFrame(step);
+      return;
+    }
+    run();
+  }
+
+  /** Tick without cooling until the forces balance (or 300 ticks), for at most `ms`: true when done. */
+  function warm(ms) {
+    const t0 = performance.now();
+    while (sim.flow >= sim.options.flow && sim.age < 300 && performance.now() - t0 < ms) sim.tick({ cool: false });
+    return sim.flow < sim.options.flow || sim.age >= 300;
   }
 
   function rebuild() {
@@ -260,14 +333,20 @@ export function createGraph(host, hooks = {}) {
   /* Start the frame loop. Under prefers-reduced-motion a layout is not animated: it is computed to rest and shown
      (with a short fade, which is not motion). `live` is for a drag: that motion is the user's own. */
   function run(live = false) {
-    if (!sim || !host.clientWidth) return;
+    if (!sim || !host.clientWidth || warming) return;       // a new layout's first part: run() follows it
     if (reducedMotion() && !live) {
       cancelAnimationFrame(raf);
       raf = 0;
-      sim.settle();
-      rest();
-      if (shown) world.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
-      shown = true;
+      const step = () => {                                  // to rest in slices of a frame, then shown at once
+        raf = 0;
+        const t0 = performance.now();
+        while (!sim.resting && sim.age < 2000 && performance.now() - t0 < 12) sim.tick();
+        if (!sim.resting && sim.age < 2000) { raf = requestAnimationFrame(step); return; }
+        rest();
+        if (shown) world.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+        shown = true;
+      };
+      step();
       return;
     }
     if (raf) return;
@@ -293,7 +372,7 @@ export function createGraph(host, hooks = {}) {
       if (Math.abs(n.x - n.px) + Math.abs(n.y - n.py) > 0.3) gliding = true;
     }
     if (follow) {
-      const want = fitView(model.nodes);
+      const want = fitView(framed());
       const v = vp.view;
       inFrame = true;
       if (want) vp.set({ k: v.k + (want.k - v.k) * 0.14, x: v.x + (want.x - v.x) * 0.14, y: v.y + (want.y - v.y) * 0.14 });
@@ -312,9 +391,15 @@ export function createGraph(host, hooks = {}) {
     labels();
   }
 
+  /* Paint where everything is. Called every frame while the layout moves: an attribute is written only when its
+     value changed (a node at rest, a link between two of them, costs nothing to the style and layout). */
   function render() {
     const k = vp.view.k;
-    for (const n of model.nodes) els.get(n.id).g.setAttribute('transform', `translate(${f1(n.px)} ${f1(n.py)})`);
+    for (const n of model.nodes) {
+      const e = els.get(n.id);
+      const at = `translate(${f1(n.px)} ${f1(n.py)})`;
+      if (e.at !== at) { e.g.setAttribute('transform', at); e.at = at; }
+    }
     for (const l of model.links) {
       if (!linkShown(l)) continue;
       const dx = l.t.px - l.s.px;
@@ -322,14 +407,33 @@ export function createGraph(host, hooks = {}) {
       const d = Math.hypot(dx, dy) || 1;
       const a = l.s.r + 1.5;
       const b = l.t.r + (l.kind === 'relates' ? 1.5 : 3);
-      edgeEls.get(l.key).setAttribute('d', d <= a + b ? '' : `M${f1(l.s.px + (dx / d) * a)} ${f1(l.s.py + (dy / d) * a)}L${f1(l.t.px - (dx / d) * b)} ${f1(l.t.py - (dy / d) * b)}`);
+      const path = d <= a + b ? '' : `M${f1(l.s.px + (dx / d) * a)} ${f1(l.s.py + (dy / d) * a)}L${f1(l.t.px - (dx / d) * b)} ${f1(l.t.py - (dy / d) * b)}`;
+      if (l.d !== path) { edgeEls.get(l.key).setAttribute('d', path); l.d = path; }
     }
     for (const h of hullEls) {                               // a rounded box around the block's propositions
       const b = bounds(h.group.members, true);
       const w = b.x1 - b.x0 + 16;
       const ht = b.y1 - b.y0 + 16;
-      for (const [name, v] of [['x', b.x0 - 8], ['y', b.y0 - 8], ['width', w], ['height', ht], ['rx', Math.min(w, ht, 44) / 2]]) h.box.setAttribute(name, f1(v));
-      h.lab.setAttribute('transform', `translate(${f1((b.x0 + b.x1) / 2)} ${f1(b.y0 - 8)}) scale(${(1 / k).toFixed(4)})`);
+      const box = `${f1(b.x0 - 8)} ${f1(b.y0 - 8)} ${f1(w)} ${f1(ht)}`;
+      if (h.at !== box) {
+        h.at = box;
+        for (const [name, v] of [['x', b.x0 - 8], ['y', b.y0 - 8], ['width', w], ['height', ht], ['rx', Math.min(w, ht, 44) / 2]]) h.box.setAttribute(name, f1(v));
+      }
+      h.rect = { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, hw: w / 2, hh: ht / 2 };
+      placeHullLabel(h, k);
+    }
+    for (const l of model.blockLinks) {                      // from the edge of one box to the edge of the other
+      if (!linkShown(l)) continue;
+      const a = hullEls[l.s].rect;
+      const b = hullEls[l.t].rect;
+      const dx = b.cx - a.cx;
+      const dy = b.cy - a.cy;
+      const d = Math.hypot(dx, dy) || 1;
+      const out = (r) => Math.min(dx ? r.hw / Math.abs(dx) : Infinity, dy ? r.hh / Math.abs(dy) : Infinity);
+      const t0 = out(a) + 3 / d;
+      const t1 = 1 - out(b) - (l.kind === 'relates' ? 3 : 5) / d;
+      const path = t1 - t0 < 8 / d ? '' : `M${f1(a.cx + dx * t0)} ${f1(a.cy + dy * t0)}L${f1(a.cx + dx * t1)} ${f1(a.cy + dy * t1)}`;
+      if (l.d !== path) { bedgeEls.get(l.key).setAttribute('d', path); l.d = path; }
     }
     if (guideEls.length) {
       const all = bounds(model.nodes, true);
@@ -353,6 +457,28 @@ export function createGraph(host, hooks = {}) {
       p.el.setAttribute('d', p.nodes.map((n, i) => `${i ? 'L' : 'M'}${f1(n.px)} ${f1(n.py)}`).join(''));
     }
     if (carded && tip.key === carded.id) tip.move(anchorOf(carded));
+    placeChip();
+    placeSight();
+  }
+
+  /** The sight on the proposition in focus: a ring with four ticks around its ring of rungs, one size on screen. */
+  function placeSight() {
+    const n = model?.level === 'props' && selectedProp ? nodeOf(selectedProp) : null;
+    if (!n) {
+      if (sightAt) { sight.setAttribute('visibility', 'hidden'); sightAt = ''; }
+      return;
+    }
+    const k = vp.view.k;
+    const R = Math.max(9, ringRadius(n) * k + 5);
+    const at = `translate(${f1(n.px)} ${f1(n.py)}) scale(${(1 / k).toFixed(4)})|${f1(R)}`;
+    if (at === sightAt) return;
+    const [transform] = at.split('|');
+    if (!sightAt) sight.setAttribute('visibility', 'visible');
+    sightAt = at;
+    sight.setAttribute('transform', transform);
+    const ticks = `M0 ${f1(-R - 2)}V${f1(-R - 8)}M${f1(R + 2)} 0H${f1(R + 8)}M0 ${f1(R + 2)}V${f1(R + 8)}M${f1(-R - 2)} 0H${f1(-R - 8)}`;
+    for (const c of sight.querySelectorAll('circle')) c.setAttribute('r', f1(R));
+    for (const p of sight.querySelectorAll('path')) p.setAttribute('d', ticks);
   }
 
   /* ── labels: constant size on screen; the ones that matter first, the rest where there is room ── */
@@ -360,13 +486,36 @@ export function createGraph(host, hooks = {}) {
   function scaleLabels() {
     labelK = vp.view.k;
     const s = (1 / labelK).toFixed(4);
-    const head = f1(Math.min(9, 6.5 / labelK ** 0.75));       // arrowheads stay small when zoomed in
-    for (const m of root.querySelectorAll('marker')) { m.setAttribute('markerWidth', head); m.setAttribute('markerHeight', head); }
+    // heads keep a readable size on screen at any zoom, and are never larger than the smallest nodes far out
+    const grow = Math.min(1.25, Math.max(0.55, Math.sqrt(labelK)));
+    const rMin = model?.rMin ?? 6.5;
+    for (const m of markers) {
+      const size = f1(Math.min((Number(m.dataset.size) * grow) / labelK, Number(m.dataset.cap) * rMin));
+      m.setAttribute('markerWidth', size);
+      m.setAttribute('markerHeight', size);
+    }
+    root.classList.toggle('box-names', labelK >= 0.85);      // a box carries its block's name once there is room
+    root.classList.toggle('far', labelK < 0.6);              // far out: the links at rest are fainter
     for (const n of model?.nodes ?? []) {
       const e = els.get(n.id);
       placeLabel(n, e, labelK);
-      e.badge.setAttribute('transform', `translate(${f1(n.r * 0.8)} ${f1(-n.r * 0.8)}) scale(${s}) translate(10 -6)`);
+      if (model.level === 'blocks') e.badge.setAttribute('transform', `translate(${f1(n.r * 0.8)} ${f1(-n.r * 0.8)}) scale(${s}) translate(10 -6)`);
+      else {                                                // how large a proposition is on screen: what it can carry
+        const R = n.r * labelK;
+        e.g.classList.toggle('tiny', R < TINY);
+        e.g.classList.toggle('roomy', R >= ROOMY);
+        e.g.classList.toggle('large', R >= LARGE);
+      }
+      placeMarks(n, e, s);
     }
+    placeSight();
+  }
+
+  /** A source's star at the upper left of its dot, a proposition's flags at the upper right: one size on screen. */
+  function placeMarks(n, e, s = (1 / vp.view.k).toFixed(4)) {
+    const R = n.prop ? ringRadius(n) * 0.72 : n.r * 0.74;
+    if (e.spark) e.spark.setAttribute('transform', `translate(${f1(-R)} ${f1(-R)}) scale(${s}) translate(-2.5 -2.5)`);
+    if (e.flags && n.climb?.flags?.length) e.flags.setAttribute('transform', `translate(${f1(R)} ${f1(-R)}) scale(${s}) translate(4.5 -3.5)`);
   }
 
   function labels() {
@@ -375,11 +524,91 @@ export function createGraph(host, hooks = {}) {
     if (model.level === 'blocks' && nodeOf(selected)) forced.add(nodeOf(selected));
     if (trace) for (const id of traceIds()) if (nodeOf(id)) forced.add(nodeOf(id));
     if (route?.here && nodeOf(route.here)) forced.add(nodeOf(route.here));
+    for (const n of pointing()?.targets ?? []) forced.add(n);
+    // what matters always carries its code (and a block its name when there is room): the neighbours of what is in
+    // focus, the steps of a drawn path, and at the block level the milestone in focus and the open blocks
+    const keep = new Set();
+    for (const n of focusNodes()) for (const l of [...n.in, ...n.out]) if (linkShown(l) && !l.cross) keep.add(l.s === n ? l.t : l.s);
+    if (model.level === 'blocks') {
+      const msOn = focusing();
+      for (const n of model.nodes) {
+        if (route ? route.ids.has(n.id) : !trace && (msOn ? n.block.milestone === msFocus : n.open)) keep.add(n);
+      }
+    }
+    const k = vp.view.k;
+    const marks = climbMarks();
+    const mastery = shownColour() === 'mastery';
     declutter({
-      model, view: vp.view, els, guideEls, forced, matches, chosen: model.level === 'blocks' ? selected : selectedProp,
-      glyphs: shownColour() === 'mastery' && model.level === 'blocks', fullAt: FULL_LABELS[model.level],
+      model, view: vp.view, size: size(), els, guideEls, boxes: boxLabels(), forced, keep, matches,
+      chosen: model.level === 'blocks' ? selected : selectedProp,
+      glyphs: (n) => mastery && nodeState(n) !== 'unseen' && (!n.prop || (marks && n.r * k >= LARGE)),
+      below: marks ? (n) => (n.prop ? (n.climb?.top && n.r * k >= ROOMY ? ringRadius(n) - n.r + 1.5 : 0)
+        : els.get(n.id).cls.includes('climbed') ? 8.5 : 0) : null,
+      fullAt: FULL_LABELS[model.level],
       muted: route ? (n) => !route.ids.has(n.blockId) : focusing() ? (n) => n.block.milestone !== msFocus : null,
     });
+    for (const h of hullEls) placeHullLabel(h, k);          // above its box, or inside its top (declutter chose)
+  }
+
+  /** The boxes' labels for declutter: tier 1 the selected, pointed or hovered block's box (always labelled), tier 2
+   *  the boxes linked to the selected one, of the milestone in focus (else the open blocks), and the matches of the
+   *  search (labelled where there is room), tier 3 the rest (only where they collide with nothing). */
+  function boxLabels() {
+    if (!hullEls.length) return [];
+    const linked = new Set();
+    if (selected) {
+      for (const l of model.blockLinks) {
+        if (!linkShown(l)) continue;
+        const a = model.groups[l.s].id;
+        const b = model.groups[l.t].id;
+        if (a === selected) linked.add(b);
+        if (b === selected) linked.add(a);
+      }
+    }
+    const aimed = pointing();
+    const first = new Set([selected, hover?.blockId, aimed && !aimed.own ? point.block : null].filter(Boolean));
+    const msOn = focusing();
+    return hullEls.map((h) => {
+      const n = h.group.members[0];
+      const id = h.group.id;
+      const tier = first.has(id) ? 1
+        : linked.has(id) || matches.has(id) || (msOn ? n.block.milestone === msFocus : n.open) ? 2 : 3;
+      return { h, tier, muted: msOn && n.block.milestone !== msFocus ? 1 : 0, size: h.group.members.length };
+    });
+  }
+
+  function placeHullLabel(h, k = vp.view.k) {
+    if (!h.rect) return;
+    const y = h.rect.cy - h.rect.hh + (h.where === 'in' ? 19 / k : 0);
+    const lab = `translate(${f1(h.rect.cx)} ${f1(y)}) scale(${(1 / k).toFixed(4)})`;
+    if (h.labAt !== lab) { h.lab.setAttribute('transform', lab); h.labAt = lab; }
+  }
+
+  /* ── the climb: a proposition's own standing and rungs, a block's share at Solo or above ── */
+
+  /** Put each node's entry of the climb shown on it, and repaint what depends on it (its classes, its glyph, its
+   *  rings, its name for assistive technology). Also used when only the states moved. */
+  function applyClimb() {
+    if (!model) return;
+    const c = climbShown();
+    root.classList.toggle('climbing', !!c);
+    const ctx = { milestones: graph.milestones ?? [], climb: c };
+    for (const n of model.nodes) {
+      n.climb = c ? (n.prop ? c.props?.[n.id] : c.blocks?.[n.id]) ?? null : null;
+      const e = els.get(n.id);
+      syncClasses(n, e);
+      paintNode(n, e, ctx);
+      if (labelK) placeMarks(n, e);
+    }
+    if (carded && tip.key === carded.id) tip.refresh();
+  }
+
+  /** Set the classes that say what a node is, leaving the passing ones (hl, label-off, a trace's) alone. */
+  function syncClasses(n, e = els.get(n.id)) {
+    const next = nodeClasses(n, matches.has(n.blockId));
+    for (const c of e.cls) if (!next.includes(c)) e.g.classList.remove(c);
+    e.g.classList.add(...next);
+    e.cls = next;
   }
 
   /* ── milestone focus: what lies outside the chosen milestone steps back (a trace or a path, drawn over
@@ -397,6 +626,12 @@ export function createGraph(host, hooks = {}) {
       const path = edgeEls.get(l.key);
       path.classList.toggle('ms-in', inside(l.s) && inside(l.t));
       path.classList.toggle('ms-touch', inside(l.s) !== inside(l.t));      // what the milestone stands on, or feeds
+    }
+    for (const l of model.blockLinks) {
+      const a = inside(model.groups[l.s].members[0]);
+      const b = inside(model.groups[l.t].members[0]);
+      bedgeEls.get(l.key).classList.toggle('ms-in', a && b);
+      bedgeEls.get(l.key).classList.toggle('ms-touch', a !== b);
     }
     for (const h of hullEls) h.g.classList.toggle('ms-in', inside(h.group.members[0]));
     for (const e of guideEls) e.g.classList.toggle('ms-in', on && e.guide.msId === msFocus);
@@ -416,26 +651,100 @@ export function createGraph(host, hooks = {}) {
 
   /* ── highlight and selection ── */
 
+  /** What is pointed at from outside, as nodes: {targets, mine (the selected block's nodes), own}. `own` is a
+   *  proposition of the selected block: it is shown as if the pointer were on it. Null when nothing is, or when it
+   *  is the selected block itself. */
+  function pointing() {
+    if (!point || !model || trace || route) return null;
+    const prop = model.level === 'props' && point.prop ? nodeOf(point.prop) : null;
+    if (prop && prop.blockId === selected) return { targets: [prop], mine: [], own: true };
+    if (!prop && point.block === selected) return null;
+    const targets = prop ? [prop] : model.nodes.filter((n) => n.blockId === point.block);
+    if (!targets.length) return null;
+    return { targets, mine: selected ? model.nodes.filter((n) => n.blockId === selected) : [], own: false };
+  }
+
   function paint() {
     if (!model) return;
-    for (const node of lit) node.classList.remove('hl');
+    for (const node of lit) {
+      node.classList.remove('hl', 'pointed');
+      if (node.parentNode === gBlockLit) gBlockEdges.append(node);     // back under the boxes
+    }
     lit = [];
-    const focus = trace || route ? [] : focusNodes();
-    root.classList.toggle('dim', focus.length > 0);
+    const aimed = hover ? null : pointing();
+    const focus = trace || route ? [] : aimed?.own ? aimed.targets : focusNodes();
+    const hot = !!hover || !!aimed;                         // a passing look dims the rest strongly, a selection a little
+    root.classList.toggle('dim', hot && (focus.length > 0 || !!aimed));
+    root.classList.toggle('soft', !hot && focus.length > 0);
     root.classList.toggle('needs-only', needsOnly);
-    const mark = (node) => { if (node) { node.classList.add('hl'); lit.push(node); } };
-    for (const n of focus) {
-      mark(els.get(n.id).g);
-      for (const l of [...n.in, ...n.out]) {
-        if (!linkShown(l)) continue;
-        const path = edgeEls.get(l.key);
-        mark(path);
-        path.parentNode.append(path);                       // above the dimmed ones
-        mark(els.get((l.s === n ? l.t : l.s).id).g);
+    const mark = (node, extra) => { if (node) { node.classList.add('hl'); if (extra) node.classList.add(extra); lit.push(node); } };
+    const raise = (path) => { mark(path); path.parentNode.append(path); };      // above the dimmed ones
+    // a whole block in focus at the proposition level (selected, no proposition of it): its own steps are lit and its
+    // box links; its steps into other blocks are left at rest, the box links carry them
+    const whole = model.level === 'props' && !hover && !aimed && !selectedProp && !!selected;
+    if (aimed && !aimed.own) {                              // the pointed block, the selected one, and what joins them
+      const far = new Set(aimed.targets);
+      const near = new Set(aimed.mine);
+      const ring = model.level === 'blocks' || !!point.prop;   // a whole block at the proposition level: its box is
+      for (const n of aimed.mine) mark(els.get(n.id).g);
+      for (const n of aimed.targets) mark(els.get(n.id).g, ring ? 'pointed' : null);
+      for (const l of model.links) {
+        if (linkShown(l) && ((far.has(l.s) && near.has(l.t)) || (near.has(l.s) && far.has(l.t)))) raise(edgeEls.get(l.key));
+      }
+    } else {
+      for (const n of focus) {
+        mark(els.get(n.id).g, aimed?.own ? 'pointed' : null);
+        for (const l of [...n.in, ...n.out]) {
+          if (!linkShown(l) || (whole && l.cross)) continue;
+          raise(edgeEls.get(l.key));
+          mark(els.get((l.s === n ? l.t : l.s).id).g);
+        }
       }
     }
-    for (const h of hullEls) h.g.classList.toggle('sel', h.group.id === selected);
+    // the blocks' own links between the boxes: those of the selected block, or the one to the pointed block; lit,
+    // they run over the boxes
+    const other = aimed && !aimed.own ? point.block : null;
+    for (const l of model.blockLinks) {
+      if (!linkShown(l) || trace || route) continue;
+      const a = model.groups[l.s].id;
+      const b = model.groups[l.t].id;
+      if (other ? (a === other && b === selected) || (a === selected && b === other) || (!selected && (a === other || b === other))
+        : !hover && selected && (a === selected || b === selected)) {
+        const path = bedgeEls.get(l.key);
+        mark(path);
+        gBlockLit.append(path);
+      }
+    }
+    for (const h of hullEls) {
+      h.g.classList.toggle('sel', h.group.id === selected);
+      h.g.classList.toggle('pointed', h.group.id === other);
+    }
     labels();
+    placeChip();
+    placeSight();
+  }
+
+  /** A pointed block that lies outside the view gets a marker at the edge of the view, on the way to it. */
+  function placeChip() {
+    const aimed = hover || !model ? null : pointing();
+    const b = aimed && !aimed.own ? bounds(aimed.targets, true) : null;
+    if (!b) { chip.hidden = true; return; }
+    const { w, h } = size();
+    const v = vp.view;
+    const x = ((b.x0 + b.x1) / 2) * v.k + v.x;
+    const y = ((b.y0 + b.y1) / 2) * v.k + v.y;
+    const m = 34;
+    const floor = h - 46;                                   // above the floating tools
+    if (x >= m && x <= w - m && y >= m && y <= floor - m) { chip.hidden = true; return; }
+    const cx = w / 2;
+    const cy = floor / 2;
+    const dx = x - cx;
+    const dy = y - cy;
+    const t = Math.min(dx ? ((dx > 0 ? w - m : m) - cx) / dx : Infinity, dy ? ((dy > 0 ? floor - m : m) - cy) / dy : Infinity);
+    chip.hidden = false;
+    chip.lastChild.textContent = aimed.targets[0].block.code + (aimed.targets[0].prop && point.prop ? ` · ${aimed.targets[0].label}` : '');
+    chip.style.translate = `${Math.round(cx + dx * t)}px ${Math.round(cy + dy * t)}px`;
+    chip.firstChild.style.rotate = `${Math.atan2(dy, dx).toFixed(3)}rad`;
   }
 
   function setRoving(id) {
@@ -531,9 +840,10 @@ export function createGraph(host, hooks = {}) {
   /* ── hover card ── */
 
   function anchorOf(n) {
-    const r = host.getBoundingClientRect();
+    const r = (surfaceRect ??= host.getBoundingClientRect());
     const v = vp.view;
-    return { x: r.left + n.px * v.k + v.x, y: r.top + n.py * v.k + v.y, r: n.r * v.k };
+    const reach = n.prop && n.climb?.top ? ringRadius(n) : n.r;
+    return { x: r.left + n.px * v.k + v.x, y: r.top + n.py * v.k + v.y, r: reach * v.k };
   }
 
   /** The node's milestone for the hover card: {id, name, index, status}, or null on a track without milestones. */
@@ -546,8 +856,9 @@ export function createGraph(host, hooks = {}) {
   function showCard(n) {
     const pinned = n.fx != null;
     carded = n;
+    surfaceRect = null;                                     // read once as the card opens, kept while it follows
     if (n.prop) {
-      tip.show(n.id, () => propCard(n, { pinned, milestone: milestoneOfNode(n) }), anchorOf(n));
+      tip.show(n.id, () => propCard(n, { pinned, milestone: milestoneOfNode(n), climb: climbShown() }), anchorOf(n));
       return;
     }
     const b = n.block;
@@ -555,7 +866,7 @@ export function createGraph(host, hooks = {}) {
     const count = (list) => list.filter((l) => l.kind !== 'relates').length;
     const info = () => ({
       chapter: graph.chapters[ci]?.name, hue: chapterHue(Math.max(0, ci)), needs: count(n.in), unlocks: count(n.out),
-      open: n.open, pinned, definition: defs.get(b.id) ?? null, milestone: milestoneOfNode(n),
+      open: n.open, pinned, definition: defs.get(b.id) ?? null, milestone: milestoneOfNode(n), climb: climbShown(),
     });
     tip.show(n.id, () => blockCard(n, info()), anchorOf(n));
     if (!defs.has(b.id) && hooks.definition) {
@@ -572,6 +883,7 @@ export function createGraph(host, hooks = {}) {
     hover = n;
     paint();
     if (n) showCard(n); else tip.hide();
+    hooks.onPoint?.(n ? { block: n.blockId, prop: n.prop?.id ?? null } : null);
   }
 
   gNodes.addEventListener('pointerover', (e) => {
@@ -630,6 +942,8 @@ export function createGraph(host, hooks = {}) {
   });
 
   new ResizeObserver(() => {
+    surfaceSize = null;
+    surfaceRect = null;
     if (!model || !host.clientWidth) return;
     if (sim && !sim.resting) run();
     else if (auto) fit(null, { glide: false });
@@ -649,16 +963,13 @@ export function createGraph(host, hooks = {}) {
     root.dataset.colour = shownColour();                    // a track without milestones is not coloured by them
     if (sig === signature && model) {                       // same structure: only the states moved
       const blocks = new Map(graph.blocks.map((b) => [b.id, b]));
+      const fresh = new Map(props.props.map((q) => [q.id, q]));          // their problem counts move too
       for (const n of model.nodes) {
         n.block = blocks.get(n.blockId);
+        if (n.prop) n.prop = fresh.get(n.id) ?? n.prop;
         n.open = open.has(n.blockId);
-        const { g, glyph } = els.get(n.id);
-        const keep = ['hl', 'label-off', 'label-in', 'on-path', 'suspect', 'trace-origin', 'ai-pick', 'fade', 'ms-in',
-          'on-route', 'route-done', 'route-here'].filter((c) => g.classList.contains(c));
-        g.setAttribute('class', `${nodeClass(n, matches.has(n.blockId))} ${keep.join(' ')}`);
-        g.setAttribute('aria-label', nodeLabel(n, graph.milestones));
-        glyph.setAttribute('d', GLYPH[n.block.state] ?? '');
       }
+      applyClimb();                                         // classes, glyphs, rings and names (the climb may be older)
       hullEls.forEach(paintHull);
       relabelGuides();
       paint();
@@ -666,7 +977,7 @@ export function createGraph(host, hooks = {}) {
       return;
     }
     signature = sig;
-    if (!sameTrack) { defs.clear(); trace = null; auto = true; }
+    if (!sameTrack) { defs.clear(); trace = null; point = null; auto = true; }
     selected = graph.blocks.some((b) => b.id === selected) ? selected : null;
     selectedProp = null;
     rebuild();
@@ -692,21 +1003,36 @@ export function createGraph(host, hooks = {}) {
       if (needsOnly === !!on) return;
       needsOnly = !!on;
       if (!model) return;
-      for (const l of model.links) if (!linkShown(l)) edgeEls.get(l.key).setAttribute('d', '');
+      for (const l of model.links) if (!linkShown(l)) { edgeEls.get(l.key).setAttribute('d', ''); l.d = ''; }
+      for (const l of model.blockLinks) if (!linkShown(l)) { bedgeEls.get(l.key).setAttribute('d', ''); l.d = ''; }
       layout();
       paint();
     },
     spotlightOpen(on) { root.classList.toggle('spot-open', !!on); },
+    setPoint(next) {
+      const now = next?.block ? { block: next.block, prop: next.prop ?? null } : null;
+      if ((now?.block ?? null) === (point?.block ?? null) && (now?.prop ?? null) === (point?.prop ?? null)) return;
+      point = now;
+      if (model) paint();
+    },
     focus() { if (roving && els.get(roving)) els.get(roving).g.focus({ preventScroll: true }); },
     setMatches(ids) {
       matches = new Set(ids);
-      for (const n of model?.nodes ?? []) els.get(n.id).g.classList.toggle('match', matches.has(n.blockId));
+      for (const n of model?.nodes ?? []) syncClasses(n);
+      labels();
+    },
+    /** climb: the /api/climb payload, or null. Shown while its track is the one on the map. */
+    setClimb(next) {
+      climb = next ?? null;
+      if (!model) return;
+      applyClimb();
       labels();
     },
     setMilestoneFocus(id) {
       if ((id ?? null) === msFocus) return;
       msFocus = id ?? null;
       applyFocus();
+      if (model && auto) fit(null);                       // the fitted view follows the focus
     },
     setColour(value) { colour = value; root.dataset.colour = shownColour(); change('colour', value, labels); },
     setArrange(value) {

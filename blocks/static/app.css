@@ -27,10 +27,10 @@
 
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --fs-xs: 0.6875rem;
-  --fs-sm: 0.75rem;
-  --fs-md: 0.8125rem;
-  --fs-lg: 0.9375rem;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.875rem;
+  --fs-lg: 1rem;
   --fs-xl: 1.125rem;
   --lh: 1.45;
 
@@ -59,7 +59,7 @@
 
   --text: light-dark(#1b1f24, #e4e8ec);
   --text-2: light-dark(#4c5661, #abb4be);
-  --text-3: light-dark(#6c7681, #838d98);
+  --text-3: light-dark(#5d6670, #8c96a1);
 
   --accent: light-dark(#3657c8, #8ea5ff);
   --accent-text: light-dark(#ffffff, #0f131b);
@@ -68,7 +68,22 @@
   --st-unseen: light-dark(#8a94a0, #6d7782);
   --st-weak: light-dark(#cd3a3e, #f06a6d);
   --st-shaky: light-dark(#b87707, #e3aa3c);
-  --st-solid: light-dark(#27894e, #4cc07a);
+  --st-solid: light-dark(#1f7a43, #4cc07a);
+  --trap-ink: light-dark(#b3282c, #ff8a8c);          /* the word and mark of a trap: readable on its tinted card */
+  /* the rungs of the climb, 1 met .. 5 mastered: one hue in steps (light to deep in light mode, dim to bright in
+     dark), with the ink that reads on each; 0 unseen is the empty track. The side panel, the path and the journey
+     all use these. */
+  --rung-0: light-dark(#dde1e6, #343b43);
+  --rung-1: light-dark(#99b0e5, #405482);
+  --rung-2: light-dark(#7292df, #5672b5);
+  --rung-3: light-dark(#5074d2, #6f92e5);
+  --rung-4: light-dark(#3256bf, #96b6fe);
+  --rung-5: light-dark(#1f3b94, #c5dbff);
+  --rung-1-ink: light-dark(#14213f, #ffffff);
+  --rung-2-ink: light-dark(#14213f, #ffffff);
+  --rung-3-ink: light-dark(#ffffff, #0f131b);
+  --rung-4-ink: light-dark(#ffffff, #0f131b);
+  --rung-5-ink: light-dark(#ffffff, #0f131b);
   --st-unseen-bg: light-dark(#f8f9fa, #1a1e22);
   --st-weak-bg: light-dark(color-mix(in oklab, #cd3a3e 15%, #ffffff), color-mix(in oklab, #f06a6d 25%, #1b1f23));
   --st-shaky-bg: light-dark(color-mix(in oklab, #b87707 17%, #ffffff), color-mix(in oklab, #e3aa3c 23%, #1b1f23));
@@ -180,7 +195,7 @@ kbd {
 
   & > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & button {
-    display: grid; place-items: center; width: 20px; height: 20px; padding: 0;
+    display: grid; place-items: center; width: 24px; height: 24px; padding: 0;   /* a target of at least 24 px (WCAG 2.5.8) */
     border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; line-height: 1;
     &:hover { background: var(--surface-3); color: var(--text); }
   }
@@ -264,6 +279,32 @@ kbd {
   }
 }
 
+/* the views of a track: the path (what to do next), the map (everything and its links), the journey (how it went).
+   The current one is underlined: not colour alone. */
+.views {
+  display: inline-flex; gap: 2px; flex: none; align-self: stretch;
+  & a {
+    display: inline-flex; align-items: center; padding: 0 var(--sp-3); border-block: 2.5px solid transparent;
+    color: var(--text-2); font-weight: 600; font-size: var(--fs-md);
+    &:hover { text-decoration: none; color: var(--text); background: var(--surface-2); }
+    &:focus-visible { outline-offset: -3px; }
+    &[aria-current="page"] { color: var(--text); border-block-end-color: var(--accent); }
+  }
+}
+
+/* the one button that is always there: the next problem on the path */
+.continue {
+  display: inline-flex; align-items: center; gap: var(--sp-2); flex: 0 1 auto; min-width: 0; max-width: 360px; min-height: 30px;
+  padding: 0 var(--sp-3); border-radius: 999px; background: var(--accent); color: var(--accent-text);
+  font-size: var(--fs-sm); font-weight: 650; white-space: nowrap;
+  &[hidden] { display: none; }
+  &:hover { text-decoration: none; filter: brightness(1.1); }
+  & .c-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  & .c-what b { font-family: var(--font-mono); font-weight: 700; }
+  &[aria-current="page"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  @container bar (width < 940px) { & .c-what { display: none; } }
+}
+
 .progress {
   display: grid; grid-template-columns: auto; gap: 3px; min-width: 0; flex: none;   /* the search gives way first */
 
@@ -284,7 +325,7 @@ kbd {
   & .pn b { color: var(--text); font-variant-numeric: tabular-nums; }
   & .state-dot { width: 13px; height: 13px; font-size: 8px; }
   & .pn-open {
-    border: 0; background: none; padding: 1px 6px; margin: -1px 0; border-radius: 999px; cursor: pointer;
+    border: 0; background: none; min-height: 24px; padding: 1px 8px; margin: -4px 0; border-radius: 999px; cursor: pointer;
     color: var(--text-2); display: inline-flex; gap: 5px; align-items: center;
     box-shadow: inset 0 0 0 1.5px var(--accent);
     &:hover { background: var(--accent-soft); }
@@ -418,7 +459,9 @@ kbd {
     &.lit { background: var(--lit); box-shadow: 0 0 9px 3px color-mix(in oklab, var(--lit) 55%, transparent); }
     &.ch { background: oklch(.68 .13 var(--ch-h)); }
     &.pinned { position: relative; &::after { content: ""; position: absolute; right: -4px; top: -4px; width: 6px; height: 1.6px; rotate: 45deg; background: var(--text); } }
-    &.trap { border-radius: 1px; rotate: 45deg; background: var(--surface); outline: 1.4px dashed var(--st-weak); }
+    &.trap { border-radius: 1px; rotate: 45deg; background: color-mix(in oklab, var(--text-3) 55%, var(--surface)); outline: 1.4px solid var(--text); }
+    &.star { background: none; color: var(--lit); font-size: 15px; --d: 16px; }
+    &.sign { background: none; color: var(--text-2); font-size: 13px; --d: 16px; }
   }
   & .lg-chapters { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--text-2); }
   & .lg-chapters span { display: inline-flex; align-items: center; gap: 5px; }
@@ -461,8 +504,14 @@ main > section { grid-area: 1 / 1; min-width: 0; min-height: 0; }
 
 /* ───────────────────────── map ───────────────────────── */
 
-.map-view { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }      /* open traces, the graph's bar, the map */
-.map-stage { position: relative; display: grid; min-height: 0; min-width: 0; grid-row: 3; }
+.map-view { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); }  /* open traces, the map's bar, the display options, the map */
+.map-stage { position: relative; display: grid; min-height: 0; min-width: 0; grid-row: 4; }
+/* what belongs to the map only: how its blocks stand, its milestones (a click focuses one), the legend */
+.map-bar {
+  display: flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: 5px var(--sp-3); overflow-x: auto; scrollbar-width: none;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.journey-view { overflow: auto; background: var(--bg); }
 
 .traces-strip {
   display: flex; gap: var(--sp-2); align-items: center; padding: 6px var(--sp-3);
@@ -479,7 +528,7 @@ main > section { grid-area: 1 / 1; min-width: 0; min-height: 0; }
   & .ts-item a { padding: 2px 4px 2px 10px; color: var(--text); display: inline-flex; gap: 6px; align-items: center; min-height: 24px; }
   & .ts-item a b { font-weight: 600; }
   & .ts-item button {
-    width: 22px; height: 22px; border: 0; background: none; border-radius: 50%; cursor: pointer; color: var(--text-2);
+    width: 24px; height: 24px; border: 0; background: none; border-radius: 50%; cursor: pointer; color: var(--text-2);
     margin-right: 2px; line-height: 1;
     &:hover { background: color-mix(in oklab, var(--text) 12%, transparent); color: var(--text); }
   }
@@ -515,19 +564,20 @@ main > section { grid-area: 1 / 1; min-width: 0; min-height: 0; }
 [data-lod="far"] .level-band span { font-size: 18px; }
 
 /* edges */
-.edge { fill: none; stroke: var(--edge); stroke-width: 1.2; transition: opacity var(--dur) var(--ease); }
+.edge { fill: none; stroke: light-dark(#9aa3ad, #6f7882); stroke-width: 1.5; stroke-linecap: round; transition: opacity var(--dur) var(--ease); }
 .edge.k-needs { marker-end: url(#arr); }
-.edge.k-helps { stroke-dasharray: 5 4; stroke-width: 1; opacity: .7; marker-end: url(#arr); }
-.edge.k-relates { stroke-dasharray: 1.5 4; stroke-linecap: round; opacity: .7; }
+.edge.k-helps { stroke-dasharray: 6 4; stroke-width: 1.3; opacity: .8; marker-end: url(#arr); }
+.edge.k-relates { stroke-dasharray: 1.5 4.5; opacity: .8; }
 .needs-only .edge:not(.k-needs) { display: none; }
-[data-lod="far"] .edge { stroke-width: 1.8; }
+[data-lod="far"] .edge { stroke-width: 2.2; }
 
-.dim .edge { opacity: .16; }
-.dim .edge.k-helps, .dim .edge.k-relates { opacity: .1; }
-.dim .edge.hl, .edge.hl { stroke: var(--edge-hi); opacity: 1; stroke-width: 1.8; }
+.dim .edge { opacity: .2; }
+.dim .edge.k-helps, .dim .edge.k-relates { opacity: .14; }
+.dim .edge.hl, .edge.hl { stroke: var(--edge-hi); opacity: 1; stroke-width: 2.6; }
 .edge.hl.k-needs, .edge.hl.k-helps { marker-end: url(#arr-hi); }
-.edge.hl.k-helps { stroke-width: 1.4; opacity: .85; }
-[data-lod="far"] .edge.hl { stroke-width: 2.8; }
+.edge.hl.k-helps { stroke-width: 2; opacity: .9; }
+[data-lod="far"] .edge.hl { stroke-width: 3.6; }
+.block.pointed { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--lit), var(--shadow-2); }   /* pointed at from the side panel */
 
 marker path { fill: var(--edge-hi); }
 #arr path { fill: light-dark(#9aa3ad, #6f7882); }
@@ -678,21 +728,34 @@ marker path { fill: var(--edge-hi); }
 svg.graph {
   --g-unlit: color-mix(in oklab, var(--st-unseen) 58%, var(--bg));
   --g-gray: color-mix(in oklab, var(--text-3) 66%, var(--bg));
+  --g-edge: color-mix(in oklab, var(--text-3) 72%, var(--bg));        /* a link at rest: a line that can be read */
+  --g-edge-b: color-mix(in oklab, var(--text-2) 70%, var(--bg));      /* a block-to-block link between two boxes */
   position: absolute; inset: 0; width: 100%; height: 100%; display: block;
 }
 
-/* links: thin and quiet at rest */
-.gedge {
-  fill: none; stroke: var(--edge); stroke-width: 1px; vector-effect: non-scaling-stroke;
+/* links: a line with a head that can be read at rest. A solid line is `needs` (or a reasoning step between two
+   propositions), dashes are `helps`, dots are `relates` (no direction, no head). At the proposition level the
+   blocks' own links run between the boxes (.gbedge), heavier than the steps inside them. */
+.gedge, .gbedge {
+  fill: none; stroke: var(--g-edge); stroke-width: 1.4px; stroke-linecap: round; vector-effect: non-scaling-stroke;
   transition: opacity var(--dur) var(--ease);
-  &.k-needs, &.k-chain { marker-end: url(#g-arr); }
-  &.k-helps { stroke-dasharray: 4 4; opacity: .5; marker-end: url(#g-arr); }
-  &.k-relates { stroke-dasharray: 1.5 4; stroke-linecap: round; opacity: .5; }
-  &.k-chain.cross { stroke-dasharray: 6 3; }
 }
-.graph.needs-only .gedge:is(.k-helps, .k-relates) { display: none; }
-#g-arr path { fill: color-mix(in oklab, var(--text-3) 62%, var(--bg)); }
-#g-arr-hi path { fill: var(--edge-hi); }
+.gedge {
+  &.k-needs, &.k-chain { marker-end: url(#g-arr); }
+  &.k-helps { stroke-dasharray: 5 4; opacity: .8; marker-end: url(#g-arr); }
+  &.k-relates { stroke-dasharray: 1.5 4.5; opacity: .75; }
+  &.k-chain.cross { stroke-dasharray: 6 3; opacity: .5; }          /* a premise in another block: the box link carries it */
+}
+.gbedge {
+  stroke: var(--g-edge-b); stroke-width: 2px; marker-end: url(#g-arr-b);
+  &.k-helps { stroke-dasharray: 7 5; }
+  &.k-relates { stroke-dasharray: 2 5; marker-end: none; }
+  &:is(.k-helps, .k-relates):not(.hl) { display: none; }           /* shown for the block in focus only */
+}
+.graph.needs-only :is(.gedge, .gbedge):is(.k-helps, .k-relates) { display: none; }
+#g-arr path { fill: var(--g-edge); }
+#g-arr-b path { fill: var(--g-edge-b); }
+#g-arr-hi path, #g-arr-b-hi path { fill: var(--edge-hi); }
 #g-glow stop { stop-color: var(--lit); stop-opacity: .5; &:last-child { stop-opacity: 0; } }
 
 /* nodes */
@@ -761,12 +824,16 @@ svg.graph {
 .gnode[aria-selected="true"] .glabel { font-weight: 700; & .gname { display: inline; font-weight: 500; } }
 
 .ghull {
-  & rect { fill: color-mix(in oklab, var(--text) 3.5%, transparent); stroke: color-mix(in oklab, var(--text) 14%, transparent); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-  & text { font: 600 10.5px/1 var(--font-mono); fill: var(--text-3); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+  & rect { fill: color-mix(in oklab, var(--text) 3.5%, transparent); stroke: color-mix(in oklab, var(--text) 22%, transparent); stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
+  & text { font: 600 11px/1 var(--font-mono); fill: var(--text-2); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
   & .gstate { display: none; }
-  &.sel rect { stroke: var(--text); stroke-width: 1.6px; stroke-dasharray: none; fill: color-mix(in oklab, var(--text) 7%, transparent); }
-  &.sel text { fill: var(--text); }
+  & .gname { display: none; font-family: var(--font-ui); font-weight: 500; fill: var(--text-3); }
+  &.sel rect { stroke: var(--text); stroke-width: 2px; stroke-dasharray: none; fill: color-mix(in oklab, var(--text) 7%, transparent); }
+  &.sel text, &.pointed text { fill: var(--text); }
+  &:is(.sel, .pointed) .gname { display: inline; fill: var(--text-2); }
+  &.pointed rect { stroke: var(--lit); stroke-width: 2.5px; stroke-dasharray: none; fill: color-mix(in oklab, var(--lit) 9%, transparent); }
 }
+.graph.box-names .ghull .gname { display: inline; }
 .gguide {
   &.off { display: none; }
   & text { font: 600 11px/1 var(--font-ui); fill: var(--text-3); text-anchor: middle; }
@@ -776,28 +843,58 @@ svg.graph {
   & path { fill: none; stroke: color-mix(in oklab, var(--text) 9%, transparent); stroke-dasharray: 2 6; vector-effect: non-scaling-stroke; }
 }
 
-/* hover or selection: that node, its links and its neighbours stay; the rest steps back */
-.graph.dim .gnode:not(.hl) { opacity: .26; }
-.graph.dim .gedge { opacity: .12; }
-.graph.dim .gedge.hl, .gedge.hl { stroke: var(--edge-hi); opacity: 1; stroke-width: 1.5px; }
+/* focus: that node, its links and its neighbours stay; the rest steps back. Strongly while the pointer is on a node
+   or on a row of the panel (.dim: a passing look), a little for a selection alone (.soft: it stays for minutes, and
+   the map must stay readable under it). */
+.graph.dim .gnode:not(.hl) { opacity: .3; }
+.graph.dim :is(.gedge, .gbedge):not(.hl) { opacity: .14; }
+.graph.soft .gnode:not(.hl) { opacity: .66; }
+.graph.soft :is(.gedge, .gbedge):not(.hl) { opacity: .45; }
+:is(.gedge, .gbedge).hl { stroke: var(--edge-hi); opacity: 1; stroke-width: 2.4px; }
+.gbedge.hl { stroke-width: 3px; }
 .gedge.hl:not(.k-relates) { marker-end: url(#g-arr-hi); }
+.gbedge.hl:not(.k-relates) { marker-end: url(#g-arr-b-hi); }
+/* the direction of a lit link is shown once more: a flow runs along it toward the head, then it is a steady line */
+@media (prefers-reduced-motion: no-preference) {
+  .gedge.hl:is(.k-needs, .k-chain):not(.cross), .gbedge.hl.k-needs { stroke-dasharray: 10 6; animation: g-flow .9s linear 3 forwards; }
+}
+@keyframes g-flow {
+  from { stroke-dashoffset: 32; }
+  99% { stroke-dasharray: 10 6; }
+  to { stroke-dashoffset: 0; stroke-dasharray: none; }
+}
+/* pointed at from the side panel: ringed in the lit colour, with a pulse */
+.gnode.pointed .sel-ring { display: inline; stroke: var(--lit); stroke-width: 3px; }
+.gnode.pointed .glabel { fill: var(--text); font-weight: 700; }
+.gnode.pointed .pulse {
+  stroke: var(--lit); stroke-width: 2px; transform-box: fill-box; transform-origin: center;
+  @media (prefers-reduced-motion: no-preference) { display: inline; opacity: 0; animation: g-pulse 1.2s var(--ease) 2; }
+}
+/* the same block when it lies outside the view: a marker at the edge of the view, on the way to it */
+.gpoint {
+  position: absolute; left: 0; top: 0; z-index: 3; transform: translate(-50%, -50%); pointer-events: none;
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px;
+  background: var(--lit); color: #1a1500; font: 700 var(--fs-sm)/1.2 var(--font-mono); box-shadow: var(--shadow-2);
+  &[hidden] { display: none; }
+  & .gp-arrow { display: inline-block; font-family: var(--font-ui); }
+}
 .graph.spot-open .gnode:not(.open) { opacity: .2; }
-.graph.spot-open .gedge { opacity: .08; }
+.graph.spot-open :is(.gedge, .gbedge) { opacity: .08; }
 
 /* milestone focus (graph.js drops the class while a trace is drawn): outside the chosen milestone steps back; the
    links crossing into it stay faintly; hovering keeps a node's neighbours readable */
 .graph.ms-focus {
   & .gnode:not(.ms-in, .hl) { opacity: .15; }
-  & .gnode.hl:not(.ms-in) { opacity: .7; }
-  & .gedge:not(.ms-in, .ms-touch, .hl) { opacity: .04; }
-  & .gedge.ms-touch:not(.hl) { opacity: .22; }
-  & .ghull:not(.ms-in) { opacity: .25; }
+  & .gnode.hl:not(.ms-in) { opacity: .8; }
+  & :is(.gedge, .gbedge):not(.ms-in, .ms-touch, .hl) { opacity: .05; }
+  & :is(.gedge, .gbedge).ms-touch:not(.hl) { opacity: .3; }
+  & .ghull:not(.ms-in, .sel, .pointed) { opacity: .3; }
   & .gguide.ms:not(.ms-in) { opacity: .45; }
 }
 
 /* trace */
 .graph.tracing .gnode:not(.on-path) { opacity: .2; }
-.graph.tracing .gedge { opacity: .07; }
+.graph.tracing :is(.gedge, .gbedge) { opacity: .07; }
 .gtrace .trace-path { vector-effect: non-scaling-stroke; pointer-events: none; }
 .gnode.suspect .sus-ring {
   display: inline; stroke: color-mix(in oklab, var(--trace) calc(40% + 60% * var(--score, .5)), transparent);
@@ -818,7 +915,7 @@ svg.graph {
 /* a roadmap's path (Show on map; graph-route.js): off the path steps back, each step carries its number (a done
    one quieter), a thin line runs through the steps in each stage's milestone colour, "you are here" is ringed */
 .graph.routed .gnode:not(.on-route) { opacity: .13; }
-.graph.routed .gedge { opacity: .05; }
+.graph.routed :is(.gedge, .gbedge) { opacity: .05; }
 .groute .route-line {
   fill: none; stroke: var(--ms-c, var(--accent)); stroke-width: 1.6px; stroke-linejoin: round; stroke-linecap: round;
   opacity: .78; vector-effect: non-scaling-stroke; pointer-events: none;
@@ -855,6 +952,7 @@ svg.graph {
   & .gtip-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; line-clamp: 7; overflow: hidden; }
   & .gtip-foot { font-size: var(--fs-xs); }
   & .gtip-notes { font-size: var(--fs-xs); color: var(--text-3); }
+  & .gtip-do { font-size: var(--fs-xs); font-weight: 600; color: var(--accent); }
   & .tag.k-trap { border-style: dashed; border-color: var(--st-weak); color: var(--st-weak); }
   & .gtip-ms { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--text-2); }
   /* the milestone strip's card (main.js) */
@@ -897,6 +995,7 @@ svg.graph {
   & .group .btn + .btn { border-left: 1px solid var(--border); }
   & .group .btn:focus-visible { outline-offset: -2px; }
   & .zoom-val { font: 500 var(--fs-xs)/1 var(--font-mono); min-width: 44px; color: var(--text-2); }
+  & label.toggle[hidden] { display: none; }
   & label.toggle {
     display: inline-flex; align-items: center; gap: 6px; min-height: var(--hit); padding: 0 var(--sp-3) 0 var(--sp-2);
     border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface);
@@ -1244,6 +1343,7 @@ svg.graph {
   display: grid; gap: 6px;
   & .line1 { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; color: var(--text-2); font-size: var(--fs-sm); }
   & .code { font: 700 var(--fs-md)/1 var(--font-mono); color: var(--text); padding: 3px 6px; border-radius: var(--radius-sm); background: var(--surface-3); }
+  & .short { font-weight: 600; color: var(--text); }
   & h2 { font-size: var(--fs-lg); line-height: 1.3; font-weight: 650; text-wrap: balance; }
   & .ch i { display: inline-block; width: 5px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: oklch(.68 .13 var(--ch-h, 250)); }
 }
@@ -1319,6 +1419,36 @@ svg.graph {
     & i { width: 14px; height: 5px; border-radius: 3px 3px 0 0; background: var(--accent); display: inline-block; } }
 }
 
+/* a block's first card: the problem to solve now */
+.next-up {
+  padding: var(--sp-3); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius);
+  background: var(--surface-2);
+  & .problems { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: clip; }
+  & .prob { min-height: 38px; font-size: var(--fs-md); font-weight: 600; }
+  & > h3 .n { text-transform: none; letter-spacing: 0; margin-left: auto; }
+  &.done { border-left-color: var(--st-solid); }
+}
+
+/* the bar that jumps between a block's parts: it stays at the top of the pane and marks the part in view
+   (scroll-target-group where the browser has it; panel.js sets .target-current and aria-current elsewhere) */
+.bp-nav {
+  position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 2px; align-items: center;   /* wraps: no link is ever out of sight */
+  margin: 0 calc(-1 * var(--sp-4)); padding: 5px var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--border);
+  scroll-target-group: auto;
+  & a {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 var(--sp-2); border-radius: var(--radius-sm);
+    color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
+    &:hover { background: var(--surface-3); color: var(--text); text-decoration: none; }
+    & .n { font: 500 var(--fs-xs)/1 var(--font-mono); color: var(--text-3); }
+  }
+  & a:is(:target-current, .target-current) { color: var(--text); background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+}
+.bp-part {
+  display: grid; gap: var(--sp-4); scroll-margin-top: calc(var(--bp-nav-h, 40px) + 6px); border-radius: var(--radius);
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+}
+
 .sec { display: grid; gap: var(--sp-2);
   & > h3 { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); font-weight: 650;
     display: flex; align-items: baseline; gap: var(--sp-2); }
@@ -1329,6 +1459,9 @@ svg.graph {
 .cues { display: grid; gap: 3px; & li { padding-left: 14px; position: relative; color: var(--text-2); }
   & li::before { content: "›"; position: absolute; left: 2px; color: var(--text-3); } }
 .symptoms { display: flex; flex-wrap: wrap; gap: 4px; }
+.symptom-list { display: grid; gap: 3px; color: var(--text-2); font-size: var(--fs-sm); & b { color: var(--text); font-weight: 600; } }
+.prop-kept { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--text-3); }
+.prose, .prop .t { font-size: var(--fs-lg); line-height: 1.5; }                  /* what is read, at reading size */
 
 /* propositions: an ordered list with the reasoning drawn in the gutter (premise → conclusion) */
 .props { position: relative; padding-left: 34px;
@@ -1353,14 +1486,24 @@ svg.graph {
   & .why { grid-column: 1 / -1; color: var(--text-2); font-size: var(--fs-sm); }
   & .why::before { content: "∴ "; color: var(--text-3); }
   & pre { grid-column: 1 / -1; font-size: var(--fs-xs); padding: 6px var(--sp-2); border-radius: var(--radius-sm); background: var(--code-bg); overflow-x: auto; white-space: pre-wrap; color: var(--text-2); }
+  & .pn { justify-self: end; font: 500 var(--fs-xs)/1.5 var(--font-mono); color: var(--text-3); white-space: nowrap; }
+  /* the problems that turn on it: what the proposition leads to */
+  & .prop-probs { grid-column: 1 / -1; display: grid; gap: 4px; margin-top: 4px; }
+  & .pp-head { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3);
+    & .lab { text-transform: uppercase; letter-spacing: .08em; font-weight: 650; color: var(--text-2); }
+    & .n { font-family: var(--font-mono); } }
+  & .prop-probs .problems { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); overflow: clip; }
+  & .prop-probs .more { justify-self: start; }
+  & .prop-none { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--text-3); }
   &.premise-on { border-color: var(--accent); }
+  &.hot { border-color: var(--lit); border-style: solid; box-shadow: 0 0 0 2px color-mix(in oklab, var(--lit) 40%, transparent); }   /* under the pointer in the map */
   &.picked { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 35%, transparent); }   /* picked in the graph */
   &.k-axiom, &.k-definition { background: var(--surface-2); }
   &.k-derived { border-left: 3px solid var(--border-strong); }
   /* a trap is a correction: set apart by a hatched edge, a label and the weak colour */
   &.k-trap {
     border: 1px dashed var(--st-weak); background: var(--st-weak-bg);
-    & .k, & .k small { color: var(--st-weak); }
+    & .k, & .k small { color: var(--trap-ink); }
   }
 }
 
@@ -1369,6 +1512,7 @@ svg.graph {
   display: grid; grid-template-columns: auto 60px 1fr auto; gap: 2px var(--sp-2); align-items: center;
   padding: 5px var(--sp-2); border-radius: var(--radius); color: var(--text);
   &:hover { background: var(--surface-2); text-decoration: none; }
+  &.hot { background: color-mix(in oklab, var(--lit) 16%, transparent); box-shadow: inset 3px 0 0 var(--lit); }   /* under the pointer in the map */
   & .mono { font-weight: 700; font-size: var(--fs-sm); }
   & .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .kind { font-size: var(--fs-xs); color: var(--text-3); }
@@ -1402,6 +1546,7 @@ svg.graph {
   & .diff[data-d="H"] { background: var(--text-2); color: var(--surface); border-color: var(--text-2); }
   & .diff[data-d="M"] { background: var(--surface-3); }
   & .prem { font-size: var(--fs-xs); color: var(--text-3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 4px; }
+  & .home { font: 600 var(--fs-xs)/1.4 var(--font-mono); color: var(--text-3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 4px; }
   &.missing .ttl { color: var(--text-3); }
 }
 .tier .more { margin: var(--sp-2); }
@@ -1486,3 +1631,29 @@ svg.graph {
 }
 
 .boot-error { margin: var(--sp-6) auto; max-width: 60ch; padding: var(--sp-4); }
+
+/* ───────────────────────── narrow windows ─────────────────────────
+   The app is made for a desktop window, but it must not break in a narrow one (WCAG 1.4.10 Reflow): under 900 px the
+   side panel lies over the page instead of squeezing it (the panel button opens and closes it), and under 700 px the
+   top bar wraps onto two rows instead of pushing the page wider than the window. */
+@media (width < 900px) {
+  .shell, .shell[data-panel="closed"] { grid-template-columns: minmax(0, 1fr); }
+  .shell > .resizer { display: none; }
+  .shell > .panel {
+    position: fixed; inset: var(--bar-h) 0 0 auto; z-index: 25; width: min(94vw, 440px);
+    border-left: 1px solid var(--border-strong); box-shadow: var(--shadow-2);
+  }
+  .views a { padding: 0 var(--sp-2); }
+  .search { flex: 0 1 180px; min-width: 96px; }
+}
+@media (width < 700px) {
+  body { grid-template-rows: auto minmax(0, 1fr); }
+  .bar { flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
+  .bar > .bar-spacer { display: none; }
+  .views { align-self: auto; min-height: 32px; }
+  .continue { order: 5; flex: 1 1 100%; max-width: none; justify-content: center; }
+  .continue .c-what { display: inline; }
+  .search { flex: 1 1 140px; }
+  .shell > .panel { inset-block-start: 0; z-index: 40; }
+  .map-tools { flex-wrap: wrap; max-width: calc(100% - 2 * var(--sp-3)); }
+}

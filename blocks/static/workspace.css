@@ -115,16 +115,56 @@
   &.primary { border-color: var(--accent); background: var(--accent-soft); & b { color: var(--accent); } }
 }
 
-.ws-cue {
-  position: relative; font-size: var(--fs-sm);
-  & summary { cursor: pointer; color: var(--text-2); padding: 2px 4px; border-radius: var(--radius-sm); white-space: nowrap; }
-  & summary:hover { color: var(--text); }
-  & .ws-cue-body {
-    position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-start: 0;
-    width: min(46ch, 80cqi); display: grid; gap: var(--sp-2); padding: var(--sp-3);
+/* hints: a disclosure in the block row whose panel holds the ladder of three steps, each its own disclosure */
+.ws-head:has(.ws-hints) { position: relative; }
+.ws-hints {
+  font-size: var(--fs-sm);           /* not positioned: the panel spans from the header's edge, within the page */
+  & > summary {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-2);
+    padding: 2px 4px; border-radius: var(--radius-sm); white-space: nowrap;
+  }
+  & > summary:hover { color: var(--text); }
+  & .ws-hints-used { border-color: var(--st-shaky); color: var(--text); background: var(--st-shaky-bg); }
+  & .ws-hints-used[hidden] { display: none; }
+  & .ws-hints-body {
+    position: absolute; z-index: 5; margin-block-start: 4px; inset-inline-start: var(--sp-3);
+    width: min(64ch, calc(100cqi - 2 * var(--sp-3))); max-height: min(60vh, 520px); overflow: auto; overscroll-behavior: contain;
+    display: grid; gap: var(--sp-2); padding: var(--sp-3);
     border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-2);
     color: var(--text);
   }
+  & .ws-hints-intro { margin: 0; color: var(--text-2); text-wrap: pretty; }
+}
+.ws-ladder { display: grid; gap: 6px; }
+.ws-step {
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
+  /* the marker sits right before the label and turns when the step opens */
+  & > summary {
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 0 8px;
+    padding: 6px var(--sp-2); cursor: pointer; line-height: 1.35; list-style: none;
+  }
+  & > summary::-webkit-details-marker { display: none; }
+  & > summary::before { content: "▸"; display: inline-block; color: var(--text-2); }
+  &[open] > summary::before { rotate: 90deg; }
+  @media (prefers-reduced-motion: no-preference) { & > summary::before { transition: rotate .15s; } }
+  & .ws-step-cost { grid-column: 3; }
+  & .ws-step-cost[hidden] { display: none; }
+  & > summary:hover { background: var(--surface-3); }
+  & > summary:focus-visible { outline: var(--focus); outline-offset: -2px; }
+  & .ws-step-n {
+    display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%;
+    border: 1.5px solid var(--border-strong); font-size: var(--fs-xs); font-weight: 700; color: var(--text-2);
+  }
+  & .ws-step-title { font-weight: 600; }
+  & .ws-step-cost { color: var(--text-2); font-size: var(--fs-xs); }
+  &[open] .ws-step-n { border-color: var(--st-shaky); color: var(--text); }
+  & .ws-step-body { padding: 0 var(--sp-3) var(--sp-2) calc(var(--sp-2) + 40px); text-wrap: pretty; }
+}
+.ws-props {
+  display: grid; gap: 6px;
+  & li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 6px; align-items: baseline; }
+  & .ws-prop-link { font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+  & .ws-prop-text { min-width: 0; }
 }
 
 .ws-login {
@@ -177,12 +217,17 @@
     font-size: .9em; padding: 1px 4px; border-radius: var(--radius-sm);
     background: var(--code-bg); border: 1px solid var(--border);
   }
+  /* A table drawn in text never wraps: the pane widens to fit its rows (workspace.js fitStatement); a block whose
+     rows still do not fit gets .ws-scroll: one line per line, scrolled sideways in the block, which then takes the
+     keyboard focus too. Sentences inside a <pre> (under a schema table, an example's explanation) wrap as prose. */
   & pre {
-    padding: var(--sp-2) var(--sp-3); overflow: auto; white-space: pre-wrap;
+    padding: var(--sp-2); overflow-x: auto; overflow-y: hidden; white-space: pre-wrap;
     font-size: var(--fs-md); line-height: 1.5;
     background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius);
     & code { padding: 0; border: 0; background: none; font-size: inherit; }
   }
+  & pre.ws-scroll { white-space: pre; }
+  & pre:focus-visible, & table:focus-visible { outline: var(--focus); outline-offset: 2px; }
   & table {
     display: block; max-width: 100%; overflow: auto; border-collapse: collapse;
     font: var(--fs-md)/1.4 var(--font-mono);
@@ -194,18 +239,36 @@
   & sup, & sub { font-size: .75em; line-height: 0; }
 }
 
-/* attempts */
+/* attempts: one row per attempt, its grade on a second line, the grade control behind "Change the grade" */
 .ws-attempts { padding: var(--sp-3) var(--sp-4); }
+.ws-att-intro { margin: 0 0 var(--sp-2); }
 .ws-attempt-list {
   display: grid; gap: 0;
-  & li {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: var(--sp-2); align-items: center;
-    padding: 6px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-md);
-  }
+  & li { display: grid; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
+  & .ws-att-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: var(--sp-2); align-items: center; }
   & .ws-attempt-verdict { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .ws-attempt-origin, & .ws-attempt-time { color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
   & .ws-attempt-trace { font-size: var(--fs-sm); font-weight: 600; padding: 2px 6px; margin: -2px -6px; }
+  & .ws-att-grade-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-inline-start: 22px; font-size: var(--fs-sm); }
+  & .ws-att-grade { font-weight: 600; }
+  & .ws-att-miss, & .ws-att-derived { font-weight: 400; color: var(--text-2); }
+  & .ws-att-change { padding-inline-start: 22px; font-size: var(--fs-sm); }
+  & .ws-att-change > summary { cursor: pointer; color: var(--text-2); width: fit-content; padding: 2px 4px; border-radius: var(--radius-sm); }
+  & .ws-att-change > summary:hover { color: var(--text); }
+  & .ws-att-change > .grade-bar { margin-block-start: 4px; }
 }
+
+/* the one next problem after a solve */
+.ws-next {
+  display: grid; gap: 2px; padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border); border-inline-start: 4px solid var(--accent); border-radius: var(--radius);
+  background: var(--accent-soft);
+  & .ws-next-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--sp-2); margin: 0; }
+  & .ws-next-label { font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+  & .ws-next-link { font-weight: 650; font-size: var(--fs-lg); }
+  & .ws-next-why { margin: 0; color: var(--text-2); font-size: var(--fs-sm); text-wrap: pretty; }
+}
+.ws-solved { display: grid; gap: var(--sp-2); margin-block-start: var(--sp-3); & > .ws-note { margin: 0; } }
 
 /* ───────────────────────── editor ───────────────────────── */
 
@@ -247,14 +310,26 @@
   &[data-state="error"] { color: var(--text); padding: 1px 6px; border-inline-start: 3px solid var(--st-weak); background: var(--st-weak-bg); border-radius: var(--radius-sm); }
 }
 
+/* the grade of the sitting, under the Run / Submit row */
+.ws-grade {
+  display: grid; gap: 4px; padding: 2px var(--sp-3) 6px;
+  & .ws-grade-subject { margin: 0; font-size: var(--fs-sm); color: var(--text-2); text-wrap: pretty; }
+  /* tighter than grade.css's default: it shares the column with the editor and the results */
+  & .grade-bar { gap: 4px; padding-block: 2px 6px; }
+  & .grade-bar .gb-opt { min-height: 26px; }
+  & .grade-bar .gb-miss .gb-opt { min-height: 24px; }
+  & .ws-grade-after { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); font-size: var(--fs-sm); }
+  & .ws-grade-after:empty { display: none; }
+  & .ws-grade-after .ws-note { margin: 0; }
+}
+
 .ws-log {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--border); background: var(--surface-2); font-size: var(--fs-sm);
 
-  & fieldset { display: contents; }
-  & legend { float: left; padding: 0; margin-inline-end: var(--sp-1); color: var(--text-2); }
-  & label { color: var(--text-2); }
-  & .ws-radio { display: inline-flex; align-items: center; gap: 4px; color: var(--text); min-height: 24px; cursor: pointer; }
+  & .ws-log-title { flex-basis: 100%; margin: 0; color: var(--text); font-weight: 600; }
+  & .grade-bar { flex-basis: 100%; background: var(--surface); }
+  & label:not(.gb-opt) { color: var(--text-2); }
   & input[type="number"], & input[type="text"] {
     min-height: 26px; padding: 0 var(--sp-2);
     border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface);

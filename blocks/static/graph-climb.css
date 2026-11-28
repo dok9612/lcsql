@@ -1,0 +1,180 @@
+/* graph-climb.css: the node graph's links made readable, its sources and traps, and the climb on it (graph.js,
+ * graph-dom.js, map.js for the blocks view). Loaded after app.css: a rule here that restates an app.css selector
+ * corrects it.
+ *
+ *   --g-edge-2   a lit `helps` or `relates` link: lit, but quieter than a lit `needs`
+ *   --g-climb    what was climbed: a proposition's heavy rung arcs, a block's arc
+ *   --g-track    what is left to climb: the thin arcs, a block's track
+ *   --g-trap     the outline of a trap's diamond: a symbol, not an error (not the red of weak)
+ */
+
+svg.graph {
+  /* links at rest, measured on the canvas (WCAG 1.4.11 asks 3:1): needs and reasoning steps 5.9:1 at 2px, helps
+     3.8:1 dashed, relates and a step into another block 3.5:1 */
+  --g-edge: color-mix(in oklab, var(--text-2) 82%, var(--bg));
+  --g-edge-b: color-mix(in oklab, var(--text-2) 82%, var(--bg));
+  --g-edge-h: color-mix(in oklab, var(--text-3) 80%, var(--bg));
+  --g-edge-r: color-mix(in oklab, var(--text-3) 76%, var(--bg));
+  --g-edge-2: color-mix(in oklab, var(--text) 74%, var(--bg));
+  --g-climb: color-mix(in oklab, var(--text-2) 96%, var(--bg));
+  --g-track: color-mix(in oklab, var(--text) 40%, var(--bg));
+  --g-trap: color-mix(in oklab, var(--text) 72%, var(--bg));
+}
+.graph.laying { cursor: progress; }
+
+/* ── links ── */
+
+.gedge:is(.k-needs, .k-chain):not(.hl) { stroke-width: 2px; }
+.gedge.k-helps { stroke: var(--g-edge-h); stroke-width: 1.6px; opacity: 1; }
+.gedge.k-relates { stroke: var(--g-edge-r); stroke-width: 1.6px; opacity: 1; }
+.graph:not(.dim, .soft, .ms-focus, .spot-open, .tracing, .routed) .gedge.k-chain.cross { opacity: 1; }
+
+/* the boxes are opaque: a box link at rest runs under the boxes it passes (lit, it runs over them) */
+.ghull rect { fill: color-mix(in oklab, var(--text) 3.5%, var(--bg)); }
+.ghull.sel rect { fill: color-mix(in oklab, var(--text) 7%, var(--bg)); }
+.ghull.pointed rect { fill: color-mix(in oklab, var(--lit) 9%, var(--bg)); }
+.gbedge:not(.hl) { stroke-width: 2.2px; }
+
+/* a step between propositions of two blocks is thin at rest and has no head (the box link carries the direction) */
+.gedge.k-chain.cross:not(.hl) { stroke: var(--g-edge-r); stroke-width: 1.2px; marker-end: none; stroke-dasharray: 3 4; }
+
+/* a selection alone steps the rest back a little: the labels stay readable (4.5:1) */
+.graph.soft:not(.ms-focus, .spot-open, .tracing, .routed) {          /* those step back further (app.css) */
+  & .gnode:not(.hl) { opacity: .74; }
+  & :is(.gedge, .gbedge):not(.hl) { opacity: .6; }
+}
+
+/* lit: `needs` and reasoning steps bright and thick; `helps` and `relates` lit, thinner and quieter */
+:is(.gedge, .gbedge).hl:is(.k-helps, .k-relates) { stroke: var(--g-edge-2); stroke-width: 1.8px; }
+.gedge.hl.k-helps { marker-end: url(#g-arr-2); }
+.gbedge.hl.k-helps { marker-end: url(#g-arr-b-2); }
+#g-arr-2 path, #g-arr-b-2 path { fill: var(--g-edge-2); }
+
+/* ── sources: nothing comes before them; a four-point star at the upper left, in every colour mode ── */
+
+.gnode .spark, .gnode .gflags > *, .gnode .rung, .gnode .climb { display: none; pointer-events: none; }
+.gnode.source .spark {
+  display: inline; fill: var(--lit); stroke: var(--bg); stroke-width: 1.6px; stroke-linejoin: round; paint-order: stroke;
+}
+.graph[data-level="props"] .gnode.source.tiny .spark { display: none; }       /* far out, 1 in 3 propositions: noise */
+/* a block that is a source also glows a little (the generators colour already lights every generating idea) */
+.graph[data-level="blocks"]:not([data-colour="generators"]) .gnode.source .halo { display: inline; opacity: .55; }
+
+/* ── traps: a diamond with a plain light outline, a deliberate symbol (its fill is its standing, like any node) ── */
+
+.gnode.trap .dot { fill: var(--g-fill); stroke: var(--g-trap); stroke-width: 1.5px; stroke-dasharray: none; }
+.graph[data-colour="mastery"] .gnode.trap.st-shaky .dot { stroke-dasharray: 3 2; }
+
+/* ── the climb (colour by mastery, once /api/climb is known) ── */
+
+/* a proposition: a ring of up to five arcs, one per rung its problems allow, the climbed ones heavy */
+.graph[data-colour="mastery"].climbing .gnode.rungs.roomy .rung { display: inline; }
+.rung path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: butt; }
+.rung .rung-off { stroke: var(--g-track); stroke-width: 1.3px; }
+.rung .rung-on { stroke: var(--g-climb); stroke-width: 3px; }
+/* and its standing in the same looks as a block's, the glyph once it is large enough to read */
+.graph[data-colour="mastery"].climbing[data-level="props"] {
+  & .gnode.large:is(.st-weak, .st-solid) .glyph { display: inline; }
+  & .gnode.large.st-shaky .glyph { display: inline; fill: var(--st-shaky); stroke: none; }
+}
+/* no problem turns on it: hollow, nothing to solve here */
+.graph[data-colour="mastery"].climbing .gnode.bare .dot {
+  fill: var(--bg); stroke: color-mix(in oklab, var(--text-3) 80%, var(--bg)); stroke-width: 1.2px; stroke-dasharray: none;
+}
+/* slipped: a falling triangle; due: a clock (beside it when both) */
+.graph[data-colour="mastery"].climbing .gnode:not(.tiny) {
+  &.fl-slipped .fl-slip { display: inline; }
+  &.fl-due .fl-clock { display: inline; }
+}
+.gnode:not(.fl-slipped) .fl-clock { transform: none; }
+.fl-slip { fill: var(--st-weak); stroke: var(--bg); stroke-width: 1.6px; stroke-linejoin: round; paint-order: stroke; }
+.fl-clock circle { fill: var(--bg); stroke: var(--st-shaky); stroke-width: 1.6px; }
+.fl-clock path { fill: none; stroke: var(--st-shaky); stroke-width: 1.4px; stroke-linecap: round; }
+
+/* a block: one arc outside its open ring, the share of its propositions at Solo or above (a faint track once any
+   of them has begun); a trace or a path, drawn over the map, hides it */
+.graph[data-colour="mastery"].climbing:not(.tracing, .routed) .gnode.climbed .climb { display: inline; }
+.climb path { fill: none; vector-effect: non-scaling-stroke; }
+.climb .climb-track { stroke: var(--g-track); stroke-width: 1.2px; }
+.climb .climb-arc { stroke: var(--g-climb); stroke-width: 2.6px; stroke-linecap: round; }
+
+/* ── the proposition in focus: a sight, one size on screen, over everything ── */
+
+.gmark { pointer-events: none; }
+.gmark :is(circle, path) { fill: none; }
+.gmark .mk-case { stroke: var(--bg); stroke-width: 5.5px; stroke-linecap: round; }
+.gmark .mk-ring { stroke: var(--text); stroke-width: 2.2px; }
+.gmark path.mk-ticks:not(.mk-case) { stroke: var(--text); stroke-width: 2.2px; stroke-linecap: round; }
+
+/* ── labels: readable at rest and under a selection (4.5:1); a label moved beside its node, a name when there is room ── */
+
+.glabel { fill: var(--text-2); }
+.gnode.named .glabel .gname { display: inline; }
+.gnode.lab-right .glabel { text-anchor: start; }
+.gnode.lab-left .glabel { text-anchor: end; }
+.gnode.route-here .glabel { fill: var(--text); font-weight: 700; }
+/* a roadmap's path: a line that can be followed (WCAG 1.4.11) */
+.groute .route-line { stroke-width: 2.4px; opacity: .92; }
+
+/* a box names its block when the name fits in it (or when it is selected or pointed at) */
+.graph .ghull:not(.named) .gname, .graph.box-names .ghull:not(.named) .gname { display: none; }
+.ghull.named .gname { display: inline; }
+/* a box's label that would collide is left out (graph-labels.js keeps the ones that matter); the selected box's
+   label stands out */
+.ghull.lab-off .glab { display: none; }
+.ghull.sel text { font-weight: 700; }
+
+/* ── the hover card ── */
+
+.gtip {
+  & .gtip-kind { color: var(--text-2); text-wrap: pretty; }
+  & .gtip-src { color: var(--text); text-wrap: pretty; }
+  & .gtip-star { color: var(--lit); margin-right: 5px; }
+  & .gtip-k {
+    display: inline-block; min-width: 3.6em; margin-right: 6px; color: var(--text-3);
+    font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em;
+  }
+  & .gtip-climb { color: var(--text-2); & b { color: var(--text); font-weight: 650; } }
+  & .gtip-flag { color: var(--text-2); & b { color: var(--text); } }
+  & .gtip-flag.fl-slipped b::before { content: "▼ " / ""; color: var(--st-weak); }
+  & .gtip-flag.fl-due b::before { content: "◷ " / ""; color: var(--st-shaky); }
+  & .gtip-next { display: grid; grid-template-columns: auto 1fr; gap: 2px 0; align-items: baseline; }
+  & .gtip-next a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+  & .gtip-next .gtip-why { grid-column: 2; color: var(--text-2); font-size: var(--fs-xs); text-wrap: pretty; }
+}
+
+/* ── the blocks view (map.js): a source's star beside its code, the climb as a small ring before its glyph ── */
+
+.block .b-src { color: var(--lit); font-size: 11px; line-height: 1; margin-left: 3px; }
+.block .b-climb {
+  --share: 0;
+  width: 11px; height: 11px; border-radius: 50%; flex: none; align-self: center;
+  background: conic-gradient(var(--text) calc(var(--share) * 1turn), color-mix(in oklab, var(--text) 18%, transparent) 0);
+  mask: radial-gradient(circle, transparent 2.6px, #000 3px);
+  &[hidden] { display: none; }
+}
+.block .b-top .b-climb + .b-glyph { margin-left: 4px; }
+[data-lod="far"] .block .b-src { font-size: 19px; }
+[data-lod="far"] .block .b-climb { width: 19px; height: 19px; mask: radial-gradient(circle, transparent 5px, #000 5.6px); }
+
+/* ── the graph's bar: the level in sight, the rest in the View popover (graph-controls.js) ── */
+
+.graph-bar .gc-view {
+  display: inline-flex; align-items: center; gap: 6px;
+  & .gc-label { color: var(--text-3); }
+  & .gc-now { color: var(--text); font-weight: 600; }
+  & .gc-caret { color: var(--text-3); font-size: .8em; }
+  &[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+}
+.gc-pop {
+  position: fixed; inset: 0 auto auto 0; margin: 0; z-index: 30;
+  width: max-content; max-width: calc(100vw - 16px); padding: 10px 12px; gap: 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow-2); font-size: var(--fs-sm);
+  &:popover-open, &:not([popover]):not([hidden]) { display: grid; }
+  & .gc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--sp-2); }
+  & .gc-label { min-width: 4.6em; }
+  & .gc-foot { justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--border); }
+  & .gc-check { display: inline-flex; align-items: center; gap: 6px; min-height: var(--hit); color: var(--text-2); cursor: pointer; }
+  & .gc-check:has(:focus-visible) { outline: var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+}

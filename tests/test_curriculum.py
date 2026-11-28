@@ -260,7 +260,8 @@ def test_load_writes_every_table(con):
     doc = base()
     doc["edges"].append({"from": "A1.1", "to": "A1.3", "kind": "helps", "why": "a shortcut", "evidence": 0.25})
     out = curriculum.load(con, doc)
-    assert out == {"track": "demo", "blocks": 3, "props": 8, "chains": 7, "edges": 3, "problems": 4, "milestones": 0}
+    assert out == {"track": "demo", "blocks": 3, "props": 8, "chains": 7, "edges": 3, "problems": 4, "milestones": 0,
+                   "links": 0}
     assert db.rows(con, "SELECT * FROM milestone") == []                   # a file without milestones: none
     assert {x["milestone"] for x in db.rows(con, "SELECT milestone FROM block")} == {""}
 

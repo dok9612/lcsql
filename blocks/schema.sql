@@ -1,6 +1,6 @@
 -- blocks: one SQLite database (data/blocks.db). Three layers:
 --   1. curriculum  (track, chapter, milestone, block, prop, chain, edge)   loaded from curricula/<track>/curriculum.json
---   2. problems    (problem, testcase, block_problem)             LeetCode's content, fetched with your own account, local only
+--   2. problems    (problem, testcase, block_problem, problem_prop)   LeetCode's content, fetched with your own account, local only
 --   3. activity    (attempt, evidence, mastery, trace, relation, chat)   what you did and what it implies
 -- Conventions: ids are text and track-prefixed ('sql:S3.2'); JSON columns hold JSON text; ts is Unix seconds (REAL).
 
@@ -142,6 +142,17 @@ CREATE TABLE IF NOT EXISTS block_problem (
 );
 CREATE INDEX IF NOT EXISTS block_problem_slug ON block_problem (slug);
 
+-- Which propositions a problem turns on: the claims its solution has to apply on purpose and the traps it springs.
+-- From the curriculum file (problems[].props). Every proposition is in the problem's primary block or in a block it
+-- requires, so each row has a block_problem row beside it. Rows go when their proposition goes (a curriculum load).
+CREATE TABLE IF NOT EXISTS problem_prop (
+    slug    TEXT NOT NULL,                 -- may name a problem not fetched yet
+    prop_id TEXT NOT NULL REFERENCES prop(id) ON DELETE CASCADE,
+    pos     INTEGER NOT NULL DEFAULT 0,    -- place in the problem's list: the most decisive first
+    PRIMARY KEY (slug, prop_id)
+);
+CREATE INDEX IF NOT EXISTS problem_prop_prop ON problem_prop (prop_id);
+
 -- ───────────────────────── 3. activity ─────────────────────────
 
 CREATE TABLE IF NOT EXISTS attempt (
@@ -158,7 +169,12 @@ CREATE TABLE IF NOT EXISTS attempt (
     code     TEXT NOT NULL DEFAULT '',
     symptoms TEXT NOT NULL DEFAULT '[]',   -- JSON [tag] the judge derived from the failure
     detail   TEXT NOT NULL DEFAULT '{}',   -- JSON: per-case results, LeetCode's status payload, legacy fields
-    lc_id    TEXT NOT NULL DEFAULT ''      -- LeetCode submission id, if any
+    lc_id    TEXT NOT NULL DEFAULT '',     -- LeetCode submission id, if any
+    grade    TEXT NOT NULL DEFAULT '',     -- how the solve went (blocks/grades.py): clean | self_fixed | hint | fail; '' = not graded
+    miss     TEXT NOT NULL DEFAULT '',     -- what was missing when it was not clean: idea | code | boundary | misread | time; '' = not said
+    help     TEXT NOT NULL DEFAULT '',     -- help used before this attempt: '' (none recorded) | hint | solution
+    graded   INTEGER NOT NULL DEFAULT 0    -- 1 when the grade was set by the learner (or came with an imported record), 0 when derived
+                                           -- (grade, miss, help, graded are last on purpose: older databases get them by ALTER TABLE)
 );
 CREATE INDEX IF NOT EXISTS attempt_slug ON attempt (slug, ts);
 CREATE INDEX IF NOT EXISTS attempt_block ON attempt (block_id, ts);
@@ -168,7 +184,8 @@ CREATE TABLE IF NOT EXISTS evidence (
     attempt_id INTEGER NOT NULL REFERENCES attempt(id) ON DELETE CASCADE,
     block_id   TEXT NOT NULL,
     signal     REAL NOT NULL,              -- > 0 supports mastery, < 0 counts against it; |signal| <= 1
-    reason     TEXT NOT NULL DEFAULT '',   -- primary_pass | required_pass | suspect | confirmed | cleared
+    reason     TEXT NOT NULL DEFAULT '',   -- primary_pass | hinted_pass (a solve that needed a hint: not proof) |
+                                           -- required_pass | implied_pass | suspect (a failure's share on one of the problem's own blocks) | confirmed
     PRIMARY KEY (attempt_id, block_id)
 );
 CREATE INDEX IF NOT EXISTS evidence_block ON evidence (block_id);

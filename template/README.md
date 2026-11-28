@@ -10,13 +10,14 @@ enforces are in `docs/PRINCIPLES.md`.
 
 | File | What it is |
 |---|---|
-| `TEMPLATE.md` | The template. Self-contained: inputs, the file format, nine stages with exit conditions (milestones are defined with the goal in stage 1 and blocks are assigned to them in stage 4), the two modes, quality bars, anti-patterns, how to revise. |
+| `TEMPLATE.md` | The template. Self-contained: inputs, the file format, nine stages with exit conditions (milestones are defined with the goal in stage 1 and blocks are assigned to them in stage 4), the two modes, quality bars, anti-patterns, how to revise, and how to link each problem to the propositions it turns on (7.3). |
 | `curriculum.schema.json` | The file format (JSON Schema). Authoritative. |
 | `prompts/` | One brief per swarm role, with `{placeholders}` and an exact JSON output shape: `surveyor`, `block-architect`, `linker`, `adjudicator`, `author`, `verifier`, `merger`. |
 | `example/curriculum.json` | A finished curriculum on a non-programming topic (time value of money: 11 blocks, 57 propositions, 6 levels, 4 milestones). Valid, zero lint warnings. |
 | `example/verify.py` | The execution record for the example: every number and general claim in it, recomputed. |
 | `../.claude/skills/curriculum/SKILL.md` | The Claude Code skill that runs the template in this repository. |
 | `../blocks/curriculum.py` | `validate`, `lint`, `evidence`, `load`. |
+| `../blocks/linker.py` | `blocks link <track>`: the propositions each problem turns on, asked of a model block by block, cached. |
 | `../scripts/assign_milestones.py` | A first proposal for which block goes in which milestone, from weight, effort and `needs`. A draft to correct by judgement. |
 
 ## Two ways to run it
@@ -45,7 +46,7 @@ lays out.
 | `blocks` | one concept each | `id`, `chapter`, `milestone` (the earliest milestone that needs it), `name`, `short` (≤ 20 chars), `kind` (`foundation` / `derived`), `definition`, `motivation`, `cues`, `symptoms`, `effort` 1–5, `weight` 0–1, `props` |
 | `props` (in a block) | single claims | `id` (`<block>/p<k>`), `kind` (`axiom` / `definition` / `derived` / `trap`), `text`, `from` (premise ids), `why` (the one step), `example` |
 | `edges` | block links, from the block used to the block using it | `from`, `to`, `kind` (`needs` / `helps` / `relates`), `why`, `weight`, `evidence` |
-| `problems` | one label per task | `slug`, `primary` (one block), `requires`, `tier` (`learn` / `practice` / `cold`), `cue`, `trap` |
+| `problems` | one label per task | `slug`, `primary` (one block), `requires`, `tier` (`learn` / `practice` / `cold`), `cue`, `trap`, `props` (the propositions it turns on, written last: `TEMPLATE.md` 7.3) |
 
 ## The checks
 
@@ -55,18 +56,24 @@ uv run python -m blocks.curriculum lint <file>    # warnings: loadable, but unfi
 uv run python -m blocks.curriculum evidence <file> --write   # measure every needs / helps edge from the labels
 uv run python scripts/assign_milestones.py <track> [--file <file>] [--cuts 0.30,0.62,0.87] [--verbose] [--write]
                                                   # propose a milestone for every block; then adjust by judgement
-uv run python -m blocks load <track>              # replace the track in the app
-uv run pytest tests/test_curriculum.py -q
+uv run python -m blocks link <track> [--dry-run] [--block S2.1]
+                                                  # once the file is final: ask the AI which propositions each
+                                                  # problem turns on; writes problems[].props (cached in data/work/links/)
+uv run python -m blocks load <track>              # replace the track in the app (re-grades and replays the history)
+uv run pytest tests/test_curriculum.py tests/test_links.py -q
 ```
 
 - **validate** rejects what would break the app: unknown keys, dangling references, a cycle in `needs`, a
   foundation with something under it, a premise out of reach, circular reasoning, a block without a milestone
-  in a file that has milestones, a block that needs a block of a later milestone.
+  in a file that has milestones, a block that needs a block of a later milestone, a problem linked to a proposition
+  outside its primary and required blocks.
 - **lint** reports what breaks a quality rule that needs no judgement: hedge words in axioms and definitions; a
   block with no motivation, cues or symptoms, with fewer than 2 or more than 8 propositions, with only axioms, or
   with nothing derived; a cue that names its block; a `needs` edge implied by a longer path; a block with no
   primary or no `learn` problem; a duplicated `short`; a milestone with no bar, no block or no `learn`
-  problem; a last milestone holding more than half of the blocks; a foundation outside the first milestone.
+  problem; a last milestone holding more than half of the blocks; a foundation outside the first milestone; once
+  problems are linked, a trap no problem springs (`trap-unsprung`) and a problem linked to nothing
+  (`problem-unlinked`).
 - **Stage 8 of the template** holds the checks neither can make: is each axiom unconditional, is each step one
   step, does each `needs` pass the stuck test, was each claim executed, can a learner test themselves against
   each milestone's bar, and does each milestone hold the blocks its bar needs and not simply some chapters.
@@ -75,7 +82,8 @@ uv run pytest tests/test_curriculum.py -q
 
 A track is staged into a few capability levels, each with a `bar`. Every block belongs to the earliest milestone
 that needs it, and everything it `needs` is in the same or an earlier one; a milestone is reached when every block
-of it and of the earlier ones is solid. The `sql` and `dsa` tracks use the same four (`docs/CONTRACT.md`
+of it and of the earlier ones is done (solid, or its path problems solved on your own: `docs/CONTRACT.md` section
+14). The `sql` and `dsa` tracks use the same four (`docs/CONTRACT.md`
 section 8): `m1` Fundamentals, `m2` Screening, `m3` Fair chance, `m4` Confident. A file without `milestones`
 stays valid, and its track is simply not staged.
 

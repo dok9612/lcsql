@@ -110,25 +110,119 @@ def test_api_route(con, monkeypatch, tmp_path):
     assert client.get("/api/roadmap").status_code == 400
 
 
-def test_practice_is_topped_up_from_unseen_problems_keeping_two_back():
+def test_cold_problems_are_never_listed_under_their_block():
     plist = [{"slug": f"c{i}", "tier": "cold", "num": i, "title": "", "diff": "E", "premium": 0, "asks": i / 100,
               "planned": 0} for i in range(1, 6)] + [
              {"slug": "l1", "tier": "learn", "num": 9, "title": "", "diff": "E", "premium": 0, "asks": 0, "planned": 0}]
     rec = roadmap._recommend(plist)
-    assert [p["slug"] for p in rec["practice"]] == ["c5", "c4", "c3"]          # most asked first, three of five
-    assert all(p["pool"] == "unseen" for p in rec["practice"])
-    assert [p["slug"] for p in rec["held"]] == ["c2", "c1"]                   # COLD_KEEP stay unseen
-    few = roadmap._recommend([p for p in plist if p["slug"] in ("c1", "c2")])
-    assert few["practice"] == [] and len(few["held"]) == 2                      # never dips below two held back
+    assert [p["slug"] for p in rec["learn"]] == ["l1"] and rec["practice"] == []   # no practice: none topped up
+    assert [p["slug"] for p in rec["held"]] == ["c5", "c4", "c3", "c2", "c1"]       # every cold one held back
 
 
-def test_a_block_with_every_recommended_problem_solved_is_done(con):
-    for slug in ("a-learn", "b-learn", "b-prac-1", "b-prac-2"):
-        engine.record_attempt(con, slug=slug, origin="submit", verdict="accepted")
-    engine.record_attempt(con, slug="b-learn", origin="submit", verdict="wrong")  # B takes blame, may stay shaky
+def test_done_is_solid_and_a_solved_list_does_not_make_it_done(con):
+    for slug in ("a-learn", "a-cold"):
+        engine.record_attempt(con, slug=slug, origin="submit", verdict="accepted")   # A solid
+    for slug in ("b-learn", "b-prac-1", "b-prac-2"):
+        engine.record_attempt(con, slug=slug, origin="submit", verdict="accepted", help="hint")
     rm = roadmap.roadmap(con, "t", goal="m2")
-    b = next(b for b in rm["stages"][0]["blocks"] if b["code"] == "B")
-    assert b["done"] is (b["state"] == "solid" or all(
-        p["status"] == "accepted" for p in b["problems"]["learn"] + b["problems"]["practice"]))
-    assert rm["next"]["code"] in ("B", "C")
-    assert rm["next"]["code"] != "A"
+    blocks = {b["code"]: b for s in rm["stages"] for b in s["blocks"]}
+    assert all(b["done"] is (b["state"] == "solid") for b in blocks.values())
+    b = blocks["B"]
+    assert all(roadmap._solved(p) for p in b["problems"]["learn"] + b["problems"]["practice"])
+    assert b["state"] != "solid" and not b["done"]
+    assert b["state_why"] == "Shaky: your solves of its own problems needed a hint; solve one on your own."
+    n = rm["next"]
+    assert n["code"] == "B" and n["slug"] == "b-prac-2" and "on your own this time" in n["why"]
+    assert n["title"] == "B-Prac-2" and n["num"] and n["diff"] == "E"                  # a title, never a slug
+
+
+def test_the_next_step_is_never_a_cold_problem(con):
+    engine.record_attempt(con, slug="a-learn", origin="submit", verdict="accepted", help="hint")   # solved, with a hint
+    rm = roadmap.roadmap(con, "t", goal="m2")
+    a = rm["stages"][0]["blocks"][0]
+    assert a["code"] == "A" and a["state"] == "shaky" and not a["done"]                  # not on your own: not done
+    assert rm["next"]["code"] == "A" and rm["next"]["slug"] == "a-learn"                 # again, not a-cold
+    assert a["state_why"].startswith("Shaky: ")
+
+
+def test_a_block_is_done_when_solid_or_when_its_recommended_problems_are_solved_on_your_own(con):
+    engine.record_attempt(con, slug="a-learn", origin="submit", verdict="accepted")      # A: one clean pass
+    rm = roadmap.roadmap(con, "t", goal="m2")
+    a = rm["stages"][0]["blocks"][0]
+    assert (a["code"], a["state"], a["done"]) == ("A", "shaky", True)                    # its own work is finished
+    assert rm["next"]["code"] != "A"                                                     # the path moves on
+    assert roadmap.done_blocks(con, "t")[a["id"]] is True
+    following = [b for s in rm["stages"] for b in s["blocks"] if "A" in b["needs"]]
+    assert following and all(b["open"] or b["done"] for b in following if set(b["needs"]) == {"A"})
+
+
+def test_why_a_block_is_not_solid_in_one_sentence():
+    ev = lambda *rows: [{"signal": s, "reason": r} for s, r in rows]  # noqa: E731
+    assert roadmap._state_why("solid", ev((1, "primary_pass")), ["clean"]) == ""
+    assert roadmap._state_why("unseen", [], []) == ""
+    assert roadmap._state_why("shaky", ev((0.3, "implied_pass")), []) == \
+        "Shaky: it was credited through problems of other blocks; solve one of its own."
+    assert roadmap._state_why("shaky", ev((1, "primary_pass"), (0.4, "hinted_pass"), (0.4, "hinted_pass")),
+                              ["hint", "hint", "clean"]) == "Shaky: 2 of your last 3 solves of its problems needed a hint."
+    assert roadmap._state_why("shaky", ev((1, "primary_pass"), (-0.5, "suspect")), ["clean"]) == \
+        "Shaky: 1 of your last 2 tries at its problems failed; solve one of its problems on your own."
+    assert roadmap._state_why("weak", ev((-1, "confirmed"), (-0.5, "suspect")), []) == \
+        "Weak: 2 of your last 2 tries at its problems failed; solve one of its own problems on your own."
+    assert roadmap._state_why("weak", ev((-1, "suspect")), []) == \
+        "Weak: your last try at its problems failed; solve one of its own problems on your own."
+    newest = [{"signal": 0.25, "reason": "implied_pass", "ts": 10 + k} for k in range(roadmap.RECENT_TRIES)]
+    old = [{"signal": -1, "reason": "confirmed", "ts": 0}] + newest                     # not among the newest tries
+    assert roadmap._state_why("weak", old, []).startswith("Weak: older failed tries still outweigh")
+    recent = [{"signal": -1, "reason": "suspect", "ts": 20}] + newest
+    assert roadmap._state_why("weak", recent, []).startswith(f"Weak: 1 of your last {roadmap.RECENT_TRIES} tries")
+
+
+def test_each_problem_carries_the_grade_of_its_latest_counted_attempt(con):
+    engine.record_attempt(con, slug="a-learn", origin="submit", verdict="wrong")
+    engine.record_attempt(con, slug="a-learn", origin="submit", verdict="accepted", grade="self_fixed")
+    engine.record_attempt(con, slug="b-learn", origin="submit", verdict="accepted", help="hint")
+    rm = roadmap.roadmap(con, "t", goal="m2")
+    probs = {p["slug"]: p for s in rm["stages"] for b in s["blocks"] for k in ("learn", "practice")
+             for p in b["problems"][k]}
+    assert probs["a-learn"]["grade"] == "self_fixed" and probs["a-learn"]["status"] == "accepted"
+    assert probs["b-learn"]["grade"] == "hint"
+    assert probs["c-learn"]["grade"] == "" and probs["c-learn"]["status"] == "unseen"
+    assert all("grade" in p for s in rm["stages"] for p in s["checkpoint"])
+    generic = roadmap.roadmap(con, "t", goal="m2", personal=False)
+    assert all("grade" not in p for s in generic["stages"] for b in s["blocks"] for p in b["problems"]["learn"])
+
+
+def test_an_accept_written_from_a_solution_does_not_solve_the_problem(con):
+    engine.record_attempt(con, slug="a-learn", origin="submit", verdict="accepted", help="solution")
+    rm = roadmap.roadmap(con, "t", goal="m2")
+    a = rm["stages"][0]["blocks"][0]
+    assert a["problems"]["learn"][0]["status"] == "accepted" and a["problems"]["learn"][0]["grade"] == "fail"
+    assert not a["done"]
+    assert rm["next"]["code"] == "A" and rm["next"]["slug"] == "a-learn"
+    assert "did not solve it" in rm["next"]["why"]
+
+
+def test_next_says_why_in_one_plain_sentence(con):
+    rm = roadmap.roadmap(con, "t", goal="m2")
+    why = rm["next"]["why"]
+    assert why.startswith("A A is the first block on your path that is not done yet") and why.endswith(".")
+    assert why.count(". ") == 0                              # one sentence
+    engine.record_attempt(con, slug="a-learn", origin="submit", verdict="accepted")
+    engine.record_attempt(con, slug="a-cold", origin="submit", verdict="accepted")
+    engine.record_attempt(con, slug="b-learn", origin="submit", verdict="accepted")
+    rm = roadmap.roadmap(con, "t", goal="m2")
+    assert rm["next"]["slug"] == "b-prac-2" and rm["next"]["why"].endswith("this one is for practice.")
+
+
+def test_minutes_left_counts_only_what_is_not_done(con):
+    rm = roadmap.roadmap(con, "t", goal="m2")
+    assert rm["totals"]["minutes_left"] == rm["totals"]["minutes"]           # nothing solved: all of it is left
+    assert [s["minutes_left"] for s in rm["stages"]] == [s["minutes"] for s in rm["stages"]]
+    engine.record_attempt(con, slug="a-learn", origin="submit", verdict="accepted")
+    engine.record_attempt(con, slug="a-cold", origin="submit", verdict="accepted")    # a checkpoint problem of m1
+    rm = roadmap.roadmap(con, "t", goal="m2")
+    a = rm["stages"][0]["blocks"][0]
+    assert a["done"]
+    assert rm["stages"][0]["minutes_left"] == rm["stages"][0]["minutes"] - a["minutes"] - roadmap.MINUTES["E"]
+    assert rm["totals"]["minutes_left"] == sum(s["minutes_left"] for s in rm["stages"])
+    assert "minutes_left" not in roadmap.roadmap(con, "t", goal="m2", personal=False)["totals"]

@@ -4,6 +4,10 @@
  * setMilestoneFocus(id) steps back every block outside that milestone. setRoute(route, {frame, inset}) draws a
  * roadmap's path lightly (route as in graph-route.js): each block on it carries its step in its badge, the rest
  * steps back, the "you are here" block is ringed.
+ * A source (a level-0 block that needs nothing: a place to start) carries a star beside its code. setClimb(climb)
+ * (the /api/climb payload, or null) adds a small ring before the state glyph: the share of the block's propositions
+ * at Solo or above. The map opens on the selected block and its links, or on the open blocks, at a zoom where the
+ * names can be read (Fit shows the whole track).
  */
 import { el, svg, STATE, milestoneColour } from './ui.js';
 import { computeLayout, edgePaths, bestCapacity, BW, BH } from './layout.js';
@@ -11,9 +15,12 @@ import { computeLayout, edgePaths, bestCapacity, BW, BH } from './layout.js';
 const MIN_K = 0.18;
 const MAX_K = 2.4;
 const FAR = 0.72;              // below this zoom a block shows only its code, larger
+const READ = 0.8;              // the map opens at least this close: the names can be read
 
-/** The learner's edge: blocks that are not solid yet and whose `needs` are all solid. */
+/** The learner's edge: the blocks /api/graph marks `open` (not done, and everything they need is done). A payload
+ *  without the mark (the fixtures) falls back to: not solid yet, and every `needs` solid. */
 export function openBlocks(graph) {
+  if (graph.blocks.some((b) => 'open' in b)) return new Set(graph.blocks.filter((b) => b.open).map((b) => b.id));
   const state = new Map(graph.blocks.map((b) => [b.id, b.state]));
   const blocked = new Set();
   for (const e of graph.edges) if (e.kind === 'needs' && state.get(e.src) !== 'solid') blocked.add(e.dst);
@@ -50,6 +57,7 @@ export function createMap(viewport, hooks = {}) {
   const views = new Map();                 // track -> view, restored when coming back
   let selected = null;
   let hover = null;
+  let point = null;                        // block id pointed at from outside the map (a row of the side panel)
   let roving = null;
   let trace = null;
   let route = null;                        // a roadmap's path: {steps: [{id, step, done}], here}
@@ -57,6 +65,9 @@ export function createMap(viewport, hooks = {}) {
   let lit = [];
   let msFocus = null;                      // milestone id: the blocks outside it step back
   let milestones = new Map();              // milestone id -> {m, i}
+  let climb = null;                        // the /api/climb payload (setClimb): shown while its track is
+  let homing = false;                      // the view is still the opening one, framed without a selection
+  let sources = new Set();                 // level-0 blocks that need nothing
 
   /* ── view ── */
 
@@ -72,7 +83,7 @@ export function createMap(viewport, hooks = {}) {
       y = Math.min(h - 80, Math.max(80 - layout.height * k, y));
     }
     view = { x, y, k };
-    if (user) auto = false;
+    if (user) { auto = false; homing = false; }
     if (glide) {
       world.classList.add('gliding');
       clearTimeout(setView.t);
@@ -111,6 +122,22 @@ export function createMap(viewport, hooks = {}) {
     auto = !ids;
   }
 
+  /** Where the map opens: the selected block and its links, else the open blocks, framed; never so far out that the
+   *  names cannot be read (then centred on them at that zoom). */
+  function home() {
+    homing = !selected;                    // a selection that comes right after opens on it instead
+    const ids = selected ? [selected, ...(links.get(selected) ?? []).map((l) => l.other)] : [...open];
+    if (!ids.length) { fit(null, { glide: false }); return; }
+    fit(ids, { glide: false });
+    if (view.k >= READ) return;
+    // too many to frame: the selected block, or the open blocks of the lowest row that has any (where to start)
+    const low = Math.max(...ids.map((id) => layout.pos.get(id)?.y ?? -Infinity));
+    const b = boundsOf(selected ? [selected] : ids.filter((id) => layout.pos.get(id)?.y === low));
+    const { w, h } = size();
+    setView({ k: READ, x: w / 2 - ((b.x0 + b.x1) / 2) * READ, y: (h - 44) / 2 - ((b.y0 + b.y1) / 2) * READ });
+    auto = false;
+  }
+
   function zoomAt(factor, cx, cy, opts = {}) {
     const { w, h } = size();
     const px = cx ?? w / 2;
@@ -146,10 +173,24 @@ export function createMap(viewport, hooks = {}) {
     node.className = `block st-${st}${open.has(b.id) ? ' open' : ''}${msFocus && b.milestone === msFocus ? ' ms-in' : ''}`;
     const isOpen = open.has(b.id);
     const ms = milestones.get(b.milestone);
+    const c = climb && climb.track === graph.track.id ? climb.blocks?.[b.id] : null;
+    const solo = c?.testable ? c.dist[3] + c.dist[4] + c.dist[5] : 0;
+    const begun = c?.testable ? c.dist.slice(1).reduce((s, v) => s + v, 0) : 0;
+    const solo3 = climb?.rungs?.[3]?.name ?? 'Solo';
     node.setAttribute('aria-label',
-      `${b.code}, ${b.name}. ${STATE[st].label}${isOpen ? ', open: ready to learn' : ''}. `
-      + `${b.n_solved} of ${b.n_problems} problems solved. Level ${b.level}.${ms ? ` Milestone ${ms.m.id} ${ms.m.name}.` : ''}`);
-    const [code, tag, glyph] = node.firstChild.children;
+      `${b.code}, ${b.name}. ${STATE[st].label}${b.done && st !== 'solid' ? ', done' : ''}${isOpen ? ', open: ready to learn' : ''}.`
+      + `${sources.has(b.id) ? ' A source: nothing comes before it.' : ''} `
+      + `${b.n_solved} of ${b.n_problems} problems solved. Level ${b.level}.${ms ? ` Milestone ${ms.m.id} ${ms.m.name}.` : ''}`
+      + `${begun ? ` ${solo} of ${c.testable} propositions at ${solo3} or above.` : ''}`);
+    const top = node.firstChild;
+    const code = top.querySelector('.b-code');
+    const tag = top.querySelector('.b-ms');
+    const glyph = top.querySelector('.b-glyph');
+    top.querySelector('.b-src').hidden = !sources.has(b.id);
+    const ring = top.querySelector('.b-climb');
+    ring.hidden = !begun;                    // a ring once any of its propositions has begun to climb
+    ring.style.setProperty('--share', begun ? (solo / c.testable).toFixed(3) : '0');
+    ring.title = begun ? `${solo} of ${c.testable} propositions at ${solo3} or above` : '';
     code.textContent = b.code;
     tag.hidden = !ms;
     tag.lastChild.textContent = ms ? ms.m.id : '';
@@ -189,8 +230,9 @@ export function createMap(viewport, hooks = {}) {
           type: 'button', role: 'option', tabindex: -1, 'aria-selected': 'false', dataset: { id },
           style: { translate: `${p.x}px ${p.y}px`, '--ch-h': chapterHue(chapterIndex.get(b.chapter) ?? 0) },
         },
-        el('span.b-top', el('span.b-code'), el('span.b-ms', { 'aria-hidden': 'true' }, el('i'), el('span')),
-          el('span.b-glyph', { 'aria-hidden': 'true' })),
+        el('span.b-top', el('span.b-code'), el('span.b-src', { 'aria-hidden': 'true', hidden: true }, '✦'),
+          el('span.b-ms', { 'aria-hidden': 'true' }, el('i'), el('span')),
+          el('span.b-climb', { 'aria-hidden': 'true', hidden: true }), el('span.b-glyph', { 'aria-hidden': 'true' })),
         el('span.b-short'),
         el('span.b-meter', el('span.meter', el('i'), el('i.bad')), el('span.b-n')),
         el('span.b-badge'));
@@ -224,6 +266,8 @@ export function createMap(viewport, hooks = {}) {
     graph = next;
     byId = new Map(graph.blocks.map((b) => [b.id, b]));
     open = openBlocks(graph);
+    const needed = new Set(graph.edges.filter((e) => e.kind === 'needs').map((e) => e.dst));
+    sources = new Set(graph.blocks.filter((b) => b.level === 0 && !needed.has(b.id)).map((b) => b.id));
     milestones = new Map((graph.milestones ?? []).map((m, i) => [m.id, { m, i }]));
     if (sig === signature) {
       for (const b of graph.blocks) fillBlock(nodes.get(b.id), b);
@@ -241,7 +285,7 @@ export function createMap(viewport, hooks = {}) {
     build();
     decorate();
     const saved = views.get(graph.track.id);
-    if (saved) { setView(saved); auto = saved.auto; } else fit(null, { glide: false });
+    if (saved) { setView(saved); auto = saved.auto; } else home();
     setRoving(selected ?? [...open][0] ?? graph.blocks[0]?.id ?? null);
     paint();
     applyFocus();
@@ -265,14 +309,26 @@ export function createMap(viewport, hooks = {}) {
   /* ── highlight ── */
 
   function paint() {
-    for (const node of lit) node.classList.remove('hl');
+    for (const node of lit) node.classList.remove('hl', 'pointed');
     lit = [];
+    const aimed = !hover && !trace && !route && point && point !== selected && nodes.has(point) ? point : null;
     const id = hover ?? selected;
-    const on = !!id && !trace && !route && nodes.has(id);
+    const on = !!aimed || (!!id && !trace && !route && nodes.has(id));
     world.classList.toggle('dim', on);
     world.classList.toggle('needs-only', needsOnly);
     if (!on) return;
-    const mark = (node) => { if (node) { node.classList.add('hl'); lit.push(node); } };
+    const mark = (node, extra) => { if (node) { node.classList.add('hl'); if (extra) node.classList.add(extra); lit.push(node); } };
+    if (aimed) {                                             // the pointed block, the selected one, the link between them
+      mark(nodes.get(aimed), 'pointed');
+      mark(nodes.get(selected));
+      for (const l of links.get(aimed) ?? []) {
+        if (l.other !== selected || (needsOnly && l.kind !== 'needs')) continue;
+        const path = edgeEls.get(l.key);
+        mark(path);
+        path.parentNode.append(path);
+      }
+      return;
+    }
     mark(nodes.get(id));
     for (const l of links.get(id) ?? []) {
       if (needsOnly && l.kind !== 'needs') continue;
@@ -297,6 +353,7 @@ export function createMap(viewport, hooks = {}) {
       node.setAttribute('aria-selected', 'true');
       setRoving(selected);
       if (focus) node.focus({ preventScroll: true });
+      if (homing) home();
     }
     paint();
   }
@@ -461,12 +518,14 @@ export function createMap(viewport, hooks = {}) {
     hover = id;
     paint();
     hooks.onHover?.(id ? byId.get(id) : null);
+    hooks.onPoint?.(id ? { block: id, prop: null } : null);
   });
   nodesEl.addEventListener('pointerleave', () => {
     if (!hover) return;
     hover = null;
     paint();
     hooks.onHover?.(null);
+    hooks.onPoint?.(null);
   });
   nodesEl.addEventListener('focusin', (e) => {
     const id = e.target.closest?.('.block')?.dataset.id;
@@ -596,7 +655,19 @@ export function createMap(viewport, hooks = {}) {
     reveal,
     setNeedsOnly(on) { needsOnly = !!on; paint(); },
     spotlightOpen(on) { world.classList.toggle('spot-open', !!on); },
+    setPoint(next) {
+      const id = next?.block ?? null;
+      if (id === point) return;
+      point = id;
+      paint();
+    },
     setMilestoneFocus(id) { msFocus = id ?? null; applyFocus(); },
+    /** climb: the /api/climb payload, or null. Shown while its track is the one on the map. */
+    setClimb(next) {
+      climb = next ?? null;
+      if (!graph || !layout) return;
+      for (const b of graph.blocks) if (nodes.get(b.id)) fillBlock(nodes.get(b.id), b);
+    },
     focus() { (nodes.get(roving) ?? nodesEl.querySelector('.block'))?.focus({ preventScroll: true }); },
     get open() { return open; },
     get view() { return view; },

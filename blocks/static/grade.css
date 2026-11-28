@@ -1,0 +1,33 @@
+/* grade.css: the mark of a solve and the control that sets it (grade.js). A grade is a shape and a sign; the colour
+   only repeats it. */
+.grade-mark {
+  --g: var(--text-3);
+  display: inline-grid; place-items: center; width: 17px; height: 17px; flex: none; border-radius: 5px;
+  border: 1.5px solid var(--g); color: var(--g); font: 700 11px/1 var(--font-ui);
+  &[data-grade="clean"] { --g: var(--st-solid); background: var(--g); color: var(--surface); border-radius: 50%; }
+  &[data-grade="self_fixed"] { --g: var(--st-solid); border-radius: 50%; }
+  &[data-grade="hint"] { --g: var(--st-shaky); border-style: dashed; }
+  &[data-grade="fail"] { --g: var(--st-weak); }
+}
+
+.grade-bar {
+  display: grid; gap: 6px; min-width: 0; margin: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface-2);
+  & > legend { padding: 0 4px; font-size: var(--fs-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+  & .gb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  & .gb-row[hidden] { display: none; }
+  & .gb-lab { font-size: var(--fs-sm); color: var(--text-2); margin-right: 2px; }
+  & .gb-opt {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); font-size: var(--fs-sm); font-weight: 600;
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+    & input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+    &:hover { background: var(--surface-3); color: var(--text); }
+    &:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+    &:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    &:has(input:disabled) { opacity: .55; cursor: default; }
+  }
+  & .gb-miss .gb-opt { min-height: 26px; font-weight: 500; }
+  & .gb-note { font-size: var(--fs-sm); color: var(--text-2); text-wrap: pretty; }
+  &.derived .gb-opt:has(input:checked) { border-style: dashed; }
+}

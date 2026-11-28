@@ -1,29 +1,41 @@
 """Judge a solution: run it on a problem's cases (here, or on LeetCode with the user's login) or submit it.
 
-A SQL problem is written in one of the dialects LeetCode offers for it (CONTRACT section 9): PostgreSQL code runs
-here on the app's own PostgreSQL (pgrun), MySQL code on the SQLite translation (sqlrun), and LeetCode gets the
-dialect as `lang`. The dialect is the one asked for, else the workspace file's, else the problem's default.
+A SQL problem is written in PostgreSQL or in a dialect LeetCode offers for it (CONTRACT section 9, files.local_langs):
+PostgreSQL code runs here on the app's own PostgreSQL (pgrun), MySQL code on the SQLite translation (sqlrun), and
+LeetCode gets the dialect as `lang`. The dialect is the one asked for, else the workspace file's, else the problem's
+default. Run on LeetCode and Submit refuse a dialect LeetCode has no judge for on the problem (files.langs: PostgreSQL
+on a problem it offers in MySQL only), before anything is written or sent.
 
 run() and submit() save the code to the workspace file, turn the result into the payloads of CONTRACT section 4,
 derive the failure's symptoms (section 6), and record the attempt through engine.record_attempt, whose result
 (attempt_id, trace_id, mastery) is merged into the response. A verdict of 'unknown' (nothing could be judged) is
-returned without recording an attempt. Nothing here commits; record_attempt does.
+returned without recording an attempt. Nothing here commits; record_attempt does. log() records a sitting the
+learner reports by hand (the workspace's grade control and "Log it myself").
+
+Grades (blocks/grades.py, docs/CONTRACT.md): every attempt is recorded with the help used before it (`help`: '' |
+hint | solution; the request's, else the workspace file's header) and, for a manual log, the learner's grade and
+miss; record_attempt gets them as keyword arguments when it takes them (`_engine_args`), and `detail` keeps help in
+any case. The response carries the recorded attempt's stored `grade`, `miss`, `graded`, `counts` and the help that
+is now in force: an accepted attempt that counts ends the sitting, so the file's help line is cleared. After such an
+accepted attempt the response also names one `next` problem (next_problem).
 """
 from __future__ import annotations
 
+import inspect
 import json
 import re
 import sqlite3
 
 from bs4 import BeautifulSoup
 
-from . import engine, files, leetcode, pgrun, pyrun, sqlrun
+from . import engine, files, grades, leetcode, pgrun, pyrun, roadmap, sqlrun
 from .db import jdump, jload, one, rows
 
 ONLY_ON_LEETCODE = "This kind of problem only runs on LeetCode."
 SEVERAL_ANSWERS = "This problem accepts several answers, so a different one cannot be checked here; run it on LeetCode."
 DETAIL_BUDGET = 4000    # characters of JSON kept in attempt.detail
 MAX_BANK = 50           # bank cases added to a local Python run
+LANG_NAMES = {"postgresql": "PostgreSQL", "mysql": "MySQL", "python3": "Python"}
 
 VERDICTS = {"Accepted": "accepted", "Wrong Answer": "wrong", "Time Limit Exceeded": "tle",
             "Memory Limit Exceeded": "mle", "Runtime Error": "error", "Compile Error": "error",
@@ -274,30 +286,48 @@ def _outcome(cases: list[dict], tags: list[str], word: str, unknown: str = "") -
             "message": message}
 
 
-def language(problem: dict, lang: str | None = None) -> str:
-    """The language a request is in: `lang` when given (JudgeError when LeetCode does not offer it for this
-    problem), else the workspace file's, else the problem's default."""
-    if not lang:
-        return files.lang_of(problem)
-    offered = files.langs(problem)
-    if lang not in offered:
-        raise JudgeError(f"LeetCode does not offer '{lang}' for this problem; it is written in "
-                         f"{' or '.join(offered)}.")
+def language(problem: dict, lang: str | None = None, on_leetcode: bool = False) -> str:
+    """The language a request is in: `lang` when given (JudgeError when the problem cannot be written in it here,
+    files.local_langs), else the workspace file's, else the problem's default. With `on_leetcode` (Run on LeetCode,
+    Submit) also JudgeError when LeetCode does not accept that language for the problem (files.langs)."""
+    usable = files.local_langs(problem)
+    if lang and lang not in usable:
+        raise JudgeError(f"This problem cannot be written in '{lang}' here; it is written in {' or '.join(usable)}.")
+    lang = lang or files.lang_of(problem)
+    accepted = files.langs(problem)
+    if on_leetcode and lang not in accepted:
+        name, others = LANG_NAMES.get(lang, lang), " or ".join(LANG_NAMES.get(each, each) for each in accepted)
+        raise JudgeError(f"LeetCode has no {name} judge for this problem, so {name} code runs here only; switch to "
+                         f"{others} to run it on LeetCode or submit it.")
     return lang
 
 
-def save(con: sqlite3.Connection, slug: str, code: str, lang: str | None = None) -> dict:
-    """Write `code` to the workspace file; the /api/code payload {"ok", "path", "lang", "code"}. Switching the
-    dialect of a problem whose code is still LeetCode's untouched starting snippet swaps in the other dialect's
+def help_of(problem: dict, help: str | None = None) -> str:
+    """The help a request reports: `help` when given (JudgeError when it is not one of grades.HELP), else what the
+    workspace file's header records for the sitting."""
+    if help is None:
+        return files.read_help(problem)
+    if help not in grades.HELP:
+        raise JudgeError(f"'help' must be one of {', '.join(h for h in grades.HELP if h)}, or empty.")
+    return help
+
+
+def save(con: sqlite3.Connection, slug: str, code: str, lang: str | None = None, help: str | None = None) -> dict:
+    """Write `code` to the workspace file; the /api/code payload {"ok", "path", "lang", "code", "help"}. Switching
+    the dialect of a problem whose code is still the untouched starting snippet swaps in the other dialect's
     snippet; code the learner has written is kept and only the dialect is recorded. `code` in the reply is the
-    solution the editor should now show: the code as sent, or the snippet that replaced it."""
+    solution the editor should now show: the code as sent, or the snippet that replaced it. `help`, when given, is
+    recorded in the file's header for the sitting (a hint was opened); `help` in the reply is what the file holds."""
     problem = get_problem(con, slug)
     before, lang = files.lang_of(problem), language(problem, lang)
-    untouched = {files.snippet(problem, each).strip() for each in files.langs(problem)} | {""}
+    help = help_of(problem, help) if help is not None else None
+    untouched = {files.snippet(problem, each).strip() for each in files.local_langs(problem)} | {""}
     if lang != before and code.strip() in untouched:
         code = files.snippet(problem, lang)
     path = files.write_code(problem, code, lang)
-    return {"ok": True, "path": files.relative(path), "lang": lang, "code": code}
+    if help is not None:
+        files.write_help(problem, help)
+    return {"ok": True, "path": files.relative(path), "lang": lang, "code": code, "help": files.read_help(problem)}
 
 
 def _function_result(got: dict, expected: dict | None) -> dict:
@@ -477,25 +507,122 @@ def _detail(detail: dict) -> dict:
     return {"message": str(detail.get("message", ""))[:300], "trimmed": True}
 
 
+def _engine_args(**given) -> dict:
+    """Of `given` (grade, miss, help), the keyword arguments engine.record_attempt takes: the grades work adds them
+    to it, and until it has, they are left out (the attempt is then recorded without them)."""
+    try:
+        params = inspect.signature(engine.record_attempt).parameters
+    except (TypeError, ValueError):
+        return {}
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return given
+    return {k: v for k, v in given.items() if k in params}
+
+
+def _stored(con: sqlite3.Connection, attempt_id, origin: str, verdict: str) -> dict:
+    """{"grade", "miss", "graded", "counts"} of a recorded attempt as its row holds them (grade '' while the engine
+    stores none); without a row (nothing recorded) no grade, and `counts` as engine.record_attempt decides it."""
+    row = one(con, "SELECT grade, miss, graded, counts FROM attempt WHERE id = ?", (attempt_id,)) if attempt_id else None
+    if row:
+        return {"grade": row["grade"] or "", "miss": row["miss"] or "", "graded": bool(row["graded"]),
+                "counts": bool(row["counts"])}
+    counts = attempt_id is not None and (origin not in engine.RUN_ORIGINS or verdict != "accepted")
+    return {"grade": "", "miss": "", "graded": False, "counts": counts}
+
+
 def _record(con: sqlite3.Connection, problem: dict, origin: str, code: str, response: dict, detail: dict,
-            lc_id: str = "") -> dict:
-    """Record the attempt (unless nothing was judged) and merge attempt_id, trace_id and mastery into the response."""
+            lc_id: str = "", help: str = "", grade: str = "", miss: str = "", minutes: float = 0) -> dict:
+    """Record the attempt (unless nothing was judged) with the help used before it (and, for a manual log, the
+    learner's grade and miss), and merge into the response: attempt_id, trace_id, mastery; the recorded attempt's
+    grade, miss, graded, counts; `help`, what the file now records for the sitting (an accepted attempt that counts
+    ends it and clears it); `next`, the next problem after such an accept (else None)."""
     recorded = {"attempt_id": None, "trace_id": None, "mastery": []}
     if response["verdict"] != "unknown":
+        detail = {**detail, **({"help": help} if help else {})}
         result = engine.record_attempt(con, slug=problem["slug"], origin=origin, verdict=response["verdict"],
-                                       code=code, symptoms=response["symptoms"], detail=_detail(detail), lc_id=lc_id)
+                                       code=code, symptoms=response["symptoms"], detail=_detail(detail), lc_id=lc_id,
+                                       **({"minutes": minutes} if minutes else {}),
+                                       **_engine_args(help=help, grade=grade, miss=miss))
         recorded = {k: result.get(k, v) for k, v in recorded.items()}
-    return {**response, **recorded}
+    stored = _stored(con, recorded["attempt_id"], origin, response["verdict"])
+    ended = stored["counts"] and response["verdict"] == "accepted"
+    if ended or help != files.read_help(problem):
+        files.write_help(problem, "" if ended else help)
+    return {**response, **recorded, **stored, "help": files.read_help(problem),
+            "next": next_problem(con, problem) if ended else None}
 
 
-def run(con: sqlite3.Connection, slug: str, code: str, where: str = "local", lang: str | None = None) -> dict:
+def next_problem(con: sqlite3.Connection, problem: dict) -> dict | None:
+    """The one next step once `problem` is solved: {"slug", "num", "title", "diff", "block", "why"} (`block` is a
+    block code, `why` one sentence saying which and why), or None. First an unsolved learn or practice problem of the
+    problem's own primary block (learn before practice, then the block's order): the block is not done while one is
+    left. Else the next problem on the track's path (roadmap.roadmap's `next`), unless that is `problem` itself.
+    Solved: the latest counted attempt was accepted; `problem` itself counts as solved."""
+    slug = problem["slug"]
+    status = engine._latest_counted(con, problem["track"])
+
+    def solved(other: str) -> bool:
+        return other == slug or status.get(other, {}).get("verdict") == "accepted"
+
+    def entry(other: str, code: str, why: str) -> dict:
+        p = one(con, "SELECT num, title, diff FROM problem WHERE slug = ?", (other,)) or {}
+        return {"slug": other, "num": p.get("num") or 0, "title": p.get("title") or other, "diff": p.get("diff") or "",
+                "block": code, "why": why}
+    home = one(con, "SELECT b.id, b.code, b.short FROM block_problem bp JOIN block b ON b.id = bp.block_id"
+                    " WHERE bp.slug = ? AND bp.role = 'primary' ORDER BY b.id LIMIT 1", (slug,))
+    if home:
+        for p in rows(con, "SELECT slug, tier FROM block_problem WHERE block_id = ? AND role = 'primary'"
+                           " AND tier IN ('learn', 'practice') ORDER BY tier != 'learn', pos, slug", (home["id"],)):
+            if not solved(p["slug"]):
+                return entry(p["slug"], home["code"],
+                             f"It is the next {p['tier']} problem of {home['code']} · {home['short']}, this problem's"
+                             " block, and you have not solved it yet.")
+    try:
+        step = roadmap.roadmap(con, problem["track"]).get("next")
+    except engine.NotFound:
+        step = None
+    if step and step.get("slug") and step["slug"] != slug:       # the path may ask for a solved one again: it says why
+        return entry(step["slug"], step["code"], f"It is the next step on your path: {step['code']} · {step['short']}. "
+                                                 + (step.get("why") or "")).copy()
+    return None
+
+
+def log(con: sqlite3.Connection, slug: str, verdict: str | None = None, minutes: float = 0, note: str = "",
+        grade: str = "", miss: str = "", help: str | None = None) -> dict:
+    """Record a sitting the learner reports by hand (origin 'manual'); the /api/attempt payload {"attempt_id",
+    "trace_id", "mastery", "grade", "miss", "graded", "counts", "help", "next"}. `grade` (grades.GRADES), when given,
+    is the learner's word on how it went and decides the verdict when none is given (fail: wrong; the others:
+    accepted); `miss` (grades.MISSES) goes with a grade that is not clean; `help` as help_of. JudgeError (400) for
+    anything else."""
+    problem = get_problem(con, slug)
+    try:
+        grades.check(grade, miss, optional=True)
+    except ValueError as e:
+        raise JudgeError(str(e)) from None
+    if miss and not grade:
+        raise JudgeError("A miss says what was missing from a solve: give the grade with it.")
+    if verdict is None and grade:
+        verdict = "wrong" if grade == "fail" else "accepted"
+    if verdict not in ("accepted", "wrong"):
+        raise JudgeError("'verdict' must be 'accepted' or 'wrong'.")
+    help = help_of(problem, help)
+    detail = {"note": note, **({"grade": grade, "miss": miss} if grade else {})}
+    out = _record(con, problem, "manual", "", {"verdict": verdict, "symptoms": []}, detail, help=help, grade=grade,
+                  miss=miss, minutes=float(minutes))
+    return {k: out[k] for k in ("attempt_id", "trace_id", "mastery", "grade", "miss", "graded", "counts", "help",
+                                "next")}
+
+
+def run(con: sqlite3.Connection, slug: str, code: str, where: str = "local", lang: str | None = None,
+        help: str | None = None) -> dict:
     """Run `code` on the problem's cases, here (where='local') or with LeetCode's Run (where='leetcode'); the
     /api/run payload. Saves the code (and, for SQL, its dialect `lang`) to the workspace file and records the
-    attempt."""
+    attempt with the help used before it (`help`, else the file's; see _record for what the response adds)."""
     if where not in ("local", "leetcode"):
         raise JudgeError("'where' must be 'local' or 'leetcode'.")
     problem = get_problem(con, slug)
-    lang = language(problem, lang)
+    lang = language(problem, lang, on_leetcode=where == "leetcode")
+    help = help_of(problem, help)
     files.write_code(problem, code, lang)
     fill_expected(con, problem)
     stored = _cases(con, problem, local=where == "local")
@@ -511,7 +638,8 @@ def run(con: sqlite3.Connection, slug: str, code: str, where: str = "local", lan
     response = {"verdict": outcome["verdict"], "where": where, "lang": lang, "cases": outcome["cases"],
                 "symptoms": outcome["symptoms"], "message": outcome["message"]}
     detail = {"where": where, "lang": lang, "message": outcome["message"], "cases": outcome["cases"]}
-    return _record(con, problem, "run_local" if where == "local" else "run_leetcode", code, response, detail)
+    return _record(con, problem, "run_local" if where == "local" else "run_leetcode", code, response, detail,
+                   help=help)
 
 
 def _failed_case(con: sqlite3.Connection, problem: dict, payload: dict) -> dict | None:
@@ -537,11 +665,13 @@ def _failed_case(con: sqlite3.Connection, problem: dict, payload: dict) -> dict 
     return {"input": given, "got": got, "expected": expected}
 
 
-def submit(con: sqlite3.Connection, slug: str, code: str, lang: str | None = None) -> dict:
+def submit(con: sqlite3.Connection, slug: str, code: str, lang: str | None = None, help: str | None = None) -> dict:
     """Submit `code` to LeetCode with the user's login; the /api/submit payload. Saves the code (and, for SQL, its
-    dialect `lang`) to the workspace file, keeps the failing case LeetCode shows, and records the attempt."""
+    dialect `lang`) to the workspace file, keeps the failing case LeetCode shows, and records the attempt with the
+    help used before it (`help`, else the file's; see _record for what the response adds)."""
     problem = get_problem(con, slug)
-    lang = language(problem, lang)
+    lang = language(problem, lang, on_leetcode=True)
+    help = help_of(problem, help)
     files.write_code(problem, code, lang)
     payload = leetcode.submit(slug, problem["qid"], lang, _to_send(problem, code))
     fill_expected(con, problem)                                # after the network call: also decides problem.ordered
@@ -564,4 +694,4 @@ def submit(con: sqlite3.Connection, slug: str, code: str, lang: str | None = Non
                 "memory": payload.get("status_memory") or "", "passed": payload.get("total_correct"),
                 "total": payload.get("total_testcases"), "failed_case": failed, "symptoms": _unique(tags)}
     detail = {k: response[k] for k in ("lang", "message", "runtime", "memory", "passed", "total", "failed_case")}
-    return _record(con, problem, "submit", code, response, detail, lc_id)
+    return _record(con, problem, "submit", code, response, detail, lc_id, help=help)

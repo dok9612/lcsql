@@ -6,22 +6,32 @@
   <meta name="color-scheme" content="light dark">
   <title>blocks</title>
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/ai.css">
+  <link rel="stylesheet" href="/static/grade.css">
+  <link rel="stylesheet" href="/static/climb.css">
+  <link rel="stylesheet" href="/static/graph-climb.css">
+  <link rel="stylesheet" href="/static/journey.css">
+  <link rel="stylesheet" href="/static/search.css">
+  <link rel="stylesheet" href="/static/path.css">
   <script type="module" src="/static/js/main.js"></script>
 </head>
 <body>
   <header class="bar">
-    <a class="brand" href="#/" title="blocks: the map">blocks</a>
+    <a class="brand" href="#/" title="blocks: your path">blocks</a>
     <nav class="seg" id="tracks" aria-label="Track"></nav>
-    <div class="progress" id="progress" aria-label="Progress on this track"></div>
-    <div class="ms-strip" id="ms-strip" role="group" aria-label="Milestones: focus the map on one" hidden></div>
+    <nav class="views" id="views" aria-label="Views">
+      <a id="nav-path" href="#/" title="What to do next: the recommended path to your goal, step by step">Path</a>
+      <a id="nav-map" href="#/" title="Every block and proposition and how they are linked">Map</a>
+      <a id="nav-journey" href="#/" title="How your solves went, how far you have climbed, what to solve again">Journey</a>
+    </nav>
+    <a class="continue" id="continue" href="#/" hidden></a>
     <div class="bar-spacer"></div>
     <div class="search" role="search">
-      <input id="search" type="search" placeholder="Find a block: code or name" autocomplete="off" spellcheck="false"
-             role="combobox" aria-label="Find a block by code or name" aria-expanded="false" aria-controls="search-list" aria-autocomplete="list">
+      <input id="search" type="search" placeholder="Find a block or a problem" autocomplete="off" spellcheck="false"
+             role="combobox" aria-label="Find a block, a problem or a proposition" aria-expanded="false" aria-controls="search-list" aria-autocomplete="list">
       <kbd aria-hidden="true">/</kbd>
-      <ul class="search-list" id="search-list" role="listbox" aria-label="Matching blocks" hidden></ul>
+      <ul class="search-list" id="search-list" role="listbox" aria-label="Matches" hidden></ul>
     </div>
-    <button class="btn ghost" type="button" popovertarget="legend">Legend</button>
     <button class="ai-status" id="ai-status" type="button" data-ai="unknown" title="Checking the AI…">
       <span class="dot" aria-hidden="true"></span><span class="lbl">AI</span>
     </button>
@@ -36,7 +46,13 @@
     <main id="main">
       <section class="map-view" id="map-view" aria-label="Map">
         <div class="traces-strip" id="traces-strip" hidden></div>
-        <div class="graph-bar" id="graph-bar" role="group" aria-label="Graph display"></div>
+        <div class="map-bar" id="map-bar">
+          <div class="progress" id="progress" aria-label="Progress on this track"></div>
+          <div class="ms-strip" id="ms-strip" role="group" aria-label="Milestones: focus the map on one" hidden></div>
+          <span class="bar-spacer"></span>
+          <button class="btn ghost small" type="button" popovertarget="legend">Legend</button>
+        </div>
+        <div class="graph-bar" id="graph-bar" role="group" aria-label="Map display"></div>
         <div class="map-stage" id="map-stage" data-view="graph">
         <div class="graph-viewport" id="graph"></div>
         <div class="map-viewport" id="map" hidden></div>
@@ -45,10 +61,9 @@
         <div class="ms-focusbar" id="ms-focusbar" role="group" aria-label="Milestone focus" hidden></div>
         <div class="map-msg" id="map-msg" hidden></div>
         <div class="map-tools" id="map-tools">
-          <div class="group" role="group" aria-label="View">
-            <button class="btn" type="button" id="view-graph" aria-pressed="true" title="Nodes and links, held by physics: drag them">Graph</button>
-            <button class="btn" type="button" id="view-blocks" aria-pressed="false" title="Blocks as rectangles in rows by level">Blocks</button>
-            <button class="btn" type="button" id="view-roadmap" title="The recommended path to a goal, step by step">Roadmap</button>
+          <div class="group" role="group" aria-label="Layout of the map">
+            <button class="btn" type="button" id="view-graph" aria-pressed="true" title="A web of nodes and links, held by physics: drag them">Web</button>
+            <button class="btn" type="button" id="view-blocks" aria-pressed="false" title="Blocks as rectangles in rows, the foundations at the bottom">Grid</button>
           </div>
           <div class="group" role="group" aria-label="Zoom">
             <button class="btn" type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
@@ -56,14 +71,15 @@
             <button class="btn" type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
             <button class="btn" type="button" id="zoom-fit" title="Fit the whole map (0)">Fit</button>
           </div>
-          <label class="toggle" title="Hide the helps and relates links"><input type="checkbox" id="needs-only"> needs only</label>
+          <label class="toggle" id="needs-only-box" title="Hide the helps and relates links"><input type="checkbox" id="needs-only"> needs only</label>
           <div class="group" role="group" aria-label="Layout" id="graph-actions"></div>
         </div>
         <div class="map-readout" id="map-readout" hidden></div>
         </div>
       </section>
       <section class="work-view" id="work-view" aria-label="Workspace" hidden></section>
-      <section class="roadmap-view" id="roadmap-view" aria-label="Roadmap" hidden></section>
+      <section class="roadmap-view" id="roadmap-view" aria-label="Path" hidden></section>
+      <section class="journey-view" id="journey-view" aria-label="Journey" hidden></section>
     </main>
 
     <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0"></div>
@@ -89,22 +105,28 @@
       <dt><span class="block st-weak lg-block"></span><span class="lg-dot st-weak">✕</span></dt><dd><b>✕ Weak</b>: failures point here.</dd>
       <dt><span class="block st-shaky lg-block"></span><span class="lg-dot st-shaky">◐</span></dt><dd><b>◐ Shaky</b>: some passes, not proven. Dashed.</dd>
       <dt><span class="block st-solid lg-block"></span><span class="lg-dot st-solid">✓</span></dt><dd><b>✓ Solid</b>: held.</dd>
-      <dt><span class="block st-unseen open lg-block"></span><span class="lg-dot st-unseen open"></span></dt><dd><b>Open</b>: everything it needs is solid. Your edge: a thin ring (and a tab on top of a block).</dd>
+      <dt><span class="lg-dot st-shaky">◐</span><span class="lg-dot st-solid">✓</span></dt><dd><b>Done</b>: a block is done when it is solid, or when the problems your path lists for it are solved on your own. Done blocks open what is built on them, and a milestone is reached when all its blocks are done. How a block stands (the colour) is a separate thing: a done block can still be shaky.</dd>
+      <dt><span class="block st-unseen open lg-block"></span><span class="lg-dot st-unseen open"></span></dt><dd><b>Open</b>: everything it needs is done. Ready to learn: a thin ring (and a tab on top of a block in the grid).</dd>
     </dl>
-    <h3>Graph view</h3>
+    <h3>The map as a web</h3>
     <dl>
       <dt><span class="lg-dot lg-s"></span><span class="lg-dot lg-m"></span><span class="lg-dot lg-l"></span></dt><dd><b>Size</b>: how much is built on it, directly or further up. The big ones are the generators.</dd>
       <dt><span class="lg-dot lg-m lit"></span><span class="lg-dot lg-s gray"></span></dt><dd><b>Colour by Generators</b>: the ideas everything else is derived from are lit (level 0 blocks; axioms and definitions), the rest is gray.</dd>
       <dt><span class="lg-dot lg-m ch" style="--ch-h: 215"></span><span class="lg-dot lg-m ch" style="--ch-h: 352"></span></dt><dd><b>Colour by Chapter</b>: the chapter hues below.</dd>
       <dt><span class="lg-dot lg-m gray pinned"></span></dt><dd><b>Pinned</b>: a node you dragged stays where you dropped it. Double-click it to release.</dd>
-      <dt><span class="lg-dot lg-s gray trap"></span></dt><dd><b>Trap</b> (propositions): a tempting wrong belief, stated as its correction.</dd>
+      <dt><span class="lg-dot star" aria-hidden="true">✦</span></dt><dd><b>Source</b>: nothing comes before it (a block that needs nothing; an axiom or a definition). A place to start.</dd>
+      <dt><span class="lg-dot lg-m gray trap"></span></dt><dd><b>Trap</b> (a proposition drawn as a diamond): a tempting wrong belief, stated as its correction. The problems that punish it are listed under it in the side panel. It is not an error mark.</dd>
+      <dt><span class="lg-dot sign" aria-hidden="true">◔</span></dt><dd><b>Rungs</b> (propositions): a ring of up to five arcs, one for each rung its problems allow; the ones you have climbed are thick. <b>▼</b> slipped (the last try needed a hint or failed), <b>◷</b> due (time to solve it again), hollow: nothing to solve yet.</dd>
+      <dt><span class="lg-dot sign" aria-hidden="true">◠</span></dt><dd><b>Climb</b> (blocks): the arc outside the ring is the share of its propositions you have solved on your own.</dd>
+      <dt><span class="lg-dot sign" aria-hidden="true">⌖</span></dt><dd><b>Sight</b>: the proposition in focus.</dd>
     </dl>
-    <h3>Roadmap on the map</h3>
+    <h3>Your path on the map</h3>
     <dl>
       <dt><span class="lg-step" aria-hidden="true">12</span><span class="lg-step here" aria-hidden="true">13</span></dt>
-      <dd><b>Show on map</b> (Roadmap view): each block on the path carries its step, a thin line runs through the steps, the rest steps back; <b>you are here</b> is ringed, its step filled. <kbd>Esc</kbd> leaves the path.</dd>
+      <dd><b>Show on map</b> (on the Path page): each block on the path carries its step, a thin line runs through the steps, the rest steps back; <b>you are here</b> is ringed, its step filled. <kbd>Esc</kbd> leaves the path.</dd>
     </dl>
     <h3>Links (used by)</h3>
+    <p class="faint">An arrow runs from what is used to what uses it. The links of the block you select are bright; the rest stay readable behind them. Among propositions each block is a box: the arrows between boxes are the blocks' own links, the arrows inside a box are single steps of reasoning.</p>
     <dl>
       <dt><svg width="56" height="10" aria-hidden="true"><path class="edge hl" d="M2 5H48"/><path d="M46 1.5 54 5 46 8.5Z" fill="currentColor"/></svg></dt><dd><b>needs</b>: stuck without it. The arrow points at what uses it.</dd>
       <dt><svg width="56" height="10" aria-hidden="true"><path class="edge hl" stroke-dasharray="5 4" d="M2 5H48"/><path d="M46 1.5 54 5 46 8.5Z" fill="currentColor"/></svg></dt><dd><b>helps</b>: easier with it.</dd>
@@ -117,22 +139,22 @@
       <div class="lg-ms" id="legend-milestones"></div>
       <dl>
         <dt><span class="ms-seg lg-seg" data-status="next" aria-hidden="true"><span class="ms-lab"><i style="--ms-c: var(--ms-2)"></i>m2</span><span class="meter"><i style="width: 40%"></i></span></span></dt>
-        <dd><b>Top bar</b>: one segment per milestone, filled by its solid blocks, <b>✓</b> once reached; the tab marks the next one. Click one to focus the map on it: every block outside it steps back. Click it again, or press <kbd>Esc</kbd>, to show every block.</dd>
+        <dd><b>Above the map</b>: one segment per milestone, filled by its done blocks, <b>✓</b> once reached; the tab marks the next one. Click one to focus the map on it: every block outside it steps back. Click it again, or press <kbd>Esc</kbd>, to show every block.</dd>
         <dt><span class="ms-tag" style="--ms-c: var(--ms-2)"><i></i>m2</span></dt>
-        <dd><b>Blocks view</b>: each block carries its milestone's id (zoomed out, its colour).</dd>
+        <dd><b>Grid</b>: each block carries its milestone's id (zoomed out, its colour).</dd>
         <dt><span class="lg-swatches" aria-hidden="true"><i style="--ms-c: var(--ms-1)"></i><i style="--ms-c: var(--ms-2)"></i><i style="--ms-c: var(--ms-3)"></i><i style="--ms-c: var(--ms-4)"></i></span></dt>
-        <dd><b>Graph view</b>: colour by Milestone (lighter to deeper, m1 to m4) or arrange by Milestone (one cluster each, in order).</dd>
+        <dd><b>Web</b>: colour by Milestone (lighter to deeper, m1 to m4) or arrange by Milestone (one cluster each, in order).</dd>
       </dl>
     </div>
     <h3>Keys</h3>
     <div class="keys">
-      <span><kbd>/</kbd></span><span>find a block</span>
-      <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Graph: the nearest linked node that way. Blocks: up and down follow the links, left and right walk the row</span>
+      <span><kbd>/</kbd></span><span>find a block, a problem or a proposition</span>
+      <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Web: the nearest linked node that way. Grid: up and down follow the links, left and right walk the row</span>
       <span><kbd>Enter</kbd></span><span>open the focused node in the side panel</span>
       <span><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></span><span>zoom in, zoom out, fit</span>
       <span><kbd>Esc</kbd></span><span>close the trace or the path, then the selection, then the milestone focus</span>
     </div>
-    <p class="faint" style="margin-top: 12px">Graph: drag a node to move and pin it, drag the background to pan, scroll or pinch to zoom. Blocks: drag or two-finger scroll to pan, pinch or ctrl + scroll to zoom.</p>
+    <p class="faint" style="margin-top: 12px">Web: drag a node to move and pin it, drag the background to pan, scroll or pinch to zoom. Grid: drag or two-finger scroll to pan, pinch or ctrl + scroll to zoom. Point at a row of the side panel and the block it names lights up on the map.</p>
   </div>
 
   <p class="sr-only">Announcements</p>
